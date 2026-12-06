@@ -133,7 +133,9 @@ class SimulationThread(QThread):
             simulator_board = asset_utils.replace_template_ids(board)
             from_stated = from_state(simulator_board)
 
-            if all([from_stated[player_id]['level'] != 0 for player_id in from_stated]):
+            if any(from_stated[player_id].get('hero') == 'SBB_HERO_MORDRED' for player_id in from_stated):
+                self.error_simulation.emit(tr("Mordred not supported"), round_number)
+            elif all([from_stated[player_id]['level'] != 0 for player_id in from_stated]):
                 try:
                     simulation_stats = simulate(simulator_board, t=num_threads, k=int(num_simulations / num_threads),
                                                 timeout=60)
@@ -207,6 +209,8 @@ class LogThread(QThread):
         build_id = None
         match_data = {}
         combats = []
+        game_mode = None
+        bot_game = False
         while True:
             update = queue.get()
             job = update.job
@@ -220,6 +224,8 @@ class LogThread(QThread):
                 round_number = 0
                 self.new_game.emit(matchmaking)
                 self.round_update.emit(0)
+                game_mode = matchmaking
+                bot_game = False
                 matchmaking = None
                 after_first_combat = False
                 session_id = state.session_id
@@ -233,6 +239,8 @@ class LogThread(QThread):
                 round_number = state.round_num
                 self.round_update.emit(round_number)
             elif job == log_parser.JOB_PLAYERINFO:
+                if str(getattr(state, "glg_id", "")).startswith("bot-"):
+                    bot_game = True
                 self.player_update.emit(state, round_number)
                 xp = f"{state.level}.{state.experience}"
                 states.update_player(state.playerid, round_number, state.health, xp,
@@ -265,6 +273,14 @@ class LogThread(QThread):
                     match_data["combat-info"] = combats
                     match_data["placement"] = state.place
                     match_data["players"] = states.json_friendly()
+                    if bot_game:
+                        match_data["game-mode"] = "Practice"
+                    elif game_mode == "SBB99":
+                        match_data["game-mode"] = "SBB99"
+                    elif game_mode == "Normal":
+                        match_data["game-mode"] = "Ranked"
+                    else:
+                        match_data["game-mode"] = "Other"
                     self.stats_update.emit(states.ids_to_heroes[current_player.playerid][0], state, session_id, match_data)
             elif job == log_parser.JOB_HEALTHUPDATE:
                 self.health_update.emit(state)
@@ -529,11 +545,12 @@ class SBBTracker(QMainWindow):
             if "combat-info" in match_data and index < len(match_data["combat-info"]):
                 match_data["combat-info"][index]["sim-results"] = self.sim_results[round_num]
         track99 = settings.get(settings.track_sbb99);
-        if settings.get(settings.save_stats, True) and (
-                not settings.get(settings.matchmaking_only) or self.matchmaking_mode == "Normal" or (self.matchmaking_mode == "SBB99" and track99)):
+        mode = match_data.get("game-mode", "Other") if match_data else "Other"
+        if settings.get(settings.save_stats, True) and (mode != "SBB99" or track99) and (
+                not settings.get(settings.matchmaking_only) or mode in ("Ranked", "SBB99")):
             place = player.place if int(player.health) <= 0 else "1"
             self.player_stats.update_stats(starting_hero, asset_utils.get_card_name(player.heroid),
-                                           place, player.mmr, session_id)
+                                           place, player.mmr, session_id, mode=mode)
             if match_data:
                 self.player_stats.save_match_info(match_data, session_id)
             self.match_history.update_history_table()
@@ -679,7 +696,7 @@ class MatchHistory(QWidget):
         super().__init__()
         self.parent = parent
         self.player_stats = player_stats
-        self.match_history_table = QTableWidget(stats.stats_per_page, 4)
+        self.match_history_table = QTableWidget(stats.stats_per_page, 5)
         self.page = 1
         self.display_starting_hero = 0
         self.filter_ = settings.get(settings.filter_)
@@ -687,11 +704,12 @@ class MatchHistory(QWidget):
             self.filter_ = tr("All Matches")
             settings.set_(settings.filter_, self.filter_)
         self.match_history_table.setHorizontalHeaderLabels([tr("Starting Hero"), tr("Ending Hero"), tr("Place"),
-                                                            tr("+/- MMR")])
+                                                            tr("+/- MMR"), tr("Mode")])
         self.match_history_table.setColumnWidth(0, 140)
         self.match_history_table.setColumnWidth(1, 140)
         self.match_history_table.setColumnWidth(2, 80)
         self.match_history_table.setColumnWidth(3, 85)
+        self.match_history_table.setColumnWidth(4, 85)
         self.match_history_table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.match_history_table.verticalHeader().setSectionResizeMode(QHeaderView.Stretch)
 

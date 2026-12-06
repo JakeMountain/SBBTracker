@@ -338,7 +338,8 @@ class Action:
                 self.experience = info['experience']
                 self.level = info['level']
                 self.current_player = info["current_player"]
-                self.attrs = ['displayname', 'playerid', 'health', 'heroid', 'place', 'level', 'experience']
+                self.glg_id = info.get("glg_id", "")
+                self.attrs = ['displayname', 'playerid', 'health', 'heroid', 'place', 'level', 'experience', 'glg_id']
 
                 if self.action_type == EVENT_ENTERRESULTSPHASE:
                     self.task = TASK_ENDGAME
@@ -472,19 +473,57 @@ def add_missing_heroes(brawldt, last_hero_card, last_player_info):
         board.append(hero)
 
 
-def current_game_start(log) -> int:
+class GameIds:
+    """
+    Gives every game its own id. The revived client keeps one SessionId for a whole client launch,
+    so all games in that launch share it. The first game keeps the bare SessionId (so existing
+    match history still matches) and later ones get "-1", "-2", ... A ConnectionInfo for the same
+    session before the game ended is a reconnect to the same game.
+    """
+    _event = re.compile(rb'\[ActionConnectionInfo\] SessionId:(\w+)|\[ActionEnterResultsPhase\]')
+
+    def __init__(self):
+        self.session = None
+        self.index = 0
+        self.ended = False
+
+    def new_game(self, session_id: str) -> str:
+        if session_id != self.session:
+            self.session, self.index, self.ended = session_id, 0, False
+        elif self.ended:
+            self.index, self.ended = self.index + 1, False
+        return session_id if self.index == 0 else f"{session_id}-{self.index}"
+
+    def end_game(self):
+        self.ended = True
+
+    def replay(self, data: bytes):
+        """Advance the state over log text that won't be parsed (everything before the start offset)."""
+        for match in self._event.finditer(data):
+            if match.group(1):
+                self.new_game(match.group(1).decode('ascii'))
+            else:
+                self.end_game()
+
+
+def current_game_start(log, data: bytes = None) -> int:
     """
     Byte offset of the start of the game in progress, or -1 if the latest game in the log has
     finished (or there is none). Used so a tracker started mid-game re-reads the whole game.
     """
-    try:
-        with open(log, 'rb') as f:
-            data = f.read()
-    except OSError:
-        return -1
+    if data is None:
+        try:
+            with open(log, 'rb') as f:
+                data = f.read()
+        except OSError:
+            return -1
     start = data.rfind(b'[RECV] @0 [ActionConnectionInfo]')
     if start == -1 or data.find(b'[ActionEnterResultsPhase]', start) != -1:
         return -1
+    matchmaking = data.rfind(b'REQUEST MATCHMAKER FOR', 0, start)
+    previous_game_end = data.rfind(b'[ActionEnterResultsPhase]', 0, start)
+    if matchmaking > previous_game_end:
+        start = data.rfind(b'\n', 0, matchmaking) + 1
     return start
 
 
@@ -497,6 +536,7 @@ def run(queue: Queue, log=logfile):
     last_hero_card = dict()
     last_player_info = dict()
     first_pass = True
+    game_ids = GameIds()
     while True:
         if not os.path.exists(log):
             time.sleep(2)
@@ -504,12 +544,26 @@ def run(queue: Queue, log=logfile):
         ifs = SBBPygtail(filename=str(log), offset_file=offsetfile, every_n=100, full_lines=True)
         if first_pass:
             first_pass = False
-            game_start = current_game_start(log)
+            try:
+                with open(log, 'rb') as f:
+                    data = f.read()
+            except OSError:
+                data = b''
+            if ifs._offset > len(data):
+                ifs._offset = 0  # the game started a fresh log
+            game_start = current_game_start(log, data)
             if 0 <= game_start < ifs._offset:
                 # Started (or restarted) mid-game: replay this game from its beginning so player,
-                # hero and board state are complete. Finished games are deduplicated by session id.
+                # hero and board state are complete. Finished games are deduplicated by game id.
                 ifs._offset = game_start
+            game_ids.replay(data[:ifs._offset])
+            del data
         for action in parse(ifs):
+            if action.task == TASK_NEWGAME:
+                action.session_id = game_ids.new_game(action.session_id)
+            elif action.task == TASK_ENDGAME:
+                game_ids.end_game()
+
             if action.task == TASK_NEWGAME:
                 inbrawl = False
                 current_round = None

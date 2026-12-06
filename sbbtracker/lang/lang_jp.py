@@ -49,6 +49,8 @@ lang = {
     "Downloading update...": "アップデータをダウンロードしています...",
     "Delete all Stats": "全ての統計情報を削除する",
     "Do you want to delete *ALL* saved stats?": "*全て*の統計情報を削除しますか？",
+    "Mode": "",
+    "Mordred not supported": "",
     "Starting Hero": "開始時ヒーロー",
     "Ending Hero": "終了時ヒーロー",
     "Place": "順位",

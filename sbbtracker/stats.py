@@ -23,7 +23,9 @@ stats_per_page = 20
 
 pd.options.mode.chained_assignment = None
 
-stats_columns = ['StartingHero', 'EndingHero', 'Placement', 'Timestamp', '+/-MMR', 'SessionId']
+stats_columns = ['StartingHero', 'EndingHero', 'Placement', 'Timestamp', '+/-MMR', 'SessionId', 'Mode']
+history_columns = ['StartingHero', 'EndingHero', 'Placement', '+/-MMR', 'Mode']
+UNKNOWN_MODE = '-'  # matches recorded before game modes were tracked
 
 
 def sorting_key(sort_col: int):
@@ -48,13 +50,17 @@ def adjust_legacy_df(df: pd.DataFrame):
     if '+/-MMR' not in df.columns:
         #  Pre-MMR data gets 0 MMR for each game
         df["+/-MMR"] = "0"
+    if 'Mode' not in df.columns:
+        df['Mode'] = UNKNOWN_MODE
+    # an empty field reads back as NaN, and rows with NaN are dropped on load: never let Mode cause that
+    df['Mode'] = df['Mode'].fillna(UNKNOWN_MODE)
     if 'Hero' in df.columns:
         #  Legacy data
         df = df.rename({'Hero': "EndingHero"}, axis='columns')
         df["StartingHero"] = " "
         df = df[stats_columns]
     #  clean up empty timestamps into some old time (that I thought was unix epoch but was off by 3 years lol)
-    df['Timestamp'] = df['Timestamp'].replace(r'^\s*$', "1973-01-01", regex=True)
+    df['Timestamp'] = df['Timestamp'].fillna("1973-01-01").replace(r'^\s*$', "1973-01-01", regex=True)
     #  Grandmother IS Big Bad Wolf
     df['EndingHero'] = df['EndingHero'].replace('Big Bad Wolf', 'Grandmother')
     for hero_type in ['StartingHero', 'EndingHero']:
@@ -103,7 +109,7 @@ class PlayerStats:
             except:
                 logging.exception("Error loading stats file. Attempting to load backup.")
                 try:
-                    self.df = pd.read_csv(os.listdir(backup_dir)[0])
+                    self.df = adjust_legacy_df(pd.read_csv(os.listdir(backup_dir)[0]))
                 except:
                     logging.exception("Couldn't load backup. Starting a new stats file")
                     self.df = pd.DataFrame(columns=stats_columns)
@@ -137,13 +143,13 @@ class PlayerStats:
         start_index = len(self.df.index) - stats_per_page * page_num
         end_index = len(self.df.index) - stats_per_page * (page_num - 1)
         adjusted_start = start_index if start_index > 0 else 0
-        match_stats = self.df[adjusted_start:end_index][::-1].loc[:, self.df.columns != 'Timestamp'].values.tolist()
+        match_stats = self.df[adjusted_start:end_index][::-1].loc[:, history_columns].values.tolist()
         padding = [["", "", "", "", ""] for _ in range(stats_per_page - len(match_stats))]
         match_stats += padding
         return match_stats
 
     def update_stats(self, starting_hero: str, ending_hero: str, placement: str, mmr_change: str, session_id: str,
-                     timestamp: date = None):
+                     timestamp: date = None, mode: str = UNKNOWN_MODE):
         if session_id not in self.df['SessionId'].values and starting_hero and ending_hero and placement \
                 and mmr_change and session_id:
             if timestamp is None:
@@ -152,7 +158,8 @@ class PlayerStats:
                 ending_hero = "Grandmother"
             self.df = self.df.append(
                 {"StartingHero": starting_hero, "EndingHero": ending_hero, "Placement": placement,
-                 "Timestamp": timestamp.strftime("%Y-%m-%d"), "+/-MMR": str(mmr_change), "SessionId": session_id},
+                 "Timestamp": timestamp.strftime("%Y-%m-%d"), "+/-MMR": str(mmr_change), "SessionId": session_id,
+                 "Mode": mode or UNKNOWN_MODE},
                 ignore_index=True)
             self.save()
         else:

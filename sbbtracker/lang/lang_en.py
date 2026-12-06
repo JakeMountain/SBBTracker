@@ -49,6 +49,8 @@ lang = {
     "Downloading update...": "",
     "Delete all Stats": "",
     "Do you want to delete *ALL* saved stats?": "",
+    "Mode": "",
+    "Mordred not supported": "",
     "Starting Hero": "",
     "Ending Hero": "",
     "Place": "",
