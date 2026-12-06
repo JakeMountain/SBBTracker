@@ -152,6 +152,7 @@ def process_line(line, ifs):
         heroid = None
         health = experience = place = level = None
         mmr = 0
+        final_place = None
         while True:
             data, _line = readuntil(_line, ' ')
             if not data:
@@ -173,6 +174,11 @@ def process_line(line, ifs):
                 level = v
             elif k == 'Rank':  # This will only happen with ENTERRESULTSPHASE
                 mmr = v
+            elif k == 'Placement':  # ENTERRESULTSPHASE only; Place can be stale here in bot games
+                final_place = v
+
+        if event == EVENT_ENTERRESULTSPHASE and final_place is not None:
+            place = final_place
 
         dt = {**dt,
               **{'displayname': displayname, 'displayname': displayname, 'playerid': playerid, 'experience': experience,
