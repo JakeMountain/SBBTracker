@@ -680,11 +680,9 @@ class SBBTracker(QMainWindow):
     def closeEvent(self, *args, **kwargs):
         settings.set_(settings.main_window_geometry, bytes(self.saveGeometry().toBase64()).decode("ascii"))
         super(QMainWindow, self).closeEvent(*args, **kwargs)
-        self.github_updates.terminate()
-        self.log_updates.terminate()
-        self.simulation.terminate()
-        self.sbb_watcher_thread.terminate()
-        self.overlay.hover_thread.terminate()
+        # Save first. The worker threads are not terminate()d: killing a thread that is running Python
+        # can leave the interpreter lock held and freeze the process. application.main() ends the
+        # process (threads and simulator workers included) once the event loop returns.
         self.player_stats.save()
         self.overlay.close()
         self.streamer_overlay.close()
