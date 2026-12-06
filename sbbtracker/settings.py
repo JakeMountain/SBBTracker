@@ -45,7 +45,10 @@ matchmaking_only = Setting("matchmaking-only", False)
 track_sbb99 = Setting("track-sbb99", False)
 save_stats = Setting("save-stats", True)
 #data
-upload_data = Setting("upload-data", False)
+upload_data = Setting("upload-data", False)  # the original tracker's sbbtracker.com upload; unused
+share_game_logs = Setting("share-game-logs", False)
+share_logs_client_id = Setting("share-logs-client-id", "")
+asked_share_game_logs = Setting("asked-share-game-logs", False)
 # overlay
 boardcomp_transparency = Setting("boardcomp-transparency", 0)
 simulator_transparency = Setting("simulator-transparency", 0)

@@ -1,0 +1,9 @@
+# Receives game logs that SBBTracker users choose to share. Cloudflare Pages + D1; see README.md.
+name = "sbbtracker-logs"
+pages_build_output_dir = "public"
+compatibility_date = "2026-10-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sbbtracker-logs"
+database_id = "aefe4595-1ad8-48c3-be64-ff645ebedfb2"

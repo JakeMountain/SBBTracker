@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SBBTracker log sharing</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem}</style></head>
+<body>
+<h1>SBBTracker log sharing</h1>
+<p>This server receives Storybook Brawl game logs that <a href="https://github.com/JakeMountain/SBBTracker">SBBTracker</a> users choose to share. They are used to fix tracker bugs, to check the battle simulator's accuracy, and possibly to publish community hero statistics (aggregate numbers only, never logs or player names).</p>
+<h2>What is sent</h2>
+<ul>
+<li>Only if you turn on <em>Share my game logs</em> in the tracker's settings, or press <em>Send logs to the developer</em>.</li>
+<li>For each finished game: that game's part of the game log, and the tracker's match summary (heroes, health, boards, placements and the simulator's odds). If you press <em>Send logs</em>, the log files you chose to send. Logs contain the names of the players in your lobby.</li>
+<li>Before sending, the tracker replaces the game's session ticket with a one-way hash, everywhere it appears.</li>
+<li>Your tracker version and a random id made by your install. A salted hash of your IP address is kept only for rate limiting.</li>
+</ul>
+<h2>Who can see it</h2>
+<p>Nothing is public. Only the SBBTracker maintainer can read the logs. To have your data deleted, open an issue on GitHub and include the id shown in the tracker's settings next to the sharing option.</p>
+<p>The code for this server is open: <a href="https://github.com/JakeMountain/SBBTracker/tree/main/server/log-upload">server/log-upload</a>.</p>
+</body>
+</html>

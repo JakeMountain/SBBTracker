@@ -44,6 +44,18 @@ def focus_running_instance():
     return False
 
 
+SHARE_LOGS_TEXT = """Would you like to share your game logs with the SBBTracker developer?
+
+After each game, the tracker would send that game's log. It's used to fix bugs, check the battle
+simulator's accuracy, and possibly build community hero stats.
+
+* Your game session ticket is removed before anything is sent.
+* Logs include the boards, heroes and names of the players in your lobby.
+* Nothing is made public.
+
+You can change this any time in Settings > Data."""
+
+
 def main():
     try:
         multiprocessing.freeze_support()  # in a simulator worker this runs the work and exits
@@ -121,6 +133,12 @@ def main():
     if not settings.get(settings.shown_welcome):
         QMessageBox.information(main_window, "SBBTracker", WELCOME_TEXT)
         settings.set_(settings.shown_welcome, True)
+        settings.save()
+    if not settings.get(settings.asked_share_game_logs):
+        reply = QMessageBox.question(main_window, "Help improve SBBTracker?", SHARE_LOGS_TEXT,
+                                     QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        settings.set_(settings.share_game_logs, reply == QMessageBox.Yes)
+        settings.set_(settings.asked_share_game_logs, True)
         settings.save()
     if settings.get(settings.show_patch_notes, False):
         main_window.show_patch_notes()

@@ -1,5 +1,5 @@
-import concurrent.futures
 import calendar
+import copy
 import concurrent.futures
 import datetime
 import json
@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 import requests
 
-from sbbtracker import graphs, paths, settings, stats, updater, version
+from sbbtracker import graphs, log_sharing, paths, settings, stats, updater, version
 from sbbtracker.languages import tr
 from sbbtracker.utils.qt_utils import open_url
 from sbbtracker.utils.sbb_logic_utils import round_to_xp
@@ -584,6 +584,9 @@ class SBBTracker(QMainWindow):
             index = round_num - 1
             if "combat-info" in match_data and index < len(match_data["combat-info"]):
                 match_data["combat-info"][index]["sim-results"] = self.sim_results[round_num]
+        if settings.get(settings.share_game_logs) and match_data:
+            threading.Thread(target=log_sharing.upload_game, args=(copy.deepcopy(match_data), session_id),
+                             daemon=True).start()
         track99 = settings.get(settings.track_sbb99);
         mode = match_data.get("game-mode", "Other") if match_data else "Other"
         if settings.get(settings.save_stats, True) and (mode != "SBB99" or track99) and (

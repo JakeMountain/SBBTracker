@@ -1,8 +1,9 @@
+import logging
 import re
 from datetime import date
 
 import PySide6
-from PySide6.QtCore import QThread, Signal
+from PySide6.QtCore import QStandardPaths, QThread, Signal
 from PySide6.QtGui import QIcon, QIntValidator, Qt
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, \
     QMessageBox, QProgressDialog, QPushButton, QScrollArea, \
@@ -11,7 +12,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QFrame, QHBoxLa
     QVBoxLayout, \
     QWidget
 
-from sbbtracker import graphs, languages, settings, stats, version
+from sbbtracker import graphs, languages, log_sharing, settings, stats, version
 from sbbtracker.languages import tr
 from sbbtracker.utils import asset_utils
 from sbbtracker.windows.constants import primary_color
@@ -26,6 +27,17 @@ class ImportThread(QThread):
 
     def run(self):
         self.player_stats.import_matches(self.update_progress.emit)
+
+
+class SendLogsThread(QThread):
+    done = Signal(str, str)  # reference, error
+
+    def run(self):
+        try:
+            self.done.emit(log_sharing.send_bundle(), "")
+        except Exception as e:
+            logging.exception("Couldn't send logs")
+            self.done.emit("", str(e))
 
 
 class NoScrollSlider(QSlider):
@@ -207,6 +219,25 @@ and Lunco
         data_layout.addWidget(delete_button)
         data_layout.addWidget(QLabel(tr("Reimporting is temporarily disabled")))
         data_layout.addWidget(reimport_button)
+
+        sharing_section = SettingSection(tr("Sharing logs with the developer"))
+        share_checkbox = SettingsCheckbox(settings.share_game_logs)
+        sharing_section.addRow(tr("Share my game logs after each game"), share_checkbox)
+        sharing_note = QLabel(tr("Helps fix bugs and tune the simulator. Your game session ticket is removed first; "
+                                 "logs include the names of players in your lobby.") +
+                              f' <a href="{log_sharing.PRIVACY_URL}">' + tr("Details") + "</a><br>" +
+                              tr("Your sharing id (quote it to have your data deleted)") + ": " + log_sharing.client_id())
+        sharing_note.setWordWrap(True)
+        sharing_note.setOpenExternalLinks(True)
+        sharing_note.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        sharing_section.addRow(sharing_note)
+        self.send_logs_button = QPushButton(tr("Send logs to the developer"))
+        self.send_logs_button.clicked.connect(self.send_logs)
+        save_logs_button = QPushButton(tr("Save logs for a bug report"))
+        save_logs_button.clicked.connect(self.save_logs)
+        sharing_section.addRow(self.send_logs_button)
+        sharing_section.addRow(save_logs_button)
+        data_layout.addRow(sharing_section)
 
         overlay_layout = QVBoxLayout(overlay_settings)
 
@@ -425,6 +456,44 @@ The importer may take a long time to complete. Please be patient.
             self.progress.canceled.connect(self.import_thread.terminate)
             self.progress.show()
             self.main_window.match_history.update_history_table()
+
+    def send_logs(self):
+        reply = QMessageBox.question(self, tr("Send logs to the developer"),
+                                     tr("Send your current game and tracker logs to the SBBTracker developer?") +
+                                     "\n\n" + tr("Your game session ticket is removed first. The logs include the names "
+                                                 "of players in your recent lobbies."))
+        if reply != QMessageBox.Yes:
+            return
+        self.send_logs_button.setEnabled(False)
+        self.send_logs_button.setText(tr("Sending..."))
+        self.send_logs_thread = SendLogsThread()
+        self.send_logs_thread.done.connect(self.logs_sent)
+        self.send_logs_thread.start()
+
+    def logs_sent(self, reference, error):
+        self.send_logs_button.setEnabled(True)
+        self.send_logs_button.setText(tr("Send logs to the developer"))
+        if error:
+            QMessageBox.warning(self, tr("Send logs to the developer"),
+                                tr("Couldn't send the logs") + f":\n{error}\n\n" +
+                                tr("You can use 'Save logs for a bug report' and attach the zip to a GitHub "
+                                   "issue instead."))
+        else:
+            QMessageBox.information(self, tr("Send logs to the developer"),
+                                    tr("Sent. Your reference is") + f" {reference}\n\n" +
+                                    tr("Mention it when you describe the problem, on GitHub or to the developer."))
+
+    def save_logs(self):
+        folder = QStandardPaths.writableLocation(QStandardPaths.DesktopLocation)
+        try:
+            target = log_sharing.save_bundle(folder)
+        except Exception as e:
+            logging.exception("Couldn't save logs")
+            QMessageBox.warning(self, tr("Save logs for a bug report"), tr("Couldn't save the logs") + f":\n{e}")
+            return
+        QMessageBox.information(self, tr("Save logs for a bug report"),
+                                tr("Saved to") + f" {target}\n\n" +
+                                tr("Your game session ticket was removed. Attach the zip to a GitHub issue."))
 
     def backup(self):
         stats.backup_stats(force=True)
