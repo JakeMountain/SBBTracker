@@ -61,4 +61,5 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\bin\{#MyAppExeName}"; Tasks
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#MyAppName}"; ValueData: """{app}\bin\{#MyAppExeName}"""; Flags: uninsdeletevalue; Tasks: startup
 
 [Run]
-Filename: "{app}\bin\{#MyAppExeName}"; Description: "Launch SBBTracker"; Flags: nowait postinstall skipifsilent
+; No skipifsilent: the in-app updater exits and runs this installer with /SILENT, so relaunch afterwards.
+Filename: "{app}\bin\{#MyAppExeName}"; Description: "Launch SBBTracker"; Flags: nowait postinstall

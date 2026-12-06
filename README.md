@@ -1,28 +1,46 @@
 # SBBTracker <img src="assets/icon.png" width="50" height="50">
-A game tracker for storybook brawl
+A game tracker and in-game overlay for **Storybook Brawl**, updated for the revived game
+(client 0.74.x) — ranked, practice (bots) and group games.
 
-Join the SBBTracker Discord: [![SBBTracker discord](https://discordapp.com/api/guilds/909995539888762902/widget.png)](https://discord.gg/2AJctfj239)
+This is a community fork of [SBBTracker/SBBTracker](https://github.com/SBBTracker/SBBTracker) by raschy,
+which stopped being maintained when the original servers shut down.
 
-## Troubleshooting
-See the [FAQ](https://github.com/SBBTracker/SBBTracker/wiki/FAQ) first if you have any issues.
-If FAQ doesn't help you, consider creating an issue or posting in the #bugs channel on Discord.
+## Install
+1. Download **[SBBTracker_installer.exe](https://github.com/JakeMountain/SBBTracker/releases/latest/download/SBBTracker_installer.exe)**
+   from the [latest release](https://github.com/JakeMountain/SBBTracker/releases/latest).
+2. Run it. It installs just for you (no admin prompt) and starts the tracker.
+   Windows may warn about an unrecognized app because the installer isn't code-signed:
+   click **More info → Run anyway**.
+3. Play Storybook Brawl. Leave the tracker running; it follows your games automatically.
+
+Updates install themselves: when a new version is out, the tracker shows a banner — click **Yes**.
+
+Prefer no installer? Download the `-portable.zip` from the release, unzip it anywhere and run
+`bin\SBBTracker.exe`. To uninstall, use Windows **Settings → Apps**.
 
 ## Features
-* Keep track of previous opponent's boards
-* Game overlay w/ Simulation
-* See history of players' healths
-* Record game placements
-* Stat analysis of your results
-* Export your stats to csv
-
-Get the installer for the latest release [here](https://github.com/SBBTracker/SBBTracker/releases/latest)
+* **In-game overlay**: hover an opponent's portrait to see the last board you fought,
+  and a win / tie / loss simulation of your next fight (drag the panels anywhere)
+* Hero pick stats (your average placement per hero) right on the hero selection screen
+* Last-seen boards for every opponent, with card art
+* Live health and XP graphs for the whole lobby
+* Match history and stats per hero, with CSV export
 
 <img src="doc/sample-boardcomp.png">
 <img src="doc/sample-graph.png">
 <img src="doc/sample-stats.png">
 <img src="doc/sample-selection.png">
 
-## Running from Source (Windows, Python 3.10)
+## Troubleshooting
+* **Nothing shows up**: start a game in Storybook Brawl. The tracker reads the game's log at
+  `%USERPROFILE%\AppData\LocalLow\Good Luck Games\Storybook Brawl\Player.log`.
+* **Overlay in the wrong place or not visible**: play in windowed or borderless mode, and see
+  Settings → Overlay. The overlay and simulator can be turned off there.
+* **Started the tracker in the middle of a game**: it re-reads the current game automatically.
+* Your stats live in `%APPDATA%\SBBTracker`.
+* Anything else: [open an issue](https://github.com/JakeMountain/SBBTracker/issues).
+
+## Running from source (Windows, Python 3.10)
 ```powershell
 git clone --recurse-submodules https://github.com/JakeMountain/SBBTracker.git
 cd SBBTracker
@@ -31,11 +49,21 @@ py -3.10 -m venv venv
 .\venv\Scripts\python -m pip install .\sbbtracker\SBBBattleSim
 .\run.ps1
 ```
-Card art is not in the repo. Copy the `cards` folder from an install of the original
-[v4.16.1 release](https://github.com/SBBTracker/SBBTracker/releases/tag/v4.16.1) into the repo root
-(`C:\Program Files\SBBTracker\cards` by default); without it boards show blank cards with correct stats.
+Card art is not in the repo. Copy the `cards` folder from an installed copy
+(`%LOCALAPPDATA%\Programs\SBBTracker\cards`) into the repo root; without it, boards show
+blank cards with correct stats.
 
-Works with the revived SBB (client 0.74.x), including practice games against bots.
+## Building a release
+Needs the venv above, the `cards` folder, and Inno Setup 6
+(`winget install JRSoftware.InnoSetup --scope user`). Then:
+```powershell
+.\scripts\build-windows.ps1
+```
+This writes `dist\SBBTracker_installer.exe` and `dist\SBBTracker-v<version>-portable.zip`.
+Bump the version in `sbbtracker/version.py` and `scripts/sbbt.iss` first. The in-app updater looks for an
+asset named exactly `SBBTracker_installer.exe` on the latest GitHub release.
 
 ## Contributing
-Please see [here](CONTRIBUTING.md)
+Please see [here](CONTRIBUTING.md).
+
+Storybook Brawl and its card art are © Good Luck Games. This project is not affiliated with Good Luck Games.
