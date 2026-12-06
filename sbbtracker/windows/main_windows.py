@@ -9,11 +9,10 @@ import sys
 import threading
 import time
 import uuid
-from collections import defaultdict, namedtuple
+from collections import namedtuple
 from datetime import date
 from pathlib import Path
 from queue import Empty, Queue
-from statistics import mean
 
 import matplotlib
 import numpy as np
@@ -58,6 +57,7 @@ from sbbbattlesim import from_state
 from sbbbattlesim.simulate import simulate_brawl
 from sbbbattlesim.stats import finalize_adv_stats
 from sbbtracker.utils.sim_worker import watch_parent
+from sbbtracker.utils.sim_summary import summarize_simulation
 from sbbbattlesim.exceptions import SBBBSCrocException
 from sbbtracker.utils.sbb_window_utils import SBBWindowCheckThread
 
@@ -114,6 +114,16 @@ def get_date_range(key):
         return first_day_prev_month.isoformat(), last_day_prev_month.isoformat()
 
 
+all_modes = tr("All Modes")
+mode_filters = [all_modes] + stats.filterable_modes
+
+
+def get_mode_filter():
+    """The game mode the stats views are filtered to (stats.ALL_MODES for every mode)."""
+    mode = settings.get(settings.mode_filter)
+    return mode if mode in stats.filterable_modes else stats.ALL_MODES
+
+
 api_id = settings.get(settings.api_key)
 if not api_id:
     api_id = settings.set_(settings.api_key, str(uuid.uuid4()))
@@ -124,6 +134,7 @@ SimulationResults = namedtuple("SimulationResults", ["results", "adv_stats"])
 
 class SimulationThread(QThread):
     end_simulation = Signal(float, float, float, float, float, int, dict)
+    summary_ready = Signal(int, dict)  # round, summarize_simulation() result: saved with the match
     error_simulation = Signal(str, int)
 
     def __init__(self, comp_queue):
@@ -134,66 +145,60 @@ class SimulationThread(QThread):
 
     def run(self):
         while True:
-            board, playerid, num_simulations, num_threads, round_number = self.comp_queue.get()
+            job = self.comp_queue.get()
             # only the newest board matters: boards queued while catching up on a log are already stale
             while True:
                 try:
-                    board, playerid, num_simulations, num_threads, round_number = self.comp_queue.get_nowait()
+                    job = self.comp_queue.get_nowait()
                 except Empty:
                     break
-            simulation_stats = None
+            try:
+                self.simulate_board(*job)
+            except Exception:
+                # never let one board end simulating for the rest of the session
+                logging.exception("Error preparing a simulation")
+                self.error_simulation.emit(tr("Error in simulation!"), job[4])
 
-            if playerid is None:
-                playerid = settings.get(settings.player_id)
-            simulator_board = asset_utils.replace_template_ids(board)
-            from_stated = from_state(simulator_board)
+    def simulate_board(self, board, playerid, num_simulations, num_threads, round_number, healths=None):
+        simulation_stats = None
 
-            if any(from_stated[player_id].get('hero') == 'SBB_HERO_MORDRED' for player_id in from_stated):
-                self.error_simulation.emit(tr("Mordred not supported"), round_number)
-            elif all([from_stated[player_id]['level'] != 0 for player_id in from_stated]):
-                try:
-                    simulation_stats = self.simulate(from_stated, num_threads, int(num_simulations / num_threads))
-                except SBBBSCrocException:
-                    self.error_simulation.emit(tr("Captain Croc not supported"), round_number)
-                except concurrent.futures.TimeoutError:
-                    self.error_simulation.emit(tr("Simulation timed out!"), round_number)
-                except Exception:
-                    logging.exception("Error in simulation!")
-                    with open(paths.sbbtracker_folder.joinpath("error_board.json"), "w") as file:
-                        json.dump(from_stated, file, default=lambda o: o.__dict__)
-                    self.error_simulation.emit(tr("Error in simulation!"), round_number)
+        if playerid is None:
+            playerid = settings.get(settings.player_id)
+        simulator_board = asset_utils.replace_template_ids(board)
+        from_stated = from_state(simulator_board)
 
-                logging.debug(from_stated)
+        if any(from_stated[player_id].get('hero') == 'SBB_HERO_MORDRED' for player_id in from_stated):
+            self.error_simulation.emit(tr("Mordred not supported"), round_number)
+        elif all([from_stated[player_id]['level'] != 0 for player_id in from_stated]):
+            try:
+                simulation_stats = self.simulate(from_stated, num_threads, max(1, int(num_simulations / num_threads)))
+            except SBBBSCrocException:
+                self.error_simulation.emit(tr("Captain Croc not supported"), round_number)
+            except concurrent.futures.TimeoutError:
+                self.error_simulation.emit(tr("Simulation timed out!"), round_number)
+            except Exception:
+                logging.exception("Error in simulation!")
+                with open(paths.sbbtracker_folder.joinpath("error_board.json"), "w") as file:
+                    json.dump(from_stated, file, default=lambda o: o.__dict__)
+                self.error_simulation.emit(tr("Error in simulation!"), round_number)
 
-                # TODO: do math on changes in XP
-                if simulation_stats:
-                    results = simulation_stats.results
-                    aggregated_results = defaultdict(list)
-                    for result in results:
-                        aggregated_results[result.win_id].append(result.damage)
+            logging.debug(from_stated)
 
-                    keys = set(aggregated_results.keys()) - {playerid, None}
-                    win_damages = aggregated_results.get(playerid, [])
-                    tie_damages = aggregated_results.get(None, [])
-                    loss_damages = [] if not keys else aggregated_results[keys.pop()]
-
-                    win_percent = round(len(win_damages) / len(results) * 100, 2)
-                    tie_percent = round(len(tie_damages) / len(results) * 100, 2)
-                    loss_percent = round(len(loss_damages) / len(results) * 100, 2)
-                    # win_10th_percentile, win_90th_percentile = (0, 0) if (len(win_damages) == 0) \
-                    #     else np.percentile(win_damages, [10, 90])
-                    # loss_10th_percentile, loss_90th_percentile = (0, 0) if (len(loss_damages) == 0) \
-                    #     else np.percentile(loss_damages, [10, 90])
-
-                    win_dmg = round(mean(win_damages), 1) if win_percent > 0 else 0
-                    loss_dmg = round(mean(loss_damages), 1) if loss_percent > 0 else 0
-
-                    adv_stats = simulation_stats.adv_stats.get(playerid)
-                    if self.comp_queue.empty():  # otherwise a newer board is waiting and these odds are stale
-                        self.end_simulation.emit(win_percent, tie_percent, loss_percent, win_dmg, loss_dmg,
-                                                 round_number, adv_stats)
-            else:
-                self.error_simulation.emit(tr("Couldn't get player id (try reattaching)"), round_number)
+            if simulation_stats and simulation_stats.results:
+                summary = summarize_simulation(simulation_stats.results, playerid, healths)
+                adv_stats = {}
+                if "lethal-win-percent" in summary:
+                    adv_stats[tr("Lethal for you")] = f"{summary['lethal-win-percent']}%"
+                if "lethal-loss-percent" in summary:
+                    adv_stats[tr("Lethal against you")] = f"{summary['lethal-loss-percent']}%"
+                adv_stats.update(simulation_stats.adv_stats.get(playerid) or {})
+                if self.comp_queue.empty():  # otherwise a newer board is waiting and these odds are stale
+                    self.summary_ready.emit(round_number, summary)
+                    self.end_simulation.emit(summary["win-percent"], summary["tie-percent"],
+                                             summary["loss-percent"], summary["win-dmg"], summary["loss-dmg"],
+                                             round_number, adv_stats)
+        else:
+            self.error_simulation.emit(tr("Couldn't get player id (try reattaching)"), round_number)
 
     def simulate(self, sim_data, threads, per_thread, timeout=60):
         """Run the fights on a process pool that lives as long as the tracker. Starting a pool (and importing
@@ -254,79 +259,83 @@ class LogThread(QThread):
         bot_game = False
         while True:
             update = queue.get()
-            job = update.job
-            state = update.state
-            if job == log_parser.JOB_MATCHMAKING:
-                matchmaking = state.game_mode
-            elif job == log_parser.JOB_NEWGAME and state.session_id != session_id:
-                states.clear()
-                # new objects, not clear(): the last game's are still queued to the UI thread for its stats
-                match_data = {}
-                combats = []
-                current_player = None
-                round_number = 0
-                self.new_game.emit(matchmaking)
-                self.round_update.emit(0)
-                game_mode = matchmaking
-                bot_game = False
-                matchmaking = None
-                after_first_combat = False
-                session_id = state.session_id
-                build_id = state.build_id
-            elif job == log_parser.JOB_HERODISCOVER:
-                if round_number < 1:
-                    self.hero_discover.emit(state.choices)
-            elif job == log_parser.JOB_ROUNDINFO:
-                round_number = state.round_num
-                self.round_update.emit(round_number)
-            elif job == log_parser.JOB_PLAYERINFO:
-                if str(getattr(state, "glg_id", "")).startswith("bot-"):
-                    bot_game = True
-                self.player_update.emit(state, round_number)
-                xp = f"{state.level}.{state.experience}"
-                states.update_player(state.playerid, round_number, state.health, xp,
-                                     asset_utils.get_card_name(state.heroid), state.heroid)
-                if state.current_player:
-                    current_player = state
-                    settings.set_(settings.player_id, state.playerid)
-                self.player_info_update.emit(states)
-                if after_first_combat:
-                    self.end_combat.emit(False)
-                if not after_first_combat:
-                    after_first_combat = True
-            elif job == log_parser.JOB_BOARDINFO:
-                self.comp_update.emit(state, round_number)
+            try:
+                job = update.job
+                state = update.state
+                if job == log_parser.JOB_MATCHMAKING:
+                    matchmaking = state.game_mode
+                elif job == log_parser.JOB_NEWGAME and state.session_id != session_id:
+                    states.clear()
+                    # new objects, not clear(): the last game's are still queued to the UI thread for its stats
+                    match_data = {}
+                    combats = []
+                    current_player = None
+                    round_number = 0
+                    self.new_game.emit(matchmaking)
+                    self.round_update.emit(0)
+                    game_mode = matchmaking
+                    bot_game = False
+                    matchmaking = None
+                    after_first_combat = False
+                    session_id = state.session_id
+                    build_id = state.build_id
+                elif job == log_parser.JOB_HERODISCOVER:
+                    if round_number < 1:
+                        self.hero_discover.emit(state.choices)
+                elif job == log_parser.JOB_ROUNDINFO:
+                    round_number = state.round_num
+                    self.round_update.emit(round_number)
+                elif job == log_parser.JOB_PLAYERINFO:
+                    if str(getattr(state, "glg_id", "")).startswith("bot-"):
+                        bot_game = True
+                    self.player_update.emit(state, round_number)
+                    xp = f"{state.level}.{state.experience}"
+                    states.update_player(state.playerid, round_number, state.health, xp,
+                                         asset_utils.get_card_name(state.heroid), state.heroid)
+                    if state.current_player:
+                        current_player = state
+                        settings.set_(settings.player_id, state.playerid)
+                    self.player_info_update.emit(states)
+                    if after_first_combat:
+                        self.end_combat.emit(False)
+                    if not after_first_combat:
+                        after_first_combat = True
+                elif job == log_parser.JOB_BOARDINFO:
+                    self.comp_update.emit(state, round_number)
 
-                combat = from_state(state)
-                combat["round"] = round_number
-                combats.append(combat)
-            elif job == log_parser.JOB_ENDCOMBAT:
-                counter = 0
-            elif job == log_parser.JOB_ENDGAME:
-                self.end_combat.emit(True)
-                if state and current_player and session_id and build_id:
-                    match_data["tracker-id"] = api_id
-                    match_data["tracker-version"] = version.__version__
-                    match_data["player-id"] = current_player.playerid
-                    match_data["display-name"] = current_player.displayname
-                    match_data["match-id"] = session_id
-                    match_data["build-id"] = build_id
-                    match_data["combat-info"] = combats
-                    match_data["placement"] = state.place
-                    match_data["players"] = states.json_friendly()
-                    if bot_game:
-                        match_data["game-mode"] = "Practice"
-                    elif game_mode == "SBB99":
-                        match_data["game-mode"] = "SBB99"
-                    elif game_mode == "Normal":
-                        match_data["game-mode"] = "Ranked"
-                    else:
-                        match_data["game-mode"] = "Other"
-                    self.stats_update.emit(states.ids_to_heroes[current_player.playerid][0], state, session_id, match_data)
-            elif job == log_parser.JOB_HEALTHUPDATE:
-                self.health_update.emit(state)
-            elif job == log_parser.JOB_CARDUPDATE:
-                self.update_card.emit(state)
+                    combat = from_state(state)
+                    combat["round"] = round_number
+                    combats.append(combat)
+                elif job == log_parser.JOB_ENDCOMBAT:
+                    counter = 0
+                elif job == log_parser.JOB_ENDGAME:
+                    self.end_combat.emit(True)
+                    if state and current_player and session_id and build_id:
+                        match_data["tracker-id"] = api_id
+                        match_data["tracker-version"] = version.__version__
+                        match_data["player-id"] = current_player.playerid
+                        match_data["display-name"] = current_player.displayname
+                        match_data["match-id"] = session_id
+                        match_data["build-id"] = build_id
+                        match_data["combat-info"] = combats
+                        match_data["placement"] = state.place
+                        match_data["players"] = states.json_friendly()
+                        if bot_game:
+                            match_data["game-mode"] = "Practice"
+                        elif game_mode == "SBB99":
+                            match_data["game-mode"] = "SBB99"
+                        elif game_mode == "Normal":
+                            match_data["game-mode"] = "Ranked"
+                        else:
+                            match_data["game-mode"] = "Other"
+                        self.stats_update.emit(states.ids_to_heroes[current_player.playerid][0], state, session_id, match_data)
+                elif job == log_parser.JOB_HEALTHUPDATE:
+                    self.health_update.emit(state)
+                elif job == log_parser.JOB_CARDUPDATE:
+                    self.update_card.emit(state)
+            except Exception:
+                # One bad line (an unknown card, a log format change) must not end tracking for the whole session
+                logging.exception(f"Error handling a {update.job} update")
 
 
 class SBBTracker(QMainWindow):
@@ -465,7 +474,7 @@ class SBBTracker(QMainWindow):
         self.simulation.end_simulation.connect(self.streamer_overlay.simulation_stats.update_chances)
         self.simulation.end_simulation.connect(self.overlay.adv_simulation_stats.update_chances)
         self.simulation.end_simulation.connect(self.streamer_overlay.adv_simulation_stats.update_chances)
-        self.simulation.end_simulation.connect(self.end_simulation)
+        self.simulation.summary_ready.connect(self.end_simulation)
         self.simulation.error_simulation.connect(self.overlay.simulation_stats.show_error)
         self.simulation.error_simulation.connect(self.streamer_overlay.simulation_stats.show_error)
         self.simulation.error_simulation.connect(self.simulation_error)
@@ -494,6 +503,7 @@ class SBBTracker(QMainWindow):
         self.player_ids.clear()
         self.sim_results.clear()
         self.shop_display.clear()
+        self.overlay.reset_places()
         self.overlay.enable_hovers()
         self.overlay.hide_hero_rates()
         self.overlay.turn_display.setVisible(settings.get(settings.enable_turn_display))
@@ -576,8 +586,14 @@ class SBBTracker(QMainWindow):
         self.most_recent_combat = state
         if settings.get(settings.enable_sim):
             current_player_id = self.current_player.playerid if self.current_player else None
+            # health going into the fight, for the lethal odds
+            healths = {}
+            for player_id in state:
+                player = self.get_comp(self.get_player_index(player_id)).player
+                if player is not None:
+                    healths[player_id] = int(player.health)
             self.board_queue.put((state, current_player_id, settings.get(settings.number_simulations, 1000),
-                                  settings.get(settings.number_threads, 3), round_number))
+                                  settings.get(settings.number_threads, 3), round_number, healths))
 
     def update_stats(self, starting_hero: str, player, session_id: str, match_data):
         for round_num in self.sim_results:
@@ -599,20 +615,16 @@ class SBBTracker(QMainWindow):
             self.match_history.update_history_table()
             self.match_history.update_stats_table()
             self.around_the_world.update_tables()
+            self.stats_graph.update_graph()
             if settings.get(settings.streamable_score_list):
                 self.streamable_scores.add_score(place)
 
     def update_health(self, player):
-        index = self.get_player_index(player.playerid)
-        new_place = int(player.place)
-        places = self.overlay.places
-        if index in places:
-            places.remove(index)
-        places.insert(new_place - 1, index)
-        del places[8:]
+        # the same ordering rule as player updates (Overlay.set_place): one rule, so ties can't flip the hover
+        self.overlay.set_place(self.get_player_index(player.playerid), player.place)
 
-    def end_simulation(self, win, tie, loss, win_dmg, loss_dmg, round_num):
-        self.sim_results[round_num] = {"win-percent": win, "tie-percent": tie, "loss-percent": loss, "win-dmg": win_dmg, "loss-dmg": loss_dmg}
+    def end_simulation(self, round_num, summary):
+        self.sim_results[round_num] = summary
 
     def simulation_error(self, error, round_num):
         self.sim_results[round_num] = {"error": error}
@@ -830,12 +842,17 @@ QTabBar::tab:right{
         if index != -1:  # -1 for not found
             self.filter_combo.setCurrentIndex(index)
         self.filter_combo.activated.connect(self.filter_stats)
+        self.mode_combo = QComboBox()
+        self.mode_combo.addItems(mode_filters)
+        self.mode_combo.setCurrentIndex(mode_filters.index(get_mode_filter() or all_modes))
+        self.mode_combo.activated.connect(self.filter_mode)
         self.sort_col = 0
         self.sort_asc = False
 
         filter_layout = QHBoxLayout(filter_widget)
         filter_layout.addWidget(self.toggle_hero)
         filter_layout.addWidget(self.filter_combo)
+        filter_layout.addWidget(self.mode_combo)
 
         stats_layout.addWidget(filter_widget)
         stats_layout.addWidget(self.stats_table)
@@ -870,7 +887,7 @@ QTabBar::tab:right{
 
     def update_stats_table(self):
         start, end = get_date_range(self.filter_)
-        hero_stats = self.player_stats.filter(start, end, self.sort_col, self.sort_asc)
+        hero_stats = self.player_stats.filter(start, end, self.sort_col, self.sort_asc, get_mode_filter())
         chosen_stats = hero_stats[self.display_starting_hero]
         update_table(self.stats_table, chosen_stats)
 
@@ -882,6 +899,12 @@ QTabBar::tab:right{
         self.filter_ = self.filter_combo.currentText()
         settings.set_(settings.filter_, self.filter_)
         self.update_stats_table()
+
+    def filter_mode(self):
+        mode = self.mode_combo.currentText()
+        settings.set_(settings.mode_filter, mode if mode in stats.filterable_modes else "")
+        self.update_stats_table()
+        self.parent.stats_graph.update_graph()
 
     def sort_stats(self, index: int):
         # â–¼ â–²
@@ -1048,7 +1071,7 @@ class StatsGraph(QWidget):
 
         self.graph_selection = QComboBox()
         self.graph_selection.setMaximumWidth(200)
-        self.graph_selection.addItems([graphs.matches_per_hero, graphs.mmr_change])
+        self.graph_selection.addItems(graphs.graph_types)
         self.graph_selection.activated.connect(self.update_graph)
 
         self.selection = graphs.mmr_change
@@ -1075,9 +1098,10 @@ class StatsGraph(QWidget):
     def update_graph(self):
         self.selection = self.graph_selection.currentText()
         self.ax.cla()
-        self.mmr_range.setVisible(self.selection == graphs.mmr_change)
-        self.range_label.setVisible(self.selection == graphs.mmr_change)
-        self.figure = graphs.stats_graph(self.player_stats.df, self.selection, self.ax, self.range)
+        self.mmr_range.setVisible(self.selection in graphs.ranged_graphs)
+        self.range_label.setVisible(self.selection in graphs.ranged_graphs)
+        df = self.player_stats.select("1970-01-01", date.today().isoformat(), get_mode_filter())
+        self.figure = graphs.stats_graph(df, self.selection, self.ax, self.range)
         self.canvas.draw()
 
     def update_mmr_range(self):
@@ -1095,13 +1119,14 @@ class HeroSelection(QWidget):
 
     def update_heroes(self, hero_ids, player_stats: stats.PlayerStats, overlay):
         hero_names = []
-        for i in range(0, 4):
+        win_list, to_win_list = player_stats.generate_around_the_world_stats()  # once, not once per hero
+        for i in range(0, min(4, len(hero_ids))):
             hero_id = hero_ids[i]
             hero_name = asset_utils.get_card_name(hero_id)
             hero_names.append(hero_name)
-            placement, matches, histogram = player_stats.get_stats_for_hero(*get_date_range(settings.get(settings.filter_)), hero_name)
+            placement, matches, histogram = player_stats.get_stats_for_hero(
+                *get_date_range(settings.get(settings.filter_)), hero_name, get_mode_filter())
             win_status = None
-            win_list, to_win_list = player_stats.generate_around_the_world_stats()
             for record in win_list:
                 if record[0] == hero_name:
                     win_status = f"{record[2]} wins"
