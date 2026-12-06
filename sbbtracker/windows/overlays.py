@@ -30,16 +30,22 @@ def get_hover_size(resolution: (int, int)):
     height = hover_size[1] * y / base_size[1]
     return width, height
 
+# Hero pick screen of the revived client, measured on a 1706x889 window: the four hero cards are
+# 0.322 * height apart, and their middle sits 0.037 * height right of the window's center.
+HERO_CARD_SPACING = 0.322
+HERO_CARDS_CENTER_OFFSET = 0.037
+
+
 def get_hero_discover_location(resolution: (int, int), location: int):
+    """Top-left of the stats box under hero card `location` (0-3), centered on the card."""
     w, h = resolution
-    scaled_w = int(h * 16 / 9)
-    x = (scaled_w -  scaled_w / 3 * 2) / 2 - (scaled_w - w) / 2
-    y = (h - (4 / 9 * h)) / 2 + (4 / 9 * h)
-    shift = (h * 19 / 64) * location + scaled_w / 30
-    return int(x + shift), int(y)
+    card_center = w / 2 + HERO_CARDS_CENTER_OFFSET * h + (location - 1.5) * HERO_CARD_SPACING * h
+    box_w, _ = get_hero_discover_size(resolution)
+    y = 0.74 * h  # just below the cards and the gem/cost row some heroes show under theirs
+    return int(card_center - box_w / 2), int(y)
 
 def get_hero_discover_size(resolution: (int, int)):
-    return int(resolution[1] * 14 / 64), 100
+    return int(resolution[1] * 14 / 64), int(resolution[1] * 0.075)
 
 def get_data_button_location(resolution: (int, int)):
     fourth_hero = get_hero_discover_location(resolution, 3)
@@ -831,6 +837,8 @@ class WinrateWidget(QFrame):
         layout.addWidget(self.placement_label, alignment=Qt.AlignHCenter)
         layout.addWidget(self.matches_label, alignment=Qt.AlignHCenter)
         layout.addWidget(self.win_status_label, alignment=Qt.AlignHCenter)
+        # the All Heroes Challenge count ("N attempts") reads as noise on the overlay; it stays in the app's Hero Selection tab
+        self.win_status_label.setVisible(False)
 
     def resizeEvent(self, event):
         w = event.size().width()
