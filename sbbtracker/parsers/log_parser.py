@@ -304,9 +304,16 @@ def parse(ifs):
         elif line.startswith('[RECV]'):
             _, line = readuntil(line, ' ')
             _, line = readuntil(line, ' ')
-            info = process_line_wrapper(line, ifs)
-            if info:
-                yield Action(info)
+            try:
+                info = process_line_wrapper(line, ifs)
+                action = Action(info) if info else None
+            except Exception:
+                # Skip a line we can't read rather than let the exception end the parser thread (and with it,
+                # tracking) for the rest of the session.
+                logger.exception('Skipped a log line')
+                continue
+            if action is not None:
+                yield action
 
 
 class GameState(Enum):
@@ -441,15 +448,32 @@ class SBBPygtail(Pygtail):
         if not self._fh or self._is_closed():
             filename = self._rotated_logfile or self.filename
             if filename.endswith('.gz'):
-                self._fh = gzip.open(filename, 'r', encoding="utf-8")
+                self._fh = gzip.open(filename, 'rb')
             else:
-                self._fh = open(filename, "r", 1, encoding="utf-8")
+                # Binary: pygtail calls tell() for every line, and a text-mode tell() is slow (it was 70% of the
+                # time to read a log). Lines are decoded in _get_next_line. Offsets are byte offsets either way.
+                self._fh = open(filename, "rb")
             if self.read_from_end and not exists(self._offset_file):
                 self._fh.seek(0, os.SEEK_END)
             else:
                 self._fh.seek(self._offset)
 
         return self._fh
+
+    def _get_next_line(self):
+        fh = self._filehandle()
+        curr_offset = fh.tell()
+        line = fh.readline()
+        if not line:
+            raise StopIteration
+        if self._full_lines and not line.endswith(b'\n'):
+            fh.seek(curr_offset)  # a line the game is still writing: read it whole next time
+            raise StopIteration
+        self._since_update += 1
+        if line.endswith(b'\r\n'):
+            line = line[:-2] + b'\n'
+        # a stray invalid byte must not stop the tailer (text mode raised UnicodeDecodeError)
+        return line.decode('utf-8', errors='replace')
 
 
 def add_missing_heroes(brawldt, last_hero_card, last_player_info):

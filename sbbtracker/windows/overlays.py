@@ -1,9 +1,8 @@
 import logging
 import operator
-import time
 
 from PySide6 import QtCore, QtGui
-from PySide6.QtCore import QPoint, QRect, QSize, QThread, Qt, Signal
+from PySide6.QtCore import QObject, QPoint, QRect, QSize, QTimer, Qt, Signal
 from PySide6.QtGui import QColor, QCursor, QFont, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap, QRegion
 from PySide6.QtWidgets import (
     QFrame,
@@ -55,6 +54,18 @@ hover_size = (100, 100)
 p1_loc = (38, 247)
 hover_distance = 38
 base_size = (1920, 1080)
+
+
+def order_places(places: list, player_places: dict) -> list:
+    """
+    Portrait order, left to right, as player indices. `player_places` maps player index -> leaderboard place.
+    Players sharing a place (tied on health) keep their current relative order, so a hover doesn't flip between
+    two boards depending on which update arrived last; players with no place yet take the remaining slots.
+    """
+    previous = {index: position for position, index in enumerate(places)}
+    known = sorted(player_places, key=lambda index: (player_places[index], previous.get(index, len(places) + index)))
+    rest = [index for index in places if index not in player_places]
+    return (known + rest)[:len(places)]
 
 
 def move_point_by_scale(x, y, scale):
@@ -131,7 +142,7 @@ class OverlayWindow(QMainWindow):
 
         self.comp_widget = OverlayCompWidget(self)
         self.places = list(range(0, 8))
-        self.new_places = list(range(0, 8))
+        self.player_places = {}  # player index -> leaderboard place; the one source for self.places
         self.base_comp_size = QSize(1020, 665)
         self.comp_widget.setVisible(False)
         self.comp_widget.move(0, self.sbb_rect.bottom() - self.comp_widget.height())
@@ -151,9 +162,8 @@ class OverlayWindow(QMainWindow):
         self.disable_hovers()
 
     def init_hover_thread(self):
-        self.hover_thread = MouseDetectionThread(self.hover_regions)
+        self.hover_thread = MouseDetectionPoller(self.hover_regions, self)
         self.hover_thread.hover_update.connect(self.show_hide_comp)
-        self.hover_thread.start()
 
     def show_hide_main_window(self):
         if self.show_hide:
@@ -175,13 +185,22 @@ class OverlayWindow(QMainWindow):
             self.enable_hovers()
         else:
             self.disable_hovers()
+        self.update_hover_polling()
 
     def disable_hovers(self):
         self.in_brawl = False
         self.comp_widget.setVisible(False)
+        self.update_hover_polling()
 
     def enable_hovers(self):
         self.in_brawl = True
+        self.update_hover_polling()
+
+    def update_hover_polling(self):
+        # only watch the mouse while a hover can show something
+        poller = getattr(self, "hover_thread", None)
+        if poller is not None:
+            poller.set_active(self.in_brawl and self.show_comps)
 
     def show_hide_comp(self, index, show_or_hide: bool):
         # TODO: figure out how to move the comp widget
@@ -204,20 +223,28 @@ class OverlayWindow(QMainWindow):
         comp = self.comp_widget.get_comp(index)
         comp.current_round = round_num
         comp.update_history(xp, health)
-        # Swap rather than overwrite so places stays a permutation of player indices
-        # (several players can share a placement, e.g. everyone is Place:1 on turn 1).
-        pos = int(place) - 1
-        if index in self.places:
-            cur = self.places.index(index)
-            self.places[cur], self.places[pos] = self.places[pos], self.places[cur]
-        else:
-            self.places[pos] = index
+        self.set_place(index, place, propagate=False)
         #  fixes bug where hovering over the hero at the end of combat gets the overlay stuck
         self.comp_widget.setVisible(False)
         if round_num == 0:
             self.hide_hero_rates()
         if self.stream_overlay:
             self.stream_overlay.update_player(index, health, xp, round_num, place)
+
+    def set_place(self, index, place, propagate=True):
+        try:
+            self.player_places[index] = int(place)
+        except (TypeError, ValueError):
+            return
+        self.places[:] = order_places(self.places, self.player_places)
+        if propagate and self.stream_overlay is not None:
+            self.stream_overlay.set_place(index, place)
+
+    def reset_places(self):
+        self.player_places.clear()
+        self.places[:] = list(range(0, 8))
+        if self.stream_overlay is not None:
+            self.stream_overlay.reset_places()
 
     def update_comp(self, index, player, round_number):
         self.comp_widget.update_comp(index, player, round_number)
@@ -708,7 +735,7 @@ class AdvSimulatorStats(MovableWidget):
 
     def update_labels(self):
         for i, (name, stat) in enumerate(self.adv_stats.items()):
-            if i > len(self.widgets):
+            if i >= len(self.widgets):  # more stats than rows: the rest are dropped
                 break
             widget, name_label, stat_label = self.widgets[i]
             name_label.setText(name)
@@ -742,35 +769,46 @@ class TurnDisplay(MovableWidget):
         self.label.setText(text)
 
 
-class MouseDetectionThread(QThread):
+class MouseDetectionPoller(QObject):
+    """Watches which portrait the mouse is over. Runs on the GUI thread on a timer (it reads widget geometry, which
+    is only safe there) and only while hovers are enabled, instead of a thread polling for the whole session."""
     hover_update = Signal(int, bool)
 
-    def __init__(self, regions):
-        super(MouseDetectionThread, self).__init__()
+    def __init__(self, regions, parent=None):
+        super().__init__(parent)
         self.regions = regions
+        self.visible = False
+        self.prev_pos = -1
+        self.timer = QTimer(self)
+        self.timer.setInterval(100)
+        self.timer.timeout.connect(self.poll)
 
-    def run(self):
-        visible = False
+    def set_active(self, active: bool):
+        if active and not self.timer.isActive():
+            self.timer.start()
+        elif not active and self.timer.isActive():
+            self.timer.stop()
+            if self.visible:
+                self.hover_update.emit(-1, False)
+            self.visible = False
+            self.prev_pos = -1
+
+    def poll(self):
+        mouse_pos = QCursor.pos()
         hero_pos = -1
-        prev_pos = -1
-        while True:
-            mouse_pos = QCursor.pos()
-            for region in self.regions:
-                if region.rect().contains(region.mapFromGlobal(mouse_pos)):
-                    hero_pos = region.position
-                    break
-                else:
-                    hero_pos = -1
-            if (hero_pos > -1 and not visible) or (prev_pos != hero_pos and visible and hero_pos != -1):
-                self.hover_update.emit(hero_pos, True)
-                visible = True
-                prev_pos = hero_pos
-            elif hero_pos == -1 and visible:
-                self.hover_update.emit(hero_pos, False)
-                visible = False
-                prev_pos = -1
-                hero_pos = -1
-            time.sleep(.1)
+        for region in self.regions:
+            if region.rect().contains(region.mapFromGlobal(mouse_pos)):
+                hero_pos = region.position
+                break
+        if hero_pos > -1 and (not self.visible or hero_pos != self.prev_pos):
+            self.hover_update.emit(hero_pos, True)
+            self.visible = True
+            self.prev_pos = hero_pos
+        elif hero_pos == -1 and self.visible:
+            self.hover_update.emit(-1, False)
+            self.visible = False
+            self.prev_pos = -1
+
 
 class HoverRegion(QWidget):
     def __init__(self, parent, width, height):

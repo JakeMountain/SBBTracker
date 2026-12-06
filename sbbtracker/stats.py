@@ -26,6 +26,26 @@ pd.options.mode.chained_assignment = None
 stats_columns = ['StartingHero', 'EndingHero', 'Placement', 'Timestamp', '+/-MMR', 'SessionId', 'Mode']
 history_columns = ['StartingHero', 'EndingHero', 'Placement', '+/-MMR', 'Mode']
 UNKNOWN_MODE = '-'  # matches recorded before game modes were tracked
+ALL_MODES = None  # mode filter value meaning "don't filter by mode"
+filterable_modes = ['Ranked', 'Practice', 'SBB99']
+
+
+def normalize_types(df: pd.DataFrame):
+    """Placement and MMR as whole numbers. New matches arrive as strings from the log; mixing the two made
+    comparisons like Placement == 1 miss them until the next restart (or until some other view happened to convert
+    the column). Rows without a readable placement are dropped."""
+    df = df.copy()
+    df['Placement'] = pd.to_numeric(df['Placement'], errors='coerce')
+    df = df.dropna(subset=['Placement'])
+    df['Placement'] = df['Placement'].astype('int64')
+    mmr = pd.to_numeric(df['+/-MMR'], errors='coerce').fillna(0)
+    df['+/-MMR'] = mmr.astype('int64') if (mmr % 1 == 0).all() else mmr
+    return df
+
+
+def format_mmr(value):
+    value = float(value)
+    return str(int(value)) if value.is_integer() else str(round(value, 2))
 
 
 def sorting_key(sort_col: int):
@@ -122,7 +142,7 @@ class PlayerStats:
                     self.df = pd.DataFrame(columns=stats_columns)
         else:
             self.df = pd.DataFrame(columns=stats_columns)
-        self.df = self.df.dropna()  # cleanup any weird stats
+        self.df = normalize_types(self.df.dropna()).reset_index(drop=True)  # cleanup any weird stats
 
     def export(self, filepath: Path):
         self.df.to_csv(filepath, index=False)
@@ -163,51 +183,49 @@ class PlayerStats:
                 timestamp = datetime.now()
             if ending_hero == "Big Bad Wolf":
                 ending_hero = "Grandmother"
-            self.df = self.df.append(
-                {"StartingHero": starting_hero, "EndingHero": ending_hero, "Placement": placement,
-                 "Timestamp": timestamp.strftime("%Y-%m-%d"), "+/-MMR": str(mmr_change), "SessionId": session_id,
-                 "Mode": mode or UNKNOWN_MODE},
-                ignore_index=True)
+            row = pd.DataFrame([{"StartingHero": starting_hero, "EndingHero": ending_hero, "Placement": placement,
+                                 "Timestamp": timestamp.strftime("%Y-%m-%d"), "+/-MMR": mmr_change,
+                                 "SessionId": session_id, "Mode": mode or UNKNOWN_MODE}])
+            self.df = normalize_types(pd.concat([self.df, row], ignore_index=True))
             self.save()
         else:
             logging.warning("Not adding existing match!")
 
     def generate_stats(self, sort_col: int, sort_asc: bool, df=None):
+        """Per-hero rows (by starting hero, then by ending hero), each list headed by an "All Heroes" row.
+        One groupby per hero type rather than a scan of every match per hero."""
         if df is None:
             df = self.df
-        df["Placement"] = pd.to_numeric(df["Placement"])
-        df["+/-MMR"] = pd.to_numeric(df["+/-MMR"])
+        placement = df["Placement"]
+        mmr = df["+/-MMR"]
+        top4 = placement <= 4
+        wins = placement == 1
         stats = []
         for hero_type in ["StartingHero", "EndingHero"]:
+            grouped = pd.DataFrame({"hero": df[hero_type], "placement": placement, "top4": top4, "wins": wins,
+                                    "mmr": mmr}).groupby("hero")
+            matches, avgs = grouped["placement"].count(), grouped["placement"].mean()
+            top4s, win_counts, net_mmrs = grouped["top4"].sum(), grouped["wins"].sum(), grouped["mmr"].sum()
             data = []
             for value in asset_utils.hero_list:
                 hero = value['Name']
-                in_pool = value['InPool']
-                if in_pool:
-                    bool_df = df[hero_type] == hero
-                    total_matches = sum(bool_df)
-                    avg = round(df.loc[bool_df, 'Placement'].mean(), 2)
-                    if math.isnan(avg):
-                        avg = 0
-                    total_top4 = len(df.loc[bool_df & (df['Placement'] <= 4), 'Placement'])
-                    total_wins = len(df.loc[bool_df & (df['Placement'] == 1), 'Placement'])
-                    net_mmr = df.loc[bool_df, '+/-MMR'].sum()
-                    data.append([hero, str(total_matches), str(avg), str(total_top4), str(total_wins), str(net_mmr)])
+                if value['InPool']:
+                    if hero in matches.index and matches[hero] > 0:
+                        data.append([hero, str(int(matches[hero])), str(round(avgs[hero], 2)),
+                                     str(int(top4s[hero])), str(int(win_counts[hero])), format_mmr(net_mmrs[hero])])
+                    else:
+                        data.append([hero, "0", "0", "0", "0", "0"])
 
             padding = [["", "", "", "", "", ""] for _ in range(asset_utils.get_num_heroes() - len(data))]
             data = data + padding
-            global_matches = len(df)
-            global_avg = round(df["Placement"].mean(), 2)
-            if math.isnan(global_avg):
+            global_avg = round(placement.mean(), 2) if len(df) else 0
+            if isinstance(global_avg, float) and math.isnan(global_avg):
                 global_avg = 0
-            global_top4 = len(df.loc[df['Placement'] <= 4, 'Placement'])
-            global_wins = len(df.loc[df['Placement'] == 1, 'Placement'])
-            global_net_mmr = df["+/-MMR"].sum()
 
             sorter = sorting_key(sort_col)
             data = sorted(data, key=lambda x: sorter(x[sort_col]), reverse=sort_asc)
-            data.insert(0, ["All Heroes", str(global_matches), str(global_avg), str(global_top4), str(global_wins),
-                            str(global_net_mmr)])
+            data.insert(0, ["All Heroes", str(len(df)), str(global_avg), str(int(top4.sum())), str(int(wins.sum())),
+                            format_mmr(mmr.sum())])
             stats.append(data)
         return stats
 
@@ -228,8 +246,7 @@ class PlayerStats:
         heroes.sort(key = lambda x:x["Name"])
 
         # Filter to relevant timeframe
-        filtered_df = df[df["Timestamp"] >= start_date]
-        filtered_df.reset_index()
+        filtered_df = df[df["Timestamp"].astype(str) >= start_date]
 
         for hero_dict in heroes:
             hero = hero_dict['Name']
@@ -244,15 +261,11 @@ class PlayerStats:
                     (filtered_df["StartingHero"] == hero)]
             
             
-            hero_games_df.reset_index()
             wins = hero_games_df[hero_games_df["Placement"] == 1]
             if len(wins) > 0:
-                first_win = int(wins.index[0].astype(int))+1
-                pre_win = hero_games_df.loc[0:first_win+1]
-                if strict_mode:
-                    attempts = len(pre_win.loc[(pre_win["StartingHero"] == hero) & (pre_win["EndingHero"] == hero)])
-                else:
-                    attempts = len(pre_win.loc[(pre_win["StartingHero"] == hero)])
+                first_win_label = wins.index[0]
+                first_win = int(first_win_label) + 1  # the game's number in the whole match history
+                attempts = len(hero_games_df.loc[:first_win_label])  # this hero's games up to and including it
                 winners.append([hero, len(hero_games_df), len(wins), first_win, attempts])
             else:
                 yet_to_win.append([hero, len(hero_games_df)])
@@ -262,27 +275,26 @@ class PlayerStats:
 
         return winners, yet_to_win
 
-    def filter(self, start_date, end_date, sort_col: int, sort_asc: bool):
+    def select(self, start_date, end_date, mode=ALL_MODES):
+        """Matches played between start_date and end_date (inclusive, "YYYY-MM-DD") in the given mode."""
         df = self.df
-        df['Timestamp'] = pd.to_datetime(df['Timestamp'], format="%Y-%m-%d")
-        if str(start_date) <= "1973-01-01":
-            return self.generate_stats(sort_col, sort_asc)
-        else:
-            filtered = df[(df['Timestamp'] >= start_date) & (df['Timestamp'] <= end_date)]
-            return self.generate_stats(sort_col, sort_asc, filtered)
+        if str(start_date) > "1973-01-01":
+            dates = df['Timestamp'].astype(str).str[:10]
+            df = df[(dates >= str(start_date)) & (dates <= str(end_date))]
+        if mode is not ALL_MODES:
+            df = df[df['Mode'] == mode]
+        return df
 
+    def filter(self, start_date, end_date, sort_col: int, sort_asc: bool, mode=ALL_MODES):
+        return self.generate_stats(sort_col, sort_asc, self.select(start_date, end_date, mode))
 
-    def get_stats_for_hero(self, start_date, end_date, hero_name):
-        df = self.df
-        df['Timestamp'] = pd.to_datetime(df['Timestamp'], format="%Y-%m-%d")
-        df = df[(df['Timestamp'] >= start_date) & (df['Timestamp'] <= end_date)]
-        hero_df = df.loc[df['StartingHero'] == hero_name]
-        avg_place = round(pd.to_numeric(hero_df['Placement']).mean(), 2)
-        avg_place = 0.00 if np.isnan(avg_place) else avg_place
-        num_matches = len(hero_df)
-        histogram = np.histogram(pd.to_numeric(hero_df['Placement']), bins=range(1, 10))
+    def get_stats_for_hero(self, start_date, end_date, hero_name, mode=ALL_MODES):
+        df = self.select(start_date, end_date, mode)
+        placements = df.loc[df['StartingHero'] == hero_name, 'Placement']
+        avg_place = round(placements.mean(), 2) if len(placements) else 0.00
+        num_matches = len(placements)
+        histogram = np.histogram(placements, bins=range(1, 10))
         return avg_place, num_matches, histogram
-
 
     def delete_entry(self, row, reverse=False):
         index = len(self.df.index) - row - 1 if reverse else row

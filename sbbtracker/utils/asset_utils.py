@@ -63,25 +63,38 @@ def get_card_data(card_name: str):
     real_index = skin_mapping.get(card_name, card_name)
     return content_id_lookup[real_index]
 
+
+_unknown_cards = set()
+
+
+def _warn_unknown(card_name):
+    # The revived game adds and renames cards. An unknown name must never raise: these lookups run on the log and
+    # simulator threads, and an exception there silently ended tracking (or simulating) for the rest of the session.
+    if card_name not in _unknown_cards:
+        _unknown_cards.add(card_name)
+        logging.warning(f"Unknown card: {card_name!r}")
+
+
 def get_card_content_id(card_name: str):
     """
     Map the card name from the log file to the content id (e.g. SBB_HERO_GWEN)
     :param card_name: name of the card (without spaces), e.g. WonderWaddle
-    :return: the base card art id
+    :return: the base card art id, or "" for a card the card file doesn't know
     """
     try:
         return get_card_data(card_name)["Id"]
-    except TypeError:
-        logging.error(card_name)
+    except (KeyError, TypeError):
+        _warn_unknown(card_name)
         return ""
 
 
 def get_card_name(card_name: str):
+    """Display name of a card; an unknown card keeps the name the log gave it."""
     try:
         return get_card_data(card_name)["Name"]
-    except TypeError:
-        logging.error(card_name)
-        return ""
+    except (KeyError, TypeError):
+        _warn_unknown(card_name)
+        return card_name or ""
 
 
 def get_num_heroes():
@@ -120,5 +133,5 @@ def get_subtypes(template_id):
     try:
         return content_id_lookup.get(template_id)["Subtypes"]
     except TypeError:
-        logging.error(template_id)
+        _warn_unknown(template_id)
         return ""

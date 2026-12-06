@@ -13,6 +13,10 @@ from matplotlib.ticker import MaxNLocator
 
 matches_per_hero = tr("Matches per Hero")
 mmr_change = tr("MMR Graph")
+placement_distribution = tr("Placement Distribution")
+rolling_placement = tr("Average Placement Trend")
+graph_types = [matches_per_hero, mmr_change, placement_distribution, rolling_placement]
+ranged_graphs = {mmr_change, rolling_placement}  # graphs that use the "# Matches" range
 color_palettes = {
     'paired':  ['#a6cee3', '#1f78b4', '#b2df8a', '#33a02c', '#fb9a99', '#e31a1c', '#fdbf6f', '#ff7f00'],
     'set':     ['#e41a1c', '#377eb8', '#4daf4a', '#984ea3', '#ff7f00', '#ffff33', '#a65628', '#f781bf'],
@@ -149,10 +153,10 @@ def hero_freq_graph(df: pd.DataFrame, ax):
 
 
 def mmr_graph(df: pd.DataFrame, ax, mmr_range):
-    mmrs = df["+/-MMR"].tail(mmr_range).values.astype(int)
+    mmrs = pd.to_numeric(df["+/-MMR"].tail(mmr_range), errors='coerce').fillna(0).values.astype(int)
     data = np.cumsum(mmrs)
     timeseries = range(1, len(data) + 1)
-    plt.axhline(y=0, color='w', linewidth=2.0)
+    ax.axhline(y=0, color='w', linewidth=2.0)  # on this graph's axes (plt.axhline drew on a hidden figure)
     ax.plot(timeseries, data, linewidth=3.0)
     ax.set_ylabel(tr("Cumulative MMR"))
     ax.set_xlabel(tr("Games"))
@@ -162,8 +166,51 @@ def mmr_graph(df: pd.DataFrame, ax, mmr_range):
     return plt.gcf()
 
 
+def placement_distribution_graph(df: pd.DataFrame, ax):
+    placements = pd.to_numeric(df["Placement"], errors='coerce').dropna().astype(int)
+    counts = [int((placements == place).sum()) for place in range(1, 9)]
+    colors = ['#9FD4A3' if place <= 4 else '#e3365c' for place in range(1, 9)]
+    ax.bar(range(1, 9), counts, color=colors)
+    ax.set_xticks(range(1, 9))
+    ax.yaxis.set_major_locator(MaxNLocator(integer=True))
+    ax.set_xlabel(tr("Placement"))
+    ax.set_ylabel(tr("Games"))
+    if len(placements):
+        top4 = (placements <= 4).mean() * 100
+        ax.set_title(tr("{0} games: average {1:.2f}, top 4 {2:.0f}%, wins {3}").format(
+            len(placements), placements.mean(), top4, counts[0]))
+    else:
+        ax.set_title(tr("No games yet"))
+    return plt.gcf()
+
+
+def rolling_placement_graph(df: pd.DataFrame, ax, window=25):
+    """Average placement over the last `window` games, after each game: like HDT's trend lines, it shows
+    whether you're improving without one bad game dominating."""
+    placements = pd.to_numeric(df["Placement"], errors='coerce').dropna().astype(int).reset_index(drop=True)
+    if len(placements) == 0:
+        ax.set_title(tr("No games yet"))
+        return plt.gcf()
+    rolling = placements.rolling(window, min_periods=1).mean()
+    games = range(1, len(placements) + 1)
+    ax.scatter(games, placements, s=30, color='#dddddd', alpha=.8, label=tr("Placement"))
+    ax.plot(games, rolling, linewidth=3.0, label=tr("Average of last {0}").format(window))
+    ax.axhline(y=4.5, color='w', linewidth=1.0, linestyle='--')
+    ax.set_ylim(8.5, 0.5)  # 1st place at the top
+    ax.set_yticks(range(1, 9))
+    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+    ax.set_xlabel(tr("Games"))
+    ax.set_ylabel(tr("Placement"))
+    ax.legend(framealpha=1)
+    return plt.gcf()
+
+
 def stats_graph(df: pd.DataFrame, graph_type: str, ax, mmr_range=25):
     if graph_type == mmr_change:
         return mmr_graph(df, ax, mmr_range)
     elif graph_type == matches_per_hero:
         return hero_freq_graph(df, ax)
+    elif graph_type == placement_distribution:
+        return placement_distribution_graph(df, ax)
+    elif graph_type == rolling_placement:
+        return rolling_placement_graph(df, ax, mmr_range)
