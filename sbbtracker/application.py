@@ -124,7 +124,9 @@ def main():
         settings.save()
     if settings.get(settings.show_patch_notes, False):
         main_window.show_patch_notes()
-    exit_code = app.exec()
+    # If the main window was closed while one of the dialogs above was open, its quit() already ended that
+    # dialog's event loop, and a fresh app.exec() would wait forever with no window.
+    exit_code = app.exec() if main_window.isVisible() else 0
     # Stats and settings are saved in closeEvent. A simulation cut off mid-run leaves its process pool behind,
     # and the interpreter would wait on it forever at exit, so end the workers and leave right away.
     for child in multiprocessing.active_children():

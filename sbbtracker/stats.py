@@ -71,6 +71,14 @@ def adjust_legacy_df(df: pd.DataFrame):
     return df
 
 
+def newest_backup():
+    """Full path of the most recent stats backup (raises if there is none)."""
+    backups = sorted(backup_dir.glob("backup*.csv"), key=os.path.getmtime, reverse=True)
+    if not backups:
+        raise FileNotFoundError("no stats backup")
+    return str(backups[0])
+
+
 def backup_stats(force=False):
     daily_file = backup_dir.joinpath("backup_" + date.today().strftime("%Y-%m-%d") + stats_format)
     if (not daily_file.exists() or force) and statsfile.exists():
@@ -104,12 +112,11 @@ class PlayerStats:
                 self.df = pd.read_csv(str(statsfile))
                 self.df = adjust_legacy_df(self.df)
                 if not set(stats_columns).issubset(self.df.columns):
-                    self.df = pd.read_csv(os.listdir(backup_dir)[0])
-                    self.df = adjust_legacy_df(self.df)
+                    self.df = adjust_legacy_df(pd.read_csv(newest_backup()))
             except:
                 logging.exception("Error loading stats file. Attempting to load backup.")
                 try:
-                    self.df = adjust_legacy_df(pd.read_csv(os.listdir(backup_dir)[0]))
+                    self.df = adjust_legacy_df(pd.read_csv(newest_backup()))
                 except:
                     logging.exception("Couldn't load backup. Starting a new stats file")
                     self.df = pd.DataFrame(columns=stats_columns)

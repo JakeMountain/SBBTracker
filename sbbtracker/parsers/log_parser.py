@@ -417,8 +417,21 @@ class Update:
 
 
 class SBBPygtail(Pygtail):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._written_offset = self._offset
+
     def _check_rotated_filename_candidates(self):
         return self.filename
+
+    def _update_offset_file(self):
+        # pygtail rewrites the offset file every time it reaches the end of the log, even when nothing was read
+        offset = self._filehandle().tell()
+        if offset == self._written_offset and os.path.exists(self._offset_file):
+            self._since_update = 0
+            return
+        super()._update_offset_file()
+        self._written_offset = offset
 
     def _filehandle(self):
         """
@@ -531,11 +544,24 @@ def run(queue: Queue, log=logfile):
     last_player_info = dict()
     first_pass = True
     game_ids = GameIds()
+    seen_size = None
     while True:
         if not os.path.exists(log):
             time.sleep(2)
             continue
-        ifs = SBBPygtail(filename=str(log), offset_file=offsetfile, every_n=100, full_lines=True)
+        # A cheap size check first: build a tailer (which opens and seeks the log) only when the log has
+        # changed, or the offset file was deleted to re-read it. A new tailer per poll (rather than one held
+        # open) keeps the game free to rotate Player.log when it restarts.
+        try:
+            size = os.path.getsize(log)
+        except OSError:
+            time.sleep(1)
+            continue
+        if size == seen_size and os.path.exists(offsetfile):
+            time.sleep(0.2)
+            continue
+        seen_size = size
+        ifs = SBBPygtail(filename=str(log), offset_file=offsetfile, every_n=1000, full_lines=True)
         if first_pass:
             first_pass = False
             try:
@@ -621,7 +647,8 @@ def run(queue: Queue, log=logfile):
                     pass
 
             prev_action = action
-        time.sleep(0.01)
+        del ifs  # closes the log
+        time.sleep(0.05)
 
 
 queue = Queue()

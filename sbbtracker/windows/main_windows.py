@@ -9,10 +9,10 @@ import sys
 import threading
 import time
 import uuid
-from collections import defaultdict
+from collections import defaultdict, namedtuple
 from datetime import date
 from pathlib import Path
-from queue import Queue
+from queue import Empty, Queue
 from statistics import mean
 
 import matplotlib
@@ -54,7 +54,10 @@ from matplotlib.ticker import MaxNLocator
 from sbbtracker.utils import asset_utils
 from sbbtracker.parsers import log_parser
 
-from sbbbattlesim import from_state, simulate
+from sbbbattlesim import from_state
+from sbbbattlesim.simulate import simulate_brawl
+from sbbbattlesim.stats import finalize_adv_stats
+from sbbtracker.utils.sim_worker import watch_parent
 from sbbbattlesim.exceptions import SBBBSCrocException
 from sbbtracker.utils.sbb_window_utils import SBBWindowCheckThread
 
@@ -116,6 +119,9 @@ if not api_id:
     api_id = settings.set_(settings.api_key, str(uuid.uuid4()))
 
 
+SimulationResults = namedtuple("SimulationResults", ["results", "adv_stats"])
+
+
 class SimulationThread(QThread):
     end_simulation = Signal(float, float, float, float, float, int, dict)
     error_simulation = Signal(str, int)
@@ -123,10 +129,18 @@ class SimulationThread(QThread):
     def __init__(self, comp_queue):
         super(SimulationThread, self).__init__()
         self.comp_queue = comp_queue
+        self.executor = None
+        self.executor_threads = 0
 
     def run(self):
         while True:
             board, playerid, num_simulations, num_threads, round_number = self.comp_queue.get()
+            # only the newest board matters: boards queued while catching up on a log are already stale
+            while True:
+                try:
+                    board, playerid, num_simulations, num_threads, round_number = self.comp_queue.get_nowait()
+                except Empty:
+                    break
             simulation_stats = None
 
             if playerid is None:
@@ -138,8 +152,7 @@ class SimulationThread(QThread):
                 self.error_simulation.emit(tr("Mordred not supported"), round_number)
             elif all([from_stated[player_id]['level'] != 0 for player_id in from_stated]):
                 try:
-                    simulation_stats = simulate(simulator_board, t=num_threads, k=int(num_simulations / num_threads),
-                                                timeout=60)
+                    simulation_stats = self.simulate(from_stated, num_threads, int(num_simulations / num_threads))
                 except SBBBSCrocException:
                     self.error_simulation.emit(tr("Captain Croc not supported"), round_number)
                 except concurrent.futures.TimeoutError:
@@ -176,10 +189,37 @@ class SimulationThread(QThread):
                     loss_dmg = round(mean(loss_damages), 1) if loss_percent > 0 else 0
 
                     adv_stats = simulation_stats.adv_stats.get(playerid)
-                    self.end_simulation.emit(win_percent, tie_percent, loss_percent, win_dmg, loss_dmg, round_number, adv_stats)
+                    if self.comp_queue.empty():  # otherwise a newer board is waiting and these odds are stale
+                        self.end_simulation.emit(win_percent, tie_percent, loss_percent, win_dmg, loss_dmg,
+                                                 round_number, adv_stats)
             else:
                 self.error_simulation.emit(tr("Couldn't get player id (try reattaching)"), round_number)
-            time.sleep(1)
+
+    def simulate(self, sim_data, threads, per_thread, timeout=60):
+        """Run the fights on a process pool that lives as long as the tracker. Starting a pool (and importing
+        the simulator in each worker) took about as long as the simulation itself."""
+        if self.executor is None or self.executor_threads != threads:
+            self.shutdown_executor()
+            self.executor = concurrent.futures.ProcessPoolExecutor(max_workers=threads, initializer=watch_parent)
+            self.executor_threads = threads
+        results = []
+        try:
+            futures = [self.executor.submit(simulate_brawl, sim_data, per_thread) for _ in range(threads)]
+            for future in concurrent.futures.as_completed(futures, timeout=timeout):
+                results.extend(future.result())
+        except Exception:
+            # After a timeout the workers are still busy with this board, and a pool whose worker died is
+            # unusable: either way, start a fresh pool for the next board.
+            self.shutdown_executor()
+            raise
+        return SimulationResults(results, finalize_adv_stats(results))
+
+    def shutdown_executor(self):
+        if self.executor is not None:
+            for process in list(getattr(self.executor, "_processes", {}).values()):
+                process.terminate()
+            self.executor.shutdown(wait=False, cancel_futures=True)
+            self.executor = None
 
 
 class LogThread(QThread):
@@ -535,10 +575,9 @@ class SBBTracker(QMainWindow):
 
         self.most_recent_combat = state
         if settings.get(settings.enable_sim):
-            if self.board_queue.qsize() == 0:
-                current_player_id = self.current_player.playerid if self.current_player else None
-                self.board_queue.put((state, current_player_id, settings.get(settings.number_simulations, 1000),
-                                      settings.get(settings.number_threads, 3), round_number))
+            current_player_id = self.current_player.playerid if self.current_player else None
+            self.board_queue.put((state, current_player_id, settings.get(settings.number_simulations, 1000),
+                                  settings.get(settings.number_threads, 3), round_number))
 
     def update_stats(self, starting_hero: str, player, session_id: str, match_data):
         for round_num in self.sim_results:
@@ -688,6 +727,9 @@ class SBBTracker(QMainWindow):
         self.streamer_overlay.close()
         self.streamable_scores.close()
         settings.save()
+        # Qt only quits on its own when the last visible window closes; another top-level window (a dialog,
+        # an overlay) can keep the event loop, and so the process, alive. Closing this window ends the app.
+        QApplication.quit()
 
 
 class MatchHistory(QWidget):

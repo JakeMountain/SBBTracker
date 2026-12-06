@@ -1,4 +1,5 @@
 import operator
+from functools import lru_cache
 
 from PySide6.QtCore import QPoint, QRect, QSize
 from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPixmap
@@ -18,6 +19,29 @@ hero_quest_loc = (230, 134)
 display_font_family = "Impact" if paths.os_name == "Windows" else "Ubuntu Bold"
 
 
+# Painting runs on every repaint of 24 board widgets (8 in the main window, 8 per overlay): decode each image
+# and build each font once, not per card per paint. GUI thread only (QPixmap).
+@lru_cache(maxsize=256)
+def cached_pixmap(path: str) -> QPixmap:
+    return QPixmap(path)
+
+
+@lru_cache(maxsize=64)
+def cached_scaled_pixmap(path: str, scale: float) -> QPixmap:
+    pixmap = cached_pixmap(path)
+    return pixmap.scaled(pixmap.size() * scale)
+
+
+@lru_cache(maxsize=32)
+def cached_font(size: int, weight) -> QFont:
+    return QFont(display_font_family, size, weight=weight)
+
+
+@lru_cache(maxsize=32)
+def cached_metrics(size: int, weight) -> QFontMetrics:
+    return QFontMetrics(cached_font(size, weight))
+
+
 def draw_text(painter, location, text, font):
     path = QPainterPath()
     path.addText(QPoint(*location), font, text)
@@ -31,22 +55,22 @@ class BoardComp(QWidget):
         super().__init__(parent)
         self.composition = None
 
-        self.golden_overlay = QPixmap(asset_utils.get_asset("golden_overlay.png"))
-        self.neutral_border = QPixmap(asset_utils.get_asset("neutral_border.png"))
-        self.good_border = QPixmap(asset_utils.get_asset("good_border.png"))
-        self.evil_border = QPixmap(asset_utils.get_asset("evil_border.png"))
-        self.heart_pixmap = QPixmap(asset_utils.get_asset("hero_health.png"))
-        self.xp_orb_pixmap = QPixmap(asset_utils.get_asset("xp_orb.png"))
-        self.quest_pixmap = QPixmap(asset_utils.get_asset("quest_scroll.png"))
-        self.attack_orb_pixmap = QPixmap(asset_utils.get_asset("attack_orb.png"))
-        self.health_orb_pixmap = QPixmap(asset_utils.get_asset("health_orb.png"))
+        self.golden_overlay = cached_pixmap(asset_utils.get_asset("golden_overlay.png"))
+        self.neutral_border = cached_pixmap(asset_utils.get_asset("neutral_border.png"))
+        self.good_border = cached_pixmap(asset_utils.get_asset("good_border.png"))
+        self.evil_border = cached_pixmap(asset_utils.get_asset("evil_border.png"))
+        self.heart_pixmap = cached_pixmap(asset_utils.get_asset("hero_health.png"))
+        self.xp_orb_pixmap = cached_pixmap(asset_utils.get_asset("xp_orb.png"))
+        self.quest_pixmap = cached_pixmap(asset_utils.get_asset("quest_scroll.png"))
+        self.attack_orb_pixmap = cached_pixmap(asset_utils.get_asset("attack_orb.png"))
+        self.health_orb_pixmap = cached_pixmap(asset_utils.get_asset("health_orb.png"))
 
         self.last_seen = None
         self.current_round = 0
         self.player = None
         self.scale = 1
 
-        self.number_display_font = QFont(display_font_family, 30, weight=QFont.Black)
+        self.number_display_font = cached_font(30, QFont.Black)
 
     def get_image_location(self, position: int):
         if position < 4:  # slots 1 - 4
@@ -79,7 +103,7 @@ class BoardComp(QWidget):
         att_circle_center = tuple(map(operator.sub, att_center, (30, 40)))
         health_circle_center = tuple(map(operator.sub, health_center, (30, 40)))
 
-        metrics = QFontMetrics(self.number_display_font)
+        metrics = cached_metrics(30, QFont.Black)
         att_text_center = tuple(map(operator.sub, att_center, (metrics.horizontalAdvance(attack) / 2 - 2, -7)))
         health_text_center = tuple(map(operator.sub, health_center, (metrics.horizontalAdvance(health) / 2 - 2, -7)))
         if attack:
@@ -96,7 +120,7 @@ class BoardComp(QWidget):
         card_loc = self.get_image_location(int(slot))
         actually_is_golden = is_golden if isinstance(is_golden, bool) else is_golden == "True"
         path = asset_utils.get_card_path(content_id)
-        pixmap = QPixmap(path)
+        pixmap = cached_pixmap(path)
         painter.setPen(QPen(QColor("white"), 1))
         intslot = int(slot)
         if intslot < 7:
@@ -133,8 +157,8 @@ class BoardComp(QWidget):
             xp = f"{self.player.level}.{self.player.experience}"
         card_loc = self.get_image_location(11)
         xp_center = location if location is not None else tuple(map(operator.add, xp_loc, card_loc))
-        xp_font = QFont(display_font_family, 35, weight=QFont.ExtraBold)
-        metrics = QFontMetrics(xp_font)
+        xp_font = cached_font(35, QFont.ExtraBold)
+        metrics = cached_metrics(35, QFont.ExtraBold)
         xp_text_center = tuple(map(operator.sub, xp_center,
                                    (metrics.horizontalAdvance(xp) / 2 - self.xp_orb_pixmap.width() / 2,
                                     -metrics.boundingRect(xp).height() / 3 - self.xp_orb_pixmap.height() / 2)))
@@ -146,8 +170,8 @@ class BoardComp(QWidget):
             health = self.player.health
         card_loc = self.get_image_location(11)
         health_center = location if location is not None else tuple(map(operator.add, hero_health_loc, card_loc))
-        health_font = QFont(display_font_family, 40, weight=QFont.ExtraBold)
-        metrics = QFontMetrics(health_font)
+        health_font = cached_font(40, QFont.ExtraBold)
+        metrics = cached_metrics(40, QFont.ExtraBold)
         health_text_center = tuple(map(operator.sub, health_center, (metrics.horizontalAdvance(str(health)) / 2 -
                                        self.heart_pixmap.width() / 2,
                                        -metrics.boundingRect(str(health)).height() / 3 - self.heart_pixmap.height() / 2 + 3)))
@@ -157,9 +181,9 @@ class BoardComp(QWidget):
     def draw_quest(self, painter: QPainter, counter, location, scale):
         card_loc = self.get_image_location(11)
         quest_center = location if location is not None else tuple(map(operator.add, xp_loc, card_loc))
-        quest_font = QFont(display_font_family, int(170 * scale), weight=QFont.ExtraBold)
-        metrics = QFontMetrics(quest_font)
-        pixmap = self.quest_pixmap.scaled(self.quest_pixmap.size() * scale)
+        quest_font = cached_font(int(170 * scale), QFont.ExtraBold)
+        metrics = cached_metrics(int(170 * scale), QFont.ExtraBold)
+        pixmap = cached_scaled_pixmap(asset_utils.get_asset("quest_scroll.png"), scale)
         quest_text_center = tuple(map(operator.sub, quest_center,
                                    (metrics.horizontalAdvance(counter) / 2 - pixmap.width() * 1 / 2,
                                     -metrics.boundingRect(counter).height() / 3 - pixmap.height() / 2)))
@@ -170,7 +194,7 @@ class BoardComp(QWidget):
         if self.player:
             card_loc = self.get_image_location(11)
             path = asset_utils.get_card_path(self.player.heroid)
-            pixmap = QPixmap(path)
+            pixmap = cached_pixmap(path)
             painter.setPen(QPen(QColor("white"), 1))
             painter.drawText(card_loc[0] + 75, card_loc[1] + 100, str(self.player.heroid))
             if not settings.get(settings.show_ids):

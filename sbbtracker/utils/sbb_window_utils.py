@@ -66,7 +66,7 @@ class SBBWindowCheckThread(QThread):
 
     def run(self):
         if "Windows" == os_name:
-            prev_visible = sbb_is_visible
+            prev_visible = sbb_is_visible()
             prev_rect = get_sbb_rect()
             self.changed_rect.emit(*prev_rect)
             self.changed_foreground.emit(prev_visible)  # find out on startup whether to show the overlay or not

@@ -394,6 +394,7 @@ class StreamerOverlayWindow(OverlayWindow):
         pass
 
 class OverlayBoardComp(BoardComp):
+    scaled_treasures = {}  # pixmap cacheKey -> 90% scaled copy, shared by all overlay boards
     def __init__(self, parent):
         super().__init__(parent)
         self.xps = []
@@ -427,7 +428,10 @@ class OverlayBoardComp(BoardComp):
             self.draw_health(painter, (140, 53 + 130 * (len(self.healths) - 1 - i)), self.healths[i])
 
     def draw_treasure(self, painter, location, pixmap):
-        scaled_pixmap = pixmap.scaled(pixmap.size() * .9)
+        key = pixmap.cacheKey()
+        scaled_pixmap = self.scaled_treasures.get(key)
+        if scaled_pixmap is None:
+            scaled_pixmap = self.scaled_treasures[key] = pixmap.scaled(pixmap.size() * .9)
         super().draw_treasure(painter, location, scaled_pixmap)
 
 

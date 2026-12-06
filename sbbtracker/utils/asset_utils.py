@@ -4,6 +4,7 @@ import logging
 import sys
 import os
 from collections import namedtuple
+from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
@@ -86,6 +87,7 @@ def get_card_name(card_name: str):
 def get_num_heroes():
     return len([v for v in hero_list if v["InPool"]])
 
+@lru_cache(maxsize=1024)  # called for every card on every repaint; the card files don't change while running
 def get_card_path(content_id: str):
     """
     Gets the path for the card asset
