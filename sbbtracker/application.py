@@ -2,40 +2,17 @@ import logging
 import multiprocessing
 import os
 import sys
+from pathlib import Path
 
-import matplotlib
-
-from sbbtracker.windows.constants import default_bg_color
-from sbbtracker.windows.main_windows import SBBTracker
-
-matplotlib.use('QtAgg')
-import matplotlib.pyplot as plt
-
-import seaborn as sns
-from PySide6.QtCore import Qt, QLockFile
-from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (
-    QApplication,
-    QMessageBox, QSplashScreen,
-)
-from qt_material import apply_stylesheet
-
-from sbbtracker import stats, settings, paths
-from sbbtracker.utils import asset_utils
-
-logging.basicConfig(filename=paths.sbbtracker_folder.joinpath("sbbtracker.log"), filemode="w",
-                    format='%(name)s - %(levelname)s - %(message)s', level=logging.WARNING)
-logging.getLogger().addHandler(logging.StreamHandler())
+# Keep module-level imports light: simulator worker processes re-run this module's top level when they
+# start, and the heavy UI modules are imported in main() after the splash screen is up.
 
 DEBUG = False
 
-sns.set_style("darkgrid", {"axes.facecolor": default_bg_color})
 
-plt.rcParams.update({'text.color': "white",
-                     'xtick.color': 'white',
-                     'ytick.color': 'white',
-                     'figure.facecolor': default_bg_color,
-                     'axes.labelcolor': "white"})
+def splash_image_path():
+    root = Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).parent
+    return str(root.joinpath("../assets/icon.png"))
 
 
 WELCOME_TEXT = """<h3>Welcome to SBBTracker!</h3>
@@ -68,7 +45,17 @@ def focus_running_instance():
 
 
 def main():
-    multiprocessing.freeze_support()
+    try:
+        multiprocessing.freeze_support()  # in a simulator worker this runs the work and exits
+    except OSError:
+        # a worker that starts after the tracker has closed can't reach it: leave quietly, no error dialog
+        os._exit(1)
+
+    from PySide6.QtCore import Qt, QLockFile
+    from PySide6.QtGui import QPixmap
+    from PySide6.QtWidgets import QApplication, QMessageBox, QSplashScreen
+    from sbbtracker import paths
+
     app = QApplication(sys.argv)
 
     instance_lock = QLockFile(str(paths.sbbtracker_folder.joinpath("sbbtracker.lock")))
@@ -77,9 +64,29 @@ def main():
         if not focus_running_instance():
             QMessageBox.information(None, "SBBTracker", "SBBTracker is already running.")
         sys.exit(0)
-    pixmap = QPixmap(asset_utils.get_asset("icon.png"))
-    splash = QSplashScreen(pixmap)
+    splash = QSplashScreen(QPixmap(splash_image_path()))
     splash.show()
+    app.processEvents()
+
+    # the slow part of startup, now behind the splash
+    logging.basicConfig(filename=paths.sbbtracker_folder.joinpath("sbbtracker.log"), filemode="w",
+                        format='%(name)s - %(levelname)s - %(message)s', level=logging.WARNING)
+    logging.getLogger().addHandler(logging.StreamHandler())
+    import matplotlib
+    matplotlib.use('QtAgg')
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+    from qt_material import apply_stylesheet
+    from sbbtracker import stats, settings
+    from sbbtracker.windows.constants import default_bg_color
+    from sbbtracker.windows.main_windows import SBBTracker
+
+    sns.set_style("darkgrid", {"axes.facecolor": default_bg_color})
+    plt.rcParams.update({'text.color': "white",
+                         'xtick.color': 'white',
+                         'ytick.color': 'white',
+                         'figure.facecolor': default_bg_color,
+                         'axes.labelcolor': "white"})
 
     app.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.RoundPreferFloor)
     apply_stylesheet(app, theme='dark_teal.xml')

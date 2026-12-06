@@ -32,7 +32,7 @@ from sbbtracker.windows.shop_display import ShopDisplay
 matplotlib.use('QtAgg')
 import matplotlib.pyplot as plt
 
-from PySide6.QtCore import QByteArray, QSize, QThread, QUrl, Qt, Signal
+from PySide6.QtCore import QByteArray, QSize, QThread, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QAction, QDesktopServices, QFont, QIcon, \
     QPixmap
 from PySide6.QtWidgets import (
@@ -960,6 +960,13 @@ class LiveGraphs(QWidget):
         graphs_tabs.addTab(self.xp_canvas, tr("XP Graph"))
         self.layout.addWidget(graphs_tabs)
 
+        # Redrawing is slow, and catching up on a game from the log sends hundreds of updates at once:
+        # redraw at most every 300 ms instead of once per update, so the window stays responsive.
+        self.redraw_timer = QTimer(self)
+        self.redraw_timer.setSingleShot(True)
+        self.redraw_timer.setInterval(300)
+        self.redraw_timer.timeout.connect(self.redraw)
+
     def set_color_palette(self, palette):
         self.user_palette = palette
         self.update_graph()
@@ -967,16 +974,19 @@ class LiveGraphs(QWidget):
     def update_graph(self, states: graphs.LivePlayerStates = None):
         if states:
             self.states = states
+        if not self.redraw_timer.isActive():
+            self.redraw_timer.start()
 
+    def redraw(self):
         if self.states:
             try:
                 self.xp_ax.cla()
                 graphs.xp_graph(self.states, self.xp_ax, self.user_palette)
-                self.xp_canvas.draw()
+                self.xp_canvas.draw_idle()
 
                 self.health_ax.cla()
                 graphs.live_health_graph(self.states, self.health_ax, self.user_palette)
-                self.health_canvas.draw()
+                self.health_canvas.draw_idle()
             except (IndexError, KeyError, ValueError, RuntimeError) as e:
                 # the log thread changed the states mid-draw (a new game starting); the next update redraws
                 logging.debug(f"Skipped a graph update: {e!r}")
