@@ -49,6 +49,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+from matplotlib.ticker import MaxNLocator
 
 from sbbtracker.utils import asset_utils
 from sbbtracker.parsers import log_parser
@@ -1104,14 +1105,19 @@ class HistogramWidget(QWidget):
     def __init__(self, parent):
         super().__init__(parent)
         self.figure = None
-        self.canvas = FigureCanvasQTAgg(plt.Figure(figsize=(13.5, 18)))
+        # constrained layout keeps the title and tick labels inside the small widget at any size
+        self.canvas = FigureCanvasQTAgg(plt.Figure(figsize=(3, 2.5), constrained_layout=True))
         self.ax = self.canvas.figure.subplots()
         layout = QVBoxLayout(self)
         layout.addWidget(self.canvas)
 
     def draw_hist(self, series):
         self.ax.cla()
-        self.ax.bar(np.arange(1,9), series[0], width=1)
+        counts = series[0]
+        self.ax.bar(np.arange(1,9), counts, width=1)
         self.ax.set_xticks(np.arange(1,9))
+        # counts of games: whole numbers from 0, even when this hero has no games yet
+        self.ax.set_ylim(0, max(1, max(counts, default=0)))
+        self.ax.yaxis.set_major_locator(MaxNLocator(integer=True))
         self.ax.set_title(tr("Placements"))
         self.canvas.draw()

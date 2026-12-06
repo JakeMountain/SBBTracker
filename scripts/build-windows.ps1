@@ -29,6 +29,8 @@ if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
 
 $zip = "dist\SBBTracker-v$version-portable.zip"
 Remove-Item $zip -ErrorAction SilentlyContinue
-Compress-Archive -Path $stage -DestinationPath $zip -CompressionLevel Optimal
+# bsdtar writes standard forward-slash paths (Compress-Archive on PowerShell 5.1 writes backslashes)
+& "$env:SystemRoot\System32\tar.exe" -a -c -f $zip -C "dist\release" SBBTracker
+if ($LASTEXITCODE -ne 0) { throw "Zipping failed" }
 
 Get-Item "dist\SBBTracker_installer.exe", $zip | Select-Object Name, @{n = "MB"; e = { [math]::Round($_.Length / 1MB, 1) } }
