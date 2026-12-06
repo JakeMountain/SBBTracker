@@ -472,6 +472,22 @@ def add_missing_heroes(brawldt, last_hero_card, last_player_info):
         board.append(hero)
 
 
+def current_game_start(log) -> int:
+    """
+    Byte offset of the start of the game in progress, or -1 if the latest game in the log has
+    finished (or there is none). Used so a tracker started mid-game re-reads the whole game.
+    """
+    try:
+        with open(log, 'rb') as f:
+            data = f.read()
+    except OSError:
+        return -1
+    start = data.rfind(b'[RECV] @0 [ActionConnectionInfo]')
+    if start == -1 or data.find(b'[ActionEnterResultsPhase]', start) != -1:
+        return -1
+    return start
+
+
 def run(queue: Queue, log=logfile):
     inbrawl = False
     current_round = None
@@ -480,11 +496,19 @@ def run(queue: Queue, log=logfile):
     updating_players = True
     last_hero_card = dict()
     last_player_info = dict()
+    first_pass = True
     while True:
         if not os.path.exists(log):
             time.sleep(2)
             continue
         ifs = SBBPygtail(filename=str(log), offset_file=offsetfile, every_n=100, full_lines=True)
+        if first_pass:
+            first_pass = False
+            game_start = current_game_start(log)
+            if 0 <= game_start < ifs._offset:
+                # Started (or restarted) mid-game: replay this game from its beginning so player,
+                # hero and board state are complete. Finished games are deduplicated by session id.
+                ifs._offset = game_start
         for action in parse(ifs):
             if action.task == TASK_NEWGAME:
                 inbrawl = False

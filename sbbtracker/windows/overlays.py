@@ -251,20 +251,22 @@ class OverlayWindow(QMainWindow):
 
             self.comp_widget.move(0, self.sbb_rect.bottom() - self.comp_widget.height())
 
-            sim_pos = QPoint(*settings.get(settings.simulator_position, (self.sbb_rect.top() / 2 - 100, 0)))
-            if not self.centralWidget().geometry().contains(sim_pos):
-                sim_pos = QPoint(0, 0)
-            self.simulation_stats.move(sim_pos * self.dpi_scale)
+            # Default to the empty bottom-left of the game screen (clear of the gold counter, back
+            # button and portraits in both shop and combat). Positions the user drags to are kept.
+            def widget_pos(setting, rel_y):
+                saved = settings.settings_dict.get(setting.key)
+                if saved and tuple(saved) != (0, 0):
+                    pos = QPoint(*saved)
+                else:
+                    pos = QPoint(int(self.sbb_rect.width() * 0.005 / self.dpi_scale),
+                                 int(self.sbb_rect.height() * rel_y / self.dpi_scale))
+                if not self.centralWidget().geometry().contains(pos * self.dpi_scale):
+                    pos = QPoint(0, 0)
+                return pos * self.dpi_scale
 
-            adv_sim_pos = QPoint(*settings.get(settings.simulator_adv_position, (self.sbb_rect.top() / 2 - 100, 0)))
-            if not self.centralWidget().geometry().contains(sim_pos):
-                adv_sim_pos = QPoint(0, 0)
-            self.adv_simulation_stats.move(adv_sim_pos * self.dpi_scale)
-
-            turn_pos = QPoint(*settings.get(settings.turn_indicator_position, (self.sbb_rect.top() - 300, 0)))
-            if not self.centralWidget().geometry().contains(turn_pos):
-                turn_pos = QPoint(0, 0)
-            self.turn_display.move(turn_pos * self.dpi_scale)
+            self.turn_display.move(widget_pos(settings.turn_indicator_position, 0.55))
+            self.simulation_stats.move(widget_pos(settings.simulator_position, 0.62))
+            self.adv_simulation_stats.move(widget_pos(settings.simulator_adv_position, 0.70))
             self.turn_display.label.setFont(QFont("Roboto", int(settings.get(settings.turn_display_font_size))))
             self.turn_display.update()
 
@@ -339,8 +341,8 @@ class OverlayWindow(QMainWindow):
         self.update()
 
     def update_data_url(self, hero_names):
+        # sbbtracker.com (community hero ratings) is offline, so the ratings button stays hidden.
         if settings.get(settings.enable_hero_stats):
-            self.data_button.setVisible(True)
             self.data_url = 'https://www.sbbtracker.com/data?dataset=mythic&heroes=' + ','.join(hero_names)
 
     def open_data_page(self):
