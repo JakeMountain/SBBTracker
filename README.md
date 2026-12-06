@@ -60,10 +60,10 @@ Needs the venv above, the `cards` folder, and Inno Setup 6
 .\scripts\build-windows.ps1
 ```
 This writes `dist\SBBTracker_installer.exe` and `dist\SBBTracker-v<version>-portable.zip`.
-Bump the version in `sbbtracker/version.py` and `scripts/sbbt.iss` first. The in-app updater looks for an
+Bump the version in `sbbtracker/version.py`, `.bumpversion.cfg` and `scripts/sbbt.iss` first. The in-app updater looks for an
 asset named exactly `SBBTracker_installer.exe` on the latest GitHub release.
 
 ## Contributing
-Please see [here](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Storybook Brawl and its card art are © Good Luck Games. This project is not affiliated with Good Luck Games.
