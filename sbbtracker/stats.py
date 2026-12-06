@@ -198,8 +198,8 @@ class PlayerStats:
         return stats
 
     def generate_around_the_world_stats(self, df=None):
-        import settings
-        
+        from sbbtracker import settings
+
         if df is None:
             df = self.df
         

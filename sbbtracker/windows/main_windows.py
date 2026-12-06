@@ -29,7 +29,7 @@ from sbbtracker.windows.overlays import BoardComp, OverlayWindow, StreamableMatc
 from sbbtracker.windows.settings_window import SettingsWindow
 from sbbtracker.windows.shop_display import ShopDisplay
 
-matplotlib.use('Qt5Agg')
+matplotlib.use('QtAgg')
 import matplotlib.pyplot as plt
 
 from PySide6.QtCore import QByteArray, QSize, QThread, QUrl, Qt, Signal

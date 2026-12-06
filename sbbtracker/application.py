@@ -7,7 +7,7 @@ import matplotlib
 from sbbtracker.windows.constants import default_bg_color
 from sbbtracker.windows.main_windows import SBBTracker
 
-matplotlib.use('Qt5Agg')
+matplotlib.use('QtAgg')
 import matplotlib.pyplot as plt
 
 import seaborn as sns

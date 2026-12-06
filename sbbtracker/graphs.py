@@ -7,7 +7,7 @@ import pandas as pd
 
 from sbbtracker.languages import tr
 
-matplotlib.use("Qt5Agg")
+matplotlib.use("QtAgg")
 from matplotlib import pyplot as plt
 from matplotlib.ticker import MaxNLocator
 

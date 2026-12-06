@@ -1,3 +1,4 @@
+import copy
 import sys
 import gzip
 import json
@@ -437,12 +438,48 @@ class SBBPygtail(Pygtail):
         return self._fh
 
 
+def add_missing_heroes(brawldt, last_hero_card, last_player_info):
+    """
+    The revived client re-creates every card at the start of a brawl except the local player's
+    hero. Fill it in from that player's latest Hero-zone card (or their AddPlayer info) so the
+    board view and the simulator (which needs the hero for the player's level) still get one.
+    """
+    for playerid, board in brawldt.items():
+        if any(card.zone == 'Hero' for card in board):
+            continue
+        hero = last_hero_card.get(playerid)
+        if hero is not None:
+            hero = copy.copy(hero)
+        else:
+            info = last_player_info.get(playerid)
+            if info is None or not info.heroid:
+                continue
+            hero = Action(None)
+            hero.task = TASK_GETROUNDGATHER
+            hero.action_type = EVENT_CREATECARD
+            hero.content_id = info.heroid
+            hero.cardattack = 0
+            hero.cardhealth = info.health
+            hero.is_golden = False
+            hero.cost = '0'
+            hero.subtypes = None
+            hero.counter = -1
+            hero.attrs = ['cardattack', 'cardhealth', 'is_golden', 'slot', 'zone', 'cost', 'subtypes', 'counter',
+                          'content_id', 'action_type']
+        hero.playerid = playerid
+        hero.zone = 'Hero'
+        hero.slot = '0'
+        board.append(hero)
+
+
 def run(queue: Queue, log=logfile):
     inbrawl = False
     current_round = None
     lastupdated = dict()
     prev_action = None
     updating_players = True
+    last_hero_card = dict()
+    last_player_info = dict()
     while True:
         if not os.path.exists(log):
             time.sleep(2)
@@ -453,10 +490,17 @@ def run(queue: Queue, log=logfile):
                 inbrawl = False
                 current_round = None
                 lastupdated = dict()
+                last_hero_card = dict()
+                last_player_info = dict()
                 queue.put(Update(JOB_NEWGAME, action))
             elif action.task == TASK_ENDGAME:
                 queue.put(Update(JOB_ENDGAME, action))
             else:
+                if not inbrawl and getattr(action, 'zone', None) == 'Hero':
+                    last_hero_card[action.playerid] = action
+                elif action.task == TASK_ADDPLAYER:
+                    last_player_info[action.playerid] = action
+
                 if action.task == TASK_HERODISCOVER:
                     queue.put(Update(JOB_HERODISCOVER, action))
                 elif action.task == TASK_ENDPLAYERUPDATES:
@@ -487,6 +531,7 @@ def run(queue: Queue, log=logfile):
                         except KeyError:
                             print(brawldt.keys(), playerid, action)
                 elif inbrawl and action.task != TASK_GETROUNDGATHER:
+                    add_missing_heroes(brawldt, last_hero_card, last_player_info)
                     queue.put(Update(JOB_BOARDINFO, brawldt))
                     inbrawl = False
                 elif action.task == TASK_GETROUND:
