@@ -29,17 +29,25 @@ session_games = set()
 stats_columns = ['StartingHero', 'EndingHero', 'Placement', 'Timestamp', '+/-MMR', 'SessionId', 'Mode']
 history_columns = ['StartingHero', 'EndingHero', 'Placement', '+/-MMR', 'Mode']
 UNKNOWN_MODE = '-'  # matches recorded before game modes were tracked
-ALL_MODES = None  # mode filter value meaning "every mode except group lobbies"
+ALL_MODES = None  # mode filter value meaning "every mode except practice and group games"
+PRACTICE_MODE = 'Practice'
 GROUP_MODE = 'Group'
-# Group lobbies (custom games with friends) don't count toward win rates, hero picks, graphs or the All Hero
-# Challenge unless the Group filter is picked; they're still listed in Match History. Versions 4.17.0-4.17.3
-# recorded them as "Other".
+# Group lobbies (custom games with friends) are recorded as "Group"; versions 4.17.0-4.17.3 recorded them as "Other".
 GROUP_MODES = (GROUP_MODE, 'Other')
-filterable_modes = ['Ranked', 'Practice', 'SBB99', GROUP_MODE]
+# Practice (bot) and group games don't count toward win rates, hero picks, graphs or the All Hero Challenge
+# unless their own filter is picked. Practice games aren't saved at all unless the user turns that on, and are
+# hidden from Match History while it's off.
+UNCOUNTED_MODES = GROUP_MODES + (PRACTICE_MODE,)
+filterable_modes = ['Ranked', 'SBB99', PRACTICE_MODE, GROUP_MODE]
 
 
-def without_group_games(df: pd.DataFrame):
-    return df[~df['Mode'].isin(GROUP_MODES)]
+def counted_games(df: pd.DataFrame):
+    return df[~df['Mode'].isin(UNCOUNTED_MODES)]
+
+
+def showing_practice():
+    from sbbtracker import settings
+    return settings.get(settings.track_practice)
 
 
 def normalize_types(df: pd.DataFrame):
@@ -175,14 +183,19 @@ class PlayerStats:
     def delete(self):
         self.df = pd.DataFrame(columns=stats_columns)
 
+    def history(self):
+        """The matches Match History lists: practice games only while saving them is turned on."""
+        return self.df if showing_practice() else self.df[self.df['Mode'] != PRACTICE_MODE]
+
     def get_num_pages(self):
-        return math.ceil(len(self.df.index) / stats_per_page)
+        return math.ceil(len(self.history().index) / stats_per_page)
 
     def get_page(self, page_num: int):
-        start_index = len(self.df.index) - stats_per_page * page_num
-        end_index = len(self.df.index) - stats_per_page * (page_num - 1)
+        history = self.history()
+        start_index = len(history.index) - stats_per_page * page_num
+        end_index = len(history.index) - stats_per_page * (page_num - 1)
         adjusted_start = start_index if start_index > 0 else 0
-        match_stats = self.df[adjusted_start:end_index][::-1].loc[:, history_columns].values.tolist()
+        match_stats = history[adjusted_start:end_index][::-1].loc[:, history_columns].values.tolist()
         padding = [["", "", "", "", ""] for _ in range(stats_per_page - len(match_stats))]
         match_stats += padding
         return match_stats
@@ -246,7 +259,7 @@ class PlayerStats:
         from sbbtracker import settings
 
         if df is None:
-            df = without_group_games(self.df)
+            df = counted_games(self.df)
 
         winners = list()
         yet_to_win = list()
@@ -290,7 +303,7 @@ class PlayerStats:
 
     def select(self, start_date, end_date, mode=ALL_MODES):
         """Matches played between start_date and end_date (inclusive, "YYYY-MM-DD") in the given mode. With no mode,
-        every mode except group lobbies."""
+        every mode except practice and group games."""
         df = self.df
         if start_date == THIS_SESSION:
             df = df[df['SessionId'].isin(session_games)]
@@ -298,7 +311,7 @@ class PlayerStats:
             dates = df['Timestamp'].astype(str).str[:10]
             df = df[(dates >= str(start_date)) & (dates <= str(end_date))]
         if mode is ALL_MODES:
-            df = without_group_games(df)
+            df = counted_games(df)
         elif mode == GROUP_MODE:
             df = df[df['Mode'].isin(GROUP_MODES)]
         else:
@@ -317,8 +330,10 @@ class PlayerStats:
         return avg_place, num_matches, histogram
 
     def delete_entry(self, row, reverse=False):
-        index = len(self.df.index) - row - 1 if reverse else row
-        self.df = self.df.drop(self.df.index[index])
+        """Delete the match at `row` of Match History (counted from the newest when reverse)."""
+        history = self.history()
+        index = len(history.index) - row - 1 if reverse else row
+        self.df = self.df.drop(history.index[index])
 
     def import_matches(self, progress_handler=None):
         save_dir = paths.sbb_root

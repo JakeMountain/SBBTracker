@@ -192,6 +192,10 @@ and Lunco
 
         save_stats_checkbox.stateChanged.connect(lambda state: track_sbb99.setEnabled(bool(state)))
 
+        track_practice = SettingsCheckbox(settings.track_practice)
+        track_practice.setEnabled(bool(save_stats_checkbox.checkState()))
+        save_stats_checkbox.stateChanged.connect(lambda state: track_practice.setEnabled(bool(state)))
+
         auto_switch_hero_select_checkbox = SettingsCheckbox(settings.auto_switch_to_hero_select)
 
         check_for_updates_button = QPushButton(tr("Check for Updates"))
@@ -200,7 +204,8 @@ and Lunco
         general_layout.addRow(tr("Language"), language_select)
         general_layout.addRow(tr("Save match results"), save_stats_checkbox)
         general_layout.addRow(tr("Save SBB99 Results"), track_sbb99)
-        general_layout.addRow(tr("Ignore practice and group lobbies"), matchmaking_only_checkbox)
+        general_layout.addRow(tr("Save practice (bot) games"), track_practice)
+        general_layout.addRow(tr("Don't save group lobbies"), matchmaking_only_checkbox)
         general_layout.addRow(tr("Graph color palette"), self.graph_color_chooser)
         general_layout.addRow(tr("Auto Switch to Hero Select"), auto_switch_hero_select_checkbox)
         general_layout.addRow(check_for_updates_button)
@@ -433,6 +438,9 @@ and Lunco
         self.main_window.overlay.turn_display.setVisible(settings.get(settings.enable_turn_display))
         self.main_window.overlay.adv_simulation_stats.setVisible(settings.get(settings.enable_adv_sim_stats))
         self.main_window.export_comp_action.setVisible(settings.get(settings.export_comp_button))
+        # practice games show in Match History only while saving them is on
+        self.main_window.match_history.page = 1
+        self.main_window.match_history.update_history_table()
 
     def import_stats(self):
         message = tr("""

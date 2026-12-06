@@ -119,12 +119,12 @@ def get_date_range(key):
     return "1970-01-01", today.isoformat()  # a filter saved by an older version
 
 
-all_modes = tr("All but Group")
+all_modes = tr("Ranked + SBB99")
 mode_filters = [all_modes] + stats.filterable_modes
 
 
 def get_mode_filter():
-    """The game mode the stats views are filtered to (stats.ALL_MODES for every mode but group lobbies)."""
+    """The game mode the stats views are filtered to (stats.ALL_MODES for every mode but practice and group games)."""
     mode = settings.get(settings.mode_filter)
     return mode if mode in stats.filterable_modes else stats.ALL_MODES
 
@@ -326,7 +326,7 @@ class LogThread(QThread):
                         match_data["placement"] = state.place
                         match_data["players"] = states.json_friendly()
                         if bot_game:
-                            match_data["game-mode"] = "Practice"
+                            match_data["game-mode"] = stats.PRACTICE_MODE
                         elif game_mode == "SBB99":
                             match_data["game-mode"] = "SBB99"
                         elif game_mode == "Normal":
@@ -613,10 +613,16 @@ class SBBTracker(QMainWindow):
         if settings.get(settings.share_game_logs) and match_data:
             threading.Thread(target=log_sharing.upload_game, args=(copy.deepcopy(match_data), session_id),
                              daemon=True).start()
-        track99 = settings.get(settings.track_sbb99);
         mode = match_data.get("game-mode", stats.GROUP_MODE) if match_data else stats.GROUP_MODE
-        if settings.get(settings.save_stats, True) and (mode != "SBB99" or track99) and (
-                not settings.get(settings.matchmaking_only) or mode in ("Ranked", "SBB99")):
+        if mode == "SBB99":
+            save = settings.get(settings.track_sbb99)
+        elif mode == stats.PRACTICE_MODE:
+            save = settings.get(settings.track_practice)
+        elif mode in stats.GROUP_MODES:
+            save = not settings.get(settings.matchmaking_only)
+        else:
+            save = True
+        if settings.get(settings.save_stats, True) and save:
             place = player.place if int(player.health) <= 0 else "1"
             self.player_stats.update_stats(starting_hero, asset_utils.get_card_name(player.heroid),
                                            place, player.mmr, session_id, mode=mode)
