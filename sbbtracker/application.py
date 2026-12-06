@@ -4,6 +4,8 @@ import os
 import sys
 from pathlib import Path
 
+from sbbtracker.branding import APP_TITLE
+
 # Keep module-level imports light: simulator worker processes re-run this module's top level when they
 # start, and the heavy UI modules are imported in main() after the splash screen is up.
 
@@ -15,7 +17,7 @@ def splash_image_path():
     return str(root.joinpath("../assets/icon.png"))
 
 
-WELCOME_TEXT = """<h3>Welcome to SBBTracker!</h3>
+WELCOME_TEXT = """<h3>Welcome to SBBTracker: Revival Edition!</h3>
 <p>Leave this running and play Storybook Brawl &mdash; ranked, practice or group games.
 The tracker follows along automatically by reading the game's log.</p>
 <p><b>In game</b> (the overlay):</p>
@@ -34,7 +36,7 @@ def focus_running_instance():
     try:
         import win32con
         import win32gui
-        hwnd = win32gui.FindWindow(None, "SBBTracker")
+        hwnd = win32gui.FindWindow(None, APP_TITLE)
         if hwnd:
             win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
             win32gui.SetForegroundWindow(hwnd)
@@ -74,7 +76,7 @@ def main():
     instance_lock.setStaleLockTime(0)
     if not instance_lock.tryLock(100):
         if not focus_running_instance():
-            QMessageBox.information(None, "SBBTracker", "SBBTracker is already running.")
+            QMessageBox.information(None, APP_TITLE, "SBBTracker is already running.")
         sys.exit(0)
     splash = QSplashScreen(QPixmap(splash_image_path()))
     splash.show()
@@ -131,7 +133,7 @@ def main():
     main_window.show()
     splash.finish(main_window)
     if not settings.get(settings.shown_welcome):
-        QMessageBox.information(main_window, "SBBTracker", WELCOME_TEXT)
+        QMessageBox.information(main_window, APP_TITLE, WELCOME_TEXT)
         settings.set_(settings.shown_welcome, True)
         settings.save()
     if not settings.get(settings.asked_share_game_logs):

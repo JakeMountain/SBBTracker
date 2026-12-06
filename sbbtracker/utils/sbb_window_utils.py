@@ -8,6 +8,7 @@ try:
     from ctypes import windll
 except:
     pass
+from sbbtracker.branding import APP_TITLE
 from sbbtracker.paths import os_name
 
 
@@ -20,7 +21,7 @@ def get_overlay_window():
 
 
 def get_tracker_window():
-    return FindWindow(None, "SBBTracker")
+    return FindWindow(None, APP_TITLE)
 
 
 def get_settings_window():

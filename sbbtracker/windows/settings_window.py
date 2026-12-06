@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QFrame, QHBoxLa
     QWidget
 
 from sbbtracker import graphs, languages, log_sharing, settings, stats, version
+from sbbtracker.branding import APP_TITLE
 from sbbtracker.languages import tr
 from sbbtracker.utils import asset_utils, hotkey
 from sbbtracker.windows.constants import primary_color
@@ -142,7 +143,9 @@ class SettingsWindow(QMainWindow):
         self.setWindowTitle("SBBTracker settings")
 
         about_layout = QVBoxLayout(about_tab)
-        about_layout.addWidget(QLabel(f"""SBBTracker v{version.__version__}
+        about_layout.addWidget(QLabel(f"""{APP_TITLE} v{version.__version__}
+A community fork for the revived Storybook Brawl.
+Original SBBTracker by raschy.
 
 
 SBBBattleSim by:

@@ -1,4 +1,4 @@
-# SBBTracker <img src="assets/icon.png" width="50" height="50">
+# SBBTracker: Revival Edition <img src="assets/icon.png" width="50" height="50">
 A game tracker and in-game overlay for **Storybook Brawl**, updated for the revived game
 (client 0.74.x) — ranked, practice (bots) and group games.
 

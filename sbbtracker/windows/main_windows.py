@@ -20,6 +20,7 @@ import pandas as pd
 import requests
 
 from sbbtracker import graphs, log_sharing, paths, settings, stats, updater, version
+from sbbtracker.branding import APP_TITLE
 from sbbtracker.languages import tr
 from sbbtracker.utils import hotkey
 from sbbtracker.utils.qt_utils import open_url
@@ -346,7 +347,7 @@ class SBBTracker(QMainWindow):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("SBBTracker")
+        self.setWindowTitle(APP_TITLE)
         self.comps = [BoardComp(self) for _ in range(0, 8)]
         self.round_indicator = QLabel(tr("Waiting for match to start..."))
         self.round_indicator.setFont(round_font)
