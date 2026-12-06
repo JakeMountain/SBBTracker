@@ -202,15 +202,11 @@ and Lunco
         reimport_button.setDisabled(True)
         reimport_button.clicked.connect(self.import_stats)
 
-        enable_upload = SettingsCheckbox(settings.upload_data)
-
         data_layout.addRow(self.last_backed_up, backup_button)
         data_layout.addWidget(export_button)
         data_layout.addWidget(delete_button)
         data_layout.addWidget(QLabel(tr("Reimporting is temporarily disabled")))
         data_layout.addWidget(reimport_button)
-        data_layout.addRow(tr("Upload matches to sbbtracker.com"), enable_upload)
-        data_layout.addWidget(QLabel(tr("Match uploads include your steam name, sbb id, board comps, placement, and change in mmr.")))
 
         overlay_layout = QVBoxLayout(overlay_settings)
 

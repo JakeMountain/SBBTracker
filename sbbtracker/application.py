@@ -11,7 +11,7 @@ matplotlib.use('Qt5Agg')
 import matplotlib.pyplot as plt
 
 import seaborn as sns
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QLockFile
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -37,9 +37,45 @@ plt.rcParams.update({'text.color': "white",
                      'axes.labelcolor': "white"})
 
 
+WELCOME_TEXT = """<h3>Welcome to SBBTracker!</h3>
+<p>Leave this running and play Storybook Brawl &mdash; ranked, practice or group games.
+The tracker follows along automatically by reading the game's log.</p>
+<p><b>In game</b> (the overlay):</p>
+<ul>
+<li>Hover an opponent's portrait at the top of the screen to see their last board.</li>
+<li>The win / tie / loss bar simulates your next fight. Drag it anywhere.</li>
+<li><i>Show Tracker</i> brings this window back.</li>
+</ul>
+<p><b>In this window:</b> last-seen boards, live health graphs, hero pick stats and your match history.</p>
+<p>The overlay and simulator can be switched off in Settings &rarr; Overlay.
+Your stats are stored locally in %APPDATA%\\SBBTracker.</p>"""
+
+
+def focus_running_instance():
+    """Bring an already running tracker to the front (like HDT does on a second launch)."""
+    try:
+        import win32con
+        import win32gui
+        hwnd = win32gui.FindWindow(None, "SBBTracker")
+        if hwnd:
+            win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+            win32gui.SetForegroundWindow(hwnd)
+            return True
+    except Exception:
+        logging.exception("Couldn't focus the running tracker")
+    return False
+
+
 def main():
     multiprocessing.freeze_support()
     app = QApplication(sys.argv)
+
+    instance_lock = QLockFile(str(paths.sbbtracker_folder.joinpath("sbbtracker.lock")))
+    instance_lock.setStaleLockTime(0)
+    if not instance_lock.tryLock(100):
+        if not focus_running_instance():
+            QMessageBox.information(None, "SBBTracker", "SBBTracker is already running.")
+        sys.exit(0)
     pixmap = QPixmap(asset_utils.get_asset("icon.png"))
     splash = QSplashScreen(pixmap)
     splash.show()
@@ -71,34 +107,13 @@ def main():
     #         settings.set(settings.silent_updates, reply == QMessageBox.Yes)
     #         settings.save()
 
-    if settings.get(settings.prompt_data_collection) and not settings.get(settings.upload_data):
-        settings.set_(settings.prompt_data_collection, False)
-        reply = QMessageBox.question(None, "Opt-in to data collection?",
-                                     """Would you like to opt into to data collection?
-This enables you to upload your matches to sbbtracker.com
-and contribute to the community dataset.
-
-Things that are currently collected:
-* Your steam name (this is not shared)
-* Board states
-* Placement
-* Hero, Health, and XP
-* Net MMR
-
-This may include more game-related information as we improve 
-our ability to collect it.
-
-This info may be shared as part of the public dataset. 
-
-For a full privacy policy, please visit sbbtracker.com/privacy.
-
-You may change your selection at any time at Settings > Data > Upload Matches""")
-        settings.set_(settings.upload_data, reply == QMessageBox.Yes)
-        settings.save()
-
     main_window = SBBTracker()
     main_window.show()
     splash.finish(main_window)
+    if not settings.get(settings.shown_welcome):
+        QMessageBox.information(main_window, "SBBTracker", WELCOME_TEXT)
+        settings.set_(settings.shown_welcome, True)
+        settings.save()
     if settings.get(settings.show_patch_notes, False):
         main_window.show_patch_notes()
     sys.exit(app.exec())

@@ -32,7 +32,7 @@ from sbbtracker.windows.shop_display import ShopDisplay
 matplotlib.use('Qt5Agg')
 import matplotlib.pyplot as plt
 
-from PySide6.QtCore import QSize, QThread, QUrl, Qt, Signal
+from PySide6.QtCore import QByteArray, QSize, QThread, QUrl, Qt, Signal
 from PySide6.QtGui import QAction, QDesktopServices, QFont, QIcon, \
     QPixmap
 from PySide6.QtWidgets import (
@@ -110,18 +110,9 @@ def get_date_range(key):
         return first_day_prev_month.isoformat(), last_day_prev_month.isoformat()
 
 
-api_url = "https://9n2ntsouxb.execute-api.us-east-1.amazonaws.com/prod/api/v1/game"
 api_id = settings.get(settings.api_key)
 if not api_id:
     api_id = settings.set_(settings.api_key, str(uuid.uuid4()))
-
-
-def upload_data(payload):
-    try:
-        resp = requests.post(api_url, data=json.dumps(payload))
-        print(resp.content)
-    except:
-        logging.exception("Unable to post data!")
 
 
 class SimulationThread(QThread):
@@ -348,13 +339,8 @@ class SBBTracker(QMainWindow):
         toolbar = QToolBar(self)
         toolbar.setMinimumHeight(40)
         toolbar.setStyleSheet("QToolBar {border-bottom: none; border-top: none;}")
-        discord_action = QAction(QPixmap(asset_utils.get_asset("icons/discord.png")), "&"+tr("Join our Discord"), self)
-        # toolbar.insertAction(toolbar.minimize, discord_action)
-        toolbar.addAction(discord_action)
-        discord_action.triggered.connect(self.open_discord)
-
         bug_action = QAction(QPixmap(asset_utils.get_asset("icons/bug_report.png")), "&"+tr("Report a bug"), self)
-        toolbar.insertAction(discord_action, bug_action)
+        toolbar.addAction(bug_action)
         bug_action.triggered.connect(self.open_issues)
 
         self.settings_window = SettingsWindow(self)
@@ -432,6 +418,9 @@ class SBBTracker(QMainWindow):
         self.sbb_watcher_thread.changed_rect.connect(self.overlay.set_rect)
 
         self.resize(1300, 800)
+        geometry = settings.get(settings.main_window_geometry)
+        if geometry:
+            self.restoreGeometry(QByteArray.fromBase64(geometry.encode("ascii")))
 
         self.sbb_watcher_thread.start()
         self.log_updates.start()
@@ -535,13 +524,10 @@ class SBBTracker(QMainWindow):
                                       settings.get(settings.number_threads, 3), round_number))
 
     def update_stats(self, starting_hero: str, player, session_id: str, match_data):
-        if settings.get(settings.upload_data) and self.matchmaking_mode == "Normal" and session_id not in self.player_stats.df['SessionId'].values:
-            # upload only matchmade games
-            for round_num in self.sim_results:
-                index = round_num - 1
-                if "combat-info" in match_data and index < len(match_data["combat-info"]):
-                    match_data["combat-info"][index]["sim-results"] = self.sim_results[round_num]
-            upload_data(match_data)
+        for round_num in self.sim_results:
+            index = round_num - 1
+            if "combat-info" in match_data and index < len(match_data["combat-info"]):
+                match_data["combat-info"][index]["sim-results"] = self.sim_results[round_num]
         track99 = settings.get(settings.track_sbb99);
         if settings.get(settings.save_stats, True) and (
                 not settings.get(settings.matchmaking_only) or self.matchmaking_mode == "Normal" or (self.matchmaking_mode == "SBB99" and track99)):
@@ -598,10 +584,10 @@ class SBBTracker(QMainWindow):
         open_url(self, 'https://discord.com/invite/2AJctfj239')
 
     def open_github_release(self):
-        open_url(self, "https://github.com/SBBTracker/SBBTracker/releases/latest")
+        open_url(self, f"https://github.com/{updater.GITHUB_REPO}/releases/latest")
 
     def open_issues(self):
-        open_url(self, "https://github.com/SBBTracker/SBBTracker/issues")
+        open_url(self, f"https://github.com/{updater.GITHUB_REPO}/issues")
 
     def show_patch_notes(self):
         try:
@@ -674,6 +660,7 @@ class SBBTracker(QMainWindow):
         self.update()
 
     def closeEvent(self, *args, **kwargs):
+        settings.set_(settings.main_window_geometry, bytes(self.saveGeometry().toBase64()).decode("ascii"))
         super(QMainWindow, self).closeEvent(*args, **kwargs)
         self.github_updates.terminate()
         self.log_updates.terminate()
@@ -835,11 +822,11 @@ QTabBar::tab:right{
         self.update_stats_table()
 
     def sort_stats(self, index: int):
-        # ▼ ▲
+        # â–¼ â–²
         self.sort_asc = (self.sort_col == index) and (not self.sort_asc)
         self.sort_col = index
         headings = stats.headings.copy()
-        headings[index] = headings[index] + ("▼" if self.sort_asc else "▲")
+        headings[index] = headings[index] + ("â–¼" if self.sort_asc else "â–²")
         self.stats_table.setHorizontalHeaderLabels(headings)
         self.update_stats_table()
 
@@ -915,11 +902,11 @@ class AroundTheWorld(QWidget):
 
     def sort_winner_table(self, index: int):
         self.winner_list, self.to_win_list = self.player_stats.generate_around_the_world_stats()
-        # ▼ ▲
+        # â–¼ â–²
         self.winner_table_sort_asc = (self.winner_table_sort_col == index) and (not self.winner_table_sort_asc)
         self.winner_table_sort_col = index
         headings = self.winner_table_headings.copy()
-        headings[index] = headings[index] + ("▼" if self.winner_table_sort_asc else "▲")
+        headings[index] = headings[index] + ("â–¼" if self.winner_table_sort_asc else "â–²")
         self.winner_table.setHorizontalHeaderLabels(headings)
 
         self.winner_list.sort(key = lambda x:x[self.winner_table_sort_col], reverse = self.winner_table_sort_asc)
@@ -927,11 +914,11 @@ class AroundTheWorld(QWidget):
         self.update_winner_table()
     
     def sort_to_win_table(self, index: int):
-        # ▼ ▲
+        # â–¼ â–²
         self.to_win_table_sort_asc = (self.to_win_table_sort_col == index) and (not self.to_win_table_sort_asc)
         self.to_win_table_sort_col = index
         headings = self.to_win_table_headings.copy()
-        headings[index] = headings[index] + ("▼" if self.to_win_table_sort_asc else "▲")
+        headings[index] = headings[index] + ("â–¼" if self.to_win_table_sort_asc else "â–²")
         self.to_win_table.setHorizontalHeaderLabels(headings)
 
         self.to_win_list.sort(key = lambda x:x[self.to_win_table_sort_col], reverse = self.to_win_table_sort_asc)

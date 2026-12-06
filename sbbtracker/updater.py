@@ -15,11 +15,12 @@ from sbbtracker.version import __version__
 
 os_name = platform.system()
 
-latest_release_url = "https://api.github.com/repos/SBBTracker/SBBTracker/releases/latest"
+GITHUB_REPO = "JakeMountain/SBBTracker"
+latest_release_url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
 
 def check_updates():
-    r = requests.get(latest_release_url)
+    r = requests.get(latest_release_url, timeout=15)
     try:
         response = json.loads(r.text)
         tag = response["tag_name"]
@@ -32,7 +33,7 @@ def check_updates():
 
 
 def self_update(progress_handler):
-    release_request = requests.get(latest_release_url)
+    release_request = requests.get(latest_release_url, timeout=15)
     response = json.loads(release_request.text)
     download_url = None
     for asset in response["assets"]:
