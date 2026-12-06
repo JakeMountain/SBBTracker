@@ -38,7 +38,19 @@ Prefer no installer? Download the `-portable.zip` from the release, unzip it any
   Settings → Overlay. The overlay and simulator can be turned off there.
 * **Started the tracker in the middle of a game**: it re-reads the current game automatically.
 * Your stats live in `%APPDATA%\SBBTracker`.
-* Anything else: [open an issue](https://github.com/JakeMountain/SBBTracker/issues).
+* Anything else: [open an issue](https://github.com/JakeMountain/SBBTracker/issues/new/choose).
+
+## Reporting bugs and sharing logs
+Use the [issue forms](https://github.com/JakeMountain/SBBTracker/issues/new/choose). Two files help most:
+* `%APPDATA%\SBBTracker\sbbtracker.log` (the tracker's own log; safe to share)
+* `%USERPROFILE%\AppData\LocalLow\Good Luck Games\Storybook Brawl\Player.log` (the game's log; the game
+  overwrites it on each launch, so copy it right after the game in question)
+
+**Before sharing `Player.log`, open it in Notepad and delete the line starting with `Session Ticket:`.**
+That is a login token for your account. The log also contains player names and a server IP address.
+
+Logs from ordinary games are welcome too, even with no bug: they are used to check the battle simulator's
+accuracy (use the "Simulator accuracy / share a game log" form).
 
 ## Running from source (Windows, Python 3.10)
 ```powershell

@@ -1,0 +1,48 @@
+name: Simulator accuracy / share a game log
+description: The sim predicted a fight wrongly, is missing a card, or you just want to donate a log to help calibrate it
+labels: ["simulator", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The battle simulator is checked against real fights from game logs, and more logs mean better odds. You do not need a bug to share one: a log of a normal game is useful.
+
+        **Before attaching `Player.log`, delete the line starting with `Session Ticket:`** (open in Notepad, search "Session Ticket", delete the line, save). It is a login token for your account. The log also contains player names and a server IP address. If you would rather not post it publicly, say so here and the maintainer will arrange another way.
+
+        Log location: `%USERPROFILE%\AppData\LocalLow\Good Luck Games\Storybook Brawl\Player.log` (the previous session is `Player-prev.log`). The game overwrites it on each launch, so copy it right after the game you want to share.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is this?
+      options:
+        - Just sharing a log, nothing looked wrong
+        - Sim predicted the wrong result for a fight
+        - Sim misplays a card or ability
+        - A card or treasure/spell is missing from the sim
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Tracker version
+      placeholder: "4.17.2"
+    validations:
+      required: true
+  - type: textarea
+    id: fight
+    attributes:
+      label: Which fight, and what went wrong?
+      description: Game number and round, hero vs opponent hero, what the sim predicted versus what happened, and the card or ability you suspect. Leave blank if you are just sharing a log.
+      placeholder: "Round 10, Gandalf vs Collector. Sim said 80% win, I lost. The Collector's ... did not trigger."
+  - type: textarea
+    id: log
+    attributes:
+      label: Game log
+      description: Drag `Player.log` (with the Session Ticket line removed) here. Zip it if it is too large, or paste a link to a file host.
+  - type: checkboxes
+    id: redacted
+    attributes:
+      label: Log check
+      options:
+        - label: I removed the `Session Ticket:` line from any log I attached (or I attached none).
+          required: true

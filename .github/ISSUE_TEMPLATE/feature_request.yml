@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest an improvement or new feature
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the situation or annoyance first, not the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like the tracker to do?
+      description: Mockups or screenshots from other tools are welcome.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Overlay
+        - Simulator
+        - Stats / match history
+        - Graphs / lobby view
+        - Settings / installer / updater
+        - Other
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contributing
+      options:
+        - label: I would be willing to try implementing this (see CONTRIBUTING.md).

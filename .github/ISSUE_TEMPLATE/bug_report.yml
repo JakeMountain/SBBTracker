@@ -1,0 +1,73 @@
+name: Bug report
+description: Something in the tracker or overlay is wrong, missing, or crashing
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. This is a volunteer community project, so the more detail you give, the faster it gets fixed.
+
+        **Before attaching any log, read this.** The game's `Player.log` contains a line starting with `Session Ticket:`. That is a login token for your account. **Delete that whole line before sharing.** The log also contains player names and a server IP address; if that bothers you, say so and send the log privately instead.
+  - type: input
+    id: version
+    attributes:
+      label: Tracker version
+      description: Windows Settings > Apps lists it, or use the number in the portable zip's file name.
+      placeholder: "4.17.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - Installer (SBBTracker_installer.exe)
+        - Portable zip
+        - Running from source
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Game mode
+      options:
+        - Ranked
+        - Practice (bots)
+        - SBB99
+        - Not game-specific (settings, stats, install, updater)
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include the round or screen where it went wrong. Screenshots are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: If it only happens sometimes, say how often.
+      placeholder: |
+        1. Start the tracker, then launch the game
+        2. ...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Drag files into this box, or paste the relevant lines. If a file type is rejected, zip it or rename it to .txt.
+
+        - **Tracker log** (safe to share): `%APPDATA%\SBBTracker\sbbtracker.log`
+        - **Game log** (only if relevant to parsing or the overlay): `%USERPROFILE%\AppData\LocalLow\Good Luck Games\Storybook Brawl\Player.log`, and `Player-prev.log` if the problem was in the previous session.
+
+        **Remove the `Session Ticket:` line from Player.log first.** Open it in Notepad, find "Session Ticket", delete that line, save. A future tracker version may add a "Save logs for a bug report" button that does this for you.
+  - type: checkboxes
+    id: redacted
+    attributes:
+      label: Log check
+      options:
+        - label: I removed the `Session Ticket:` line from any Player.log I attached (or I attached no game log).
+          required: true
