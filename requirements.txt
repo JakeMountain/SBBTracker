@@ -16,7 +16,8 @@ PySide6~=6.2.1
 qt-material~=2.8.13
 pyinstaller~=4.7
 bumpversion~=0.6.0 
-sbbbattlesim~=0.1
+# sbbbattlesim: install from the submodule: pip install ./sbbtracker/SBBBattleSim
 setuptools~=57.0.0
 pywin32==302
 construct~=2.10.67
+scipy==1.7.3  # seaborn pulls scipy; newer scipy is ABI-incompatible with numpy 1.21

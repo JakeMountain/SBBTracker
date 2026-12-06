@@ -49,6 +49,14 @@ EVENT_UPDATECARD = 'ActionUpdateCard'
 EVENT_UPDATEEMOTES = 'ActionUpdateEmotes'
 EVENT_UPDATETURNTIMER = 'ActionUpdateTurnTimer'
 EVENT_SPELL = 'Spell'
+EVENT_SHOPKEEPERTEXT = 'ActionShopkeeperText'
+EVENT_PLAYVO = 'ActionPlayVO'
+EVENT_EMOTE = 'ActionEmote'
+
+# Cosmetic events that can arrive while the brawl boards are still being sent.
+# They must not end board gathering (the revived client sends ShopkeeperText
+# right after the opponent's hero card, which used to truncate every board).
+COSMETIC_EVENTS = {EVENT_SHOPKEEPERTEXT, EVENT_PLAYVO, EVENT_EMOTE, EVENT_UPDATEEMOTES}
 
 TASK_ADDPLAYER = "AddPlayer"
 TASK_UPDATECARD = "UpdateCard"
@@ -142,6 +150,8 @@ def process_line(line, ifs):
         playerid, current_player, _line = get_shortname(_line)
         displayname, glg_id, _line = process_fullname(_line)
         heroid = None
+        health = experience = place = level = None
+        mmr = 0
         while True:
             data, _line = readuntil(_line, ' ')
             if not data:
@@ -442,6 +452,8 @@ def run(queue: Queue, log=logfile):
                     queue.put(Update(JOB_HERODISCOVER, action))
                 elif action.task == TASK_ENDPLAYERUPDATES:
                     updating_players = False
+                elif inbrawl and action.action_type in COSMETIC_EVENTS:
+                    pass
                 elif action.task == TASK_ADDPLAYER and not updating_players:
                     queue.put(Update(JOB_HEALTHUPDATE, action))
                 elif not inbrawl and action.task == TASK_ADDPLAYER and updating_players:
@@ -470,6 +482,10 @@ def run(queue: Queue, log=logfile):
                     inbrawl = False
                 elif action.task == TASK_GETROUND:
                     queue.put(Update(JOB_ROUNDINFO, action))
+                    # The post-combat player snapshot follows the shop phase start. In ranked the
+                    # turn timer (ENDCOMBAT) fires before it, but against bots it fires after, so
+                    # re-arm player updates here too.
+                    updating_players = True
                 elif action.task == TASK_ENDCOMBAT:
                     queue.put(Update(JOB_ENDCOMBAT, action))
                     updating_players = True

@@ -198,7 +198,14 @@ class OverlayWindow(QMainWindow):
         comp = self.comp_widget.get_comp(index)
         comp.current_round = round_num
         comp.update_history(xp, health)
-        self.places[int(place) - 1] = index
+        # Swap rather than overwrite so places stays a permutation of player indices
+        # (several players can share a placement, e.g. everyone is Place:1 on turn 1).
+        pos = int(place) - 1
+        if index in self.places:
+            cur = self.places.index(index)
+            self.places[cur], self.places[pos] = self.places[pos], self.places[cur]
+        else:
+            self.places[pos] = index
         #  fixes bug where hovering over the hero at the end of combat gets the overlay stuck
         self.comp_widget.setVisible(False)
         if round_num == 0:

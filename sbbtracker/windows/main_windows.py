@@ -560,8 +560,10 @@ class SBBTracker(QMainWindow):
         index = self.get_player_index(player.playerid)
         new_place = int(player.place)
         places = self.overlay.places
-        places.remove(index)
+        if index in places:
+            places.remove(index)
         places.insert(new_place - 1, index)
+        del places[8:]
 
     def end_simulation(self, win, tie, loss, win_dmg, loss_dmg, round_num):
         self.sim_results[round_num] = {"win-percent": win, "tie-percent": tie, "loss-percent": loss, "win-dmg": win_dmg, "loss-dmg": loss_dmg}
