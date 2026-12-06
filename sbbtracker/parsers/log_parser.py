@@ -476,34 +476,27 @@ def add_missing_heroes(brawldt, last_hero_card, last_player_info):
 class GameIds:
     """
     Gives every game its own id. The revived client keeps one SessionId for a whole client launch,
-    so all games in that launch share it. The first game keeps the bare SessionId (so existing
-    match history still matches) and later ones get "-1", "-2", ... A ConnectionInfo for the same
-    session before the game ended is a reconnect to the same game.
+    so all games in that launch share it. Every game start (ConnectionInfo is logged once per game,
+    including a game started after a disconnect) gets the next number: the first keeps the bare
+    SessionId, so existing match history still matches, and later ones get "-1", "-2", ...
     """
-    _event = re.compile(rb'\[ActionConnectionInfo\] SessionId:(\w+)|\[ActionEnterResultsPhase\]')
+    _event = re.compile(rb'\[ActionConnectionInfo\] SessionId:(\w+)')
 
     def __init__(self):
         self.session = None
         self.index = 0
-        self.ended = False
 
     def new_game(self, session_id: str) -> str:
         if session_id != self.session:
-            self.session, self.index, self.ended = session_id, 0, False
-        elif self.ended:
-            self.index, self.ended = self.index + 1, False
+            self.session, self.index = session_id, 0
+        else:
+            self.index += 1
         return session_id if self.index == 0 else f"{session_id}-{self.index}"
-
-    def end_game(self):
-        self.ended = True
 
     def replay(self, data: bytes):
         """Advance the state over log text that won't be parsed (everything before the start offset)."""
         for match in self._event.finditer(data):
-            if match.group(1):
-                self.new_game(match.group(1).decode('ascii'))
-            else:
-                self.end_game()
+            self.new_game(match.group(1).decode('ascii'))
 
 
 def current_game_start(log, data: bytes = None) -> int:
@@ -518,8 +511,9 @@ def current_game_start(log, data: bytes = None) -> int:
         except OSError:
             return -1
     start = data.rfind(b'[RECV] @0 [ActionConnectionInfo]')
-    if start == -1 or data.find(b'[ActionEnterResultsPhase]', start) != -1:
-        return -1
+    if start == -1 or data.find(b'[ActionEnterResultsPhase]', start) != -1 \
+            or data.find(b'Client disconnect', start) != -1:
+        return -1  # the latest game finished, or the connection dropped
     matchmaking = data.rfind(b'REQUEST MATCHMAKER FOR', 0, start)
     previous_game_end = data.rfind(b'[ActionEnterResultsPhase]', 0, start)
     if matchmaking > previous_game_end:
@@ -561,8 +555,6 @@ def run(queue: Queue, log=logfile):
         for action in parse(ifs):
             if action.task == TASK_NEWGAME:
                 action.session_id = game_ids.new_game(action.session_id)
-            elif action.task == TASK_ENDGAME:
-                game_ids.end_game()
 
             if action.task == TASK_NEWGAME:
                 inbrawl = False
