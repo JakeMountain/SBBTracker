@@ -1,5 +1,6 @@
 import logging
 import multiprocessing
+import os
 import sys
 
 import matplotlib
@@ -116,7 +117,13 @@ def main():
         settings.save()
     if settings.get(settings.show_patch_notes, False):
         main_window.show_patch_notes()
-    sys.exit(app.exec())
+    exit_code = app.exec()
+    # Stats and settings are saved in closeEvent. A simulation cut off mid-run leaves its process pool behind,
+    # and the interpreter would wait on it forever at exit, so end the workers and leave right away.
+    for child in multiprocessing.active_children():
+        child.terminate()
+    logging.shutdown()
+    os._exit(exit_code)
 
 
 if __name__ == "__main__":

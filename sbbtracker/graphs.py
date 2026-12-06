@@ -76,7 +76,8 @@ class LivePlayerStates:
 
 
 def live_health_graph(states: LivePlayerStates, ax, palette):
-    players = states.get_ids()
+    # the log thread may be resetting these states for a new game while we draw: skip players with no data yet
+    players = [player for player in states.get_ids() if states.get_healths(player)]
     last_values = [list(states.get_healths(player).values())[-1] for player in players]
     colors = color_palettes[palette]
 
@@ -102,7 +103,7 @@ def live_health_graph(states: LivePlayerStates, ax, palette):
 
 
 def xp_graph(states: LivePlayerStates, ax, palette):
-    players = states.get_ids()
+    players = [player for player in states.get_ids() if states.get_fractional_xps(player)]
     last_values = [list(states.get_fractional_xps(player).values())[-1] for player in players]
     colors = color_palettes[palette]
 

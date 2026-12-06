@@ -219,7 +219,9 @@ class LogThread(QThread):
                 matchmaking = state.game_mode
             elif job == log_parser.JOB_NEWGAME and state.session_id != session_id:
                 states.clear()
-                match_data.clear()
+                # new objects, not clear(): the last game's are still queued to the UI thread for its stats
+                match_data = {}
+                combats = []
                 current_player = None
                 round_number = 0
                 self.new_game.emit(matchmaking)
@@ -230,8 +232,6 @@ class LogThread(QThread):
                 after_first_combat = False
                 session_id = state.session_id
                 build_id = state.build_id
-                combats.clear()
-                match_data.clear()
             elif job == log_parser.JOB_HERODISCOVER:
                 if round_number < 1:
                     self.hero_discover.emit(state.choices)
@@ -641,7 +641,7 @@ class SBBTracker(QMainWindow):
             updater.self_update(self.handle_progress)
             settings.set_(settings.show_patch_notes, True)
             self.close()
-            sys.exit(0)
+            QApplication.quit()
         else:
             self.open_github_release()
 
@@ -970,13 +970,17 @@ class LiveGraphs(QWidget):
             self.states = states
 
         if self.states:
-            self.xp_ax.cla()
-            graphs.xp_graph(self.states, self.xp_ax, self.user_palette)
-            self.xp_canvas.draw()
+            try:
+                self.xp_ax.cla()
+                graphs.xp_graph(self.states, self.xp_ax, self.user_palette)
+                self.xp_canvas.draw()
 
-            self.health_ax.cla()
-            graphs.live_health_graph(self.states, self.health_ax, self.user_palette)
-            self.health_canvas.draw()
+                self.health_ax.cla()
+                graphs.live_health_graph(self.states, self.health_ax, self.user_palette)
+                self.health_canvas.draw()
+            except (IndexError, KeyError, ValueError, RuntimeError) as e:
+                # the log thread changed the states mid-draw (a new game starting); the next update redraws
+                logging.debug(f"Skipped a graph update: {e!r}")
 
 
 class StatsGraph(QWidget):

@@ -2,7 +2,7 @@
 ; Per-user install (no admin prompt) into %LocalAppData%\Programs\SBBTracker, like Hearthstone Deck Tracker.
 
 #define MyAppName "SBBTracker"
-#define MyAppVersion "4.17.0"
+#define MyAppVersion "4.17.1"
 #define MyAppPublisher "SBBTracker (community fork)"
 #define MyAppURL "https://github.com/JakeMountain/SBBTracker"
 #define MyAppExeName "SBBTracker.exe"
