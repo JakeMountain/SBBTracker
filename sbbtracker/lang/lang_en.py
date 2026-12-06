@@ -20,6 +20,7 @@ lang = {
     "Previous Patch": "",
     "This session": "",
     "Since revival": "",
+    "All but Group": "",
     "Today": "",
     "Yesterday": "",
     "Last 7 days": "",

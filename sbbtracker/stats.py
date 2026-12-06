@@ -29,8 +29,17 @@ session_games = set()
 stats_columns = ['StartingHero', 'EndingHero', 'Placement', 'Timestamp', '+/-MMR', 'SessionId', 'Mode']
 history_columns = ['StartingHero', 'EndingHero', 'Placement', '+/-MMR', 'Mode']
 UNKNOWN_MODE = '-'  # matches recorded before game modes were tracked
-ALL_MODES = None  # mode filter value meaning "don't filter by mode"
-filterable_modes = ['Ranked', 'Practice', 'SBB99']
+ALL_MODES = None  # mode filter value meaning "every mode except group lobbies"
+GROUP_MODE = 'Group'
+# Group lobbies (custom games with friends) don't count toward win rates, hero picks, graphs or the All Hero
+# Challenge unless the Group filter is picked; they're still listed in Match History. Versions 4.17.0-4.17.3
+# recorded them as "Other".
+GROUP_MODES = (GROUP_MODE, 'Other')
+filterable_modes = ['Ranked', 'Practice', 'SBB99', GROUP_MODE]
+
+
+def without_group_games(df: pd.DataFrame):
+    return df[~df['Mode'].isin(GROUP_MODES)]
 
 
 def normalize_types(df: pd.DataFrame):
@@ -237,8 +246,8 @@ class PlayerStats:
         from sbbtracker import settings
 
         if df is None:
-            df = self.df
-        
+            df = without_group_games(self.df)
+
         winners = list()
         yet_to_win = list()
 
@@ -280,14 +289,19 @@ class PlayerStats:
         return winners, yet_to_win
 
     def select(self, start_date, end_date, mode=ALL_MODES):
-        """Matches played between start_date and end_date (inclusive, "YYYY-MM-DD") in the given mode."""
+        """Matches played between start_date and end_date (inclusive, "YYYY-MM-DD") in the given mode. With no mode,
+        every mode except group lobbies."""
         df = self.df
         if start_date == THIS_SESSION:
             df = df[df['SessionId'].isin(session_games)]
         elif str(start_date) > "1973-01-01":
             dates = df['Timestamp'].astype(str).str[:10]
             df = df[(dates >= str(start_date)) & (dates <= str(end_date))]
-        if mode is not ALL_MODES:
+        if mode is ALL_MODES:
+            df = without_group_games(df)
+        elif mode == GROUP_MODE:
+            df = df[df['Mode'].isin(GROUP_MODES)]
+        else:
             df = df[df['Mode'] == mode]
         return df
 

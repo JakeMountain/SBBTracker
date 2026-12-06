@@ -30,7 +30,7 @@ class Setting:
 
 # hidden
 filter_ = Setting("filter", "All Matches")
-mode_filter = Setting("mode-filter", "")  # "" for all modes, else Ranked / Practice / SBB99
+mode_filter = Setting("mode-filter", "")  # "" for all but group lobbies, else Ranked / Practice / SBB99 / Group
 show_patch_notes = Setting("show-patch-notes", False)
 player_id = Setting("player-id", False)
 api_key = Setting("api-key", "")

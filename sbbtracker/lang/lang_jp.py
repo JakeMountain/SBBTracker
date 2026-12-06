@@ -20,6 +20,7 @@ lang = {
     "Previous Patch": "前回のパッチ",
     "This session": "今回のセッション",
     "Since revival": "復活以降",
+    "All but Group": "グループ以外すべて",
     "Today": "今日",
     "Yesterday": "昨日",
     "Last 7 days": "直近7日間",

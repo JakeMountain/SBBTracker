@@ -119,12 +119,12 @@ def get_date_range(key):
     return "1970-01-01", today.isoformat()  # a filter saved by an older version
 
 
-all_modes = tr("All Modes")
+all_modes = tr("All but Group")
 mode_filters = [all_modes] + stats.filterable_modes
 
 
 def get_mode_filter():
-    """The game mode the stats views are filtered to (stats.ALL_MODES for every mode)."""
+    """The game mode the stats views are filtered to (stats.ALL_MODES for every mode but group lobbies)."""
     mode = settings.get(settings.mode_filter)
     return mode if mode in stats.filterable_modes else stats.ALL_MODES
 
@@ -332,7 +332,8 @@ class LogThread(QThread):
                         elif game_mode == "Normal":
                             match_data["game-mode"] = "Ranked"
                         else:
-                            match_data["game-mode"] = "Other"
+                            # no matchmaker request and no bots: a group lobby
+                            match_data["game-mode"] = stats.GROUP_MODE
                         self.stats_update.emit(states.ids_to_heroes[current_player.playerid][0], state, session_id, match_data)
                 elif job == log_parser.JOB_HEALTHUPDATE:
                     self.health_update.emit(state)
@@ -613,7 +614,7 @@ class SBBTracker(QMainWindow):
             threading.Thread(target=log_sharing.upload_game, args=(copy.deepcopy(match_data), session_id),
                              daemon=True).start()
         track99 = settings.get(settings.track_sbb99);
-        mode = match_data.get("game-mode", "Other") if match_data else "Other"
+        mode = match_data.get("game-mode", stats.GROUP_MODE) if match_data else stats.GROUP_MODE
         if settings.get(settings.save_stats, True) and (mode != "SBB99" or track99) and (
                 not settings.get(settings.matchmaking_only) or mode in ("Ranked", "SBB99")):
             place = player.place if int(player.health) <= 0 else "1"
