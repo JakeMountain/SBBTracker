@@ -1,4 +1,5 @@
-"""Date filters for the revived game, the installer checksum check and the overlay drag lock."""
+"""Date filters for the revived game, the installer checksum check, the overlay drag lock and the board popup's
+placement."""
 import hashlib
 import tempfile
 import unittest
@@ -6,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 import tests  # noqa: F401  (points APPDATA at a throwaway folder)
-from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtCore import QEvent, QPointF, QRect, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication, QWidget
 
@@ -14,7 +15,7 @@ app = QApplication.instance() or QApplication([])
 
 from sbbtracker import settings, stats, updater  # noqa: E402
 from sbbtracker.windows import main_windows as mw  # noqa: E402
-from sbbtracker.windows.overlays import MovableWidget  # noqa: E402
+from sbbtracker.windows.overlays import MovableWidget, OverlayWindow  # noqa: E402
 
 
 class DateFilterTest(unittest.TestCase):
@@ -93,6 +94,17 @@ class OverlayLockTest(unittest.TestCase):
             self.assertFalse(self.drag(widget))
         finally:
             settings.set_(settings.lock_overlay, False)
+
+
+class BoardPopupPlacementTest(unittest.TestCase):
+    def test_popup_stays_inside_an_overlay_on_a_lower_monitor(self):
+        # the game on a second monitor whose top edge is 706px down the virtual desktop
+        overlay = OverlayWindow(QWidget())
+        overlay.sbb_rect = QRect(-2558, 706, 2554, 1317)
+        overlay.place_comp_widget()
+        popup = overlay.comp_widget.geometry()
+        self.assertTrue(QRect(0, 0, 2554, 1317).contains(popup), popup)
+        self.assertEqual(popup.bottom(), 1316)  # flush with the bottom of the game
 
 
 if __name__ == "__main__":

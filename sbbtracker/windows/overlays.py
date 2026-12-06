@@ -146,7 +146,6 @@ class OverlayWindow(QMainWindow):
         self.player_places = {}  # player index -> leaderboard place; the one source for self.places
         self.base_comp_size = QSize(1020, 665)
         self.comp_widget.setVisible(False)
-        self.comp_widget.move(0, self.sbb_rect.bottom() - self.comp_widget.height())
         self.set_transparency()
         self.update_comp_scaling()
 
@@ -266,6 +265,13 @@ class OverlayWindow(QMainWindow):
         self.comp_widget.set_scale(scale)
         self.comp_widget.setFixedSize(self.base_comp_size * scale)
         self.comp_widget.updateGeometry()
+        self.place_comp_widget()
+
+    def place_comp_widget(self):
+        # The board popup sits at the bottom-left of the overlay. It's a child widget, so this is in the overlay's
+        # own coordinates: use the game's height, not sbb_rect.bottom(), which is a screen coordinate and pushes
+        # the popup out of the window when the game isn't at the top of the primary monitor.
+        self.comp_widget.move(0, max(0, self.sbb_rect.height() - self.comp_widget.height()))
 
     def set_rect(self, left, top, right, bottom, dpi):
         self.dpi_scale = 1 / round(dpi / 96 - .24)  # round .75 and up to nearest int
@@ -291,7 +297,7 @@ class OverlayWindow(QMainWindow):
             self.scale_factor = self.sbb_rect.size().height() / base_size[1]
             self.update_hovers()
 
-            self.comp_widget.move(0, self.sbb_rect.bottom() - self.comp_widget.height())
+            self.place_comp_widget()
 
             # Default to the empty bottom-left of the game screen (clear of the gold counter, back
             # button and portraits in both shop and combat). Positions the user drags to are kept.

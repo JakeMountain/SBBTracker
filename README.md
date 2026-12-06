@@ -78,4 +78,12 @@ asset named exactly `SBBTracker_installer.exe` on the latest GitHub release.
 ## Contributing
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Credits
+- **raschy (Andrew Rasch)** wrote the original SBBTracker, and its other contributors built most of what is here.
+  The battle simulator is [SBBBattleSim](https://github.com/SBBTracker/SBBBattleSim).
+- **[Hearthstone Deck Tracker](https://github.com/HearthSim/Hearthstone-Deck-Tracker)** (HearthSim) inspired a
+  lot of this fork: the first-run walkthrough, lethal odds in the simulator (after Bob's Buddy), hiding the
+  overlay with a hotkey, locking the overlay in place, checksum-checked updates and game-mode stats filters. No
+  HDT code is used; these are reimplementations of its ideas.
+
 Storybook Brawl and its card art are © Good Luck Games. This project is not affiliated with Good Luck Games.
