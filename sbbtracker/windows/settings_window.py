@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QFrame, QHBoxLa
 
 from sbbtracker import graphs, languages, log_sharing, settings, stats, version
 from sbbtracker.languages import tr
-from sbbtracker.utils import asset_utils
+from sbbtracker.utils import asset_utils, hotkey
 from sbbtracker.windows.constants import primary_color
 
 
@@ -265,6 +265,10 @@ and Lunco
         general_overlay_section.addRow(tr("Hide if SBB in background (restart to take effect)"), hide_overlay_in_bg_checkbox)
         general_overlay_section.addRow(tr("Enable 'Show Tracker' button"), show_tracker_button_checkbox)
         general_overlay_section.addRow(tr("Enable Hero Selection overlay"), show_hero_stats_checkbox)
+        general_overlay_section.addRow(tr("Lock overlay position (no accidental dragging)"),
+                                       SettingsCheckbox(settings.lock_overlay))
+        general_overlay_section.addRow(QLabel(tr("Press") + f" {hotkey.OVERLAY_HOTKEY_TEXT} " +
+                                              tr("to hide or show the overlay")))
         general_overlay_section.addRow(tr("Ignore windows scaling (Windows 8 compatability)"), windows_scaling)
         overlay_layout.addWidget(general_overlay_section)
         # Simulator

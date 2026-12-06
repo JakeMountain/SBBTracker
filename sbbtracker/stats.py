@@ -23,6 +23,9 @@ stats_per_page = 20
 
 pd.options.mode.chained_assignment = None
 
+THIS_SESSION = "this-session"  # a start date meaning "games recorded since the tracker started"
+session_games = set()
+
 stats_columns = ['StartingHero', 'EndingHero', 'Placement', 'Timestamp', '+/-MMR', 'SessionId', 'Mode']
 history_columns = ['StartingHero', 'EndingHero', 'Placement', '+/-MMR', 'Mode']
 UNKNOWN_MODE = '-'  # matches recorded before game modes were tracked
@@ -187,6 +190,7 @@ class PlayerStats:
                                  "Timestamp": timestamp.strftime("%Y-%m-%d"), "+/-MMR": mmr_change,
                                  "SessionId": session_id, "Mode": mode or UNKNOWN_MODE}])
             self.df = normalize_types(pd.concat([self.df, row], ignore_index=True))
+            session_games.add(session_id)
             self.save()
         else:
             logging.warning("Not adding existing match!")
@@ -278,7 +282,9 @@ class PlayerStats:
     def select(self, start_date, end_date, mode=ALL_MODES):
         """Matches played between start_date and end_date (inclusive, "YYYY-MM-DD") in the given mode."""
         df = self.df
-        if str(start_date) > "1973-01-01":
+        if start_date == THIS_SESSION:
+            df = df[df['SessionId'].isin(session_games)]
+        elif str(start_date) > "1973-01-01":
             dates = df['Timestamp'].astype(str).str[:10]
             df = df[(dates >= str(start_date)) & (dates <= str(end_date))]
         if mode is not ALL_MODES:

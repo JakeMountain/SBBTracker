@@ -18,6 +18,8 @@ lang = {
     "All Matches": "すべてのゲーム",
     "Latest Patch": "最新パッチ",
     "Previous Patch": "前回のパッチ",
+    "This session": "今回のセッション",
+    "Since revival": "復活以降",
     "Today": "今日",
     "Yesterday": "昨日",
     "Last 7 days": "直近7日間",

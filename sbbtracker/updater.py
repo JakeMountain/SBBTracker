@@ -1,3 +1,4 @@
+import hashlib
 import json
 import logging
 import os
@@ -32,25 +33,46 @@ def check_updates():
         return False, "Couldn't get patch notes"
 
 
-def self_update(progress_handler):
-    release_request = requests.get(latest_release_url, timeout=15)
-    response = json.loads(release_request.text)
-    download_url = None
-    for asset in response["assets"]:
-        if asset["name"] == "SBBTracker_installer.exe":
-            download_url = asset["browser_download_url"]
-            break
+INSTALLER = "SBBTracker_installer.exe"
 
-    if download_url:
+
+def sha256_of(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as file:
+        for chunk in iter(lambda: file.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def self_update(progress_handler) -> bool:
+    """
+    Download the latest release's installer, check it against the SHA-256 that GitHub publishes for the asset, and
+    start it. Returns False, and runs nothing, if the download fails or its checksum doesn't match. (This catches
+    corrupted or swapped downloads; it can't help if the release itself was published by someone else.)
+    """
+    try:
+        response = requests.get(latest_release_url, timeout=15).json()
+        asset = next((a for a in response.get("assets", []) if a.get("name") == INSTALLER), None)
+        if asset is None:
+            logging.warning("Couldn't find the installer on the release page")
+            return False
+        expected = (asset.get("digest") or "").lower()
+        if not expected.startswith("sha256:"):
+            logging.error("The release doesn't publish a checksum for the installer; not installing it")
+            return False
         download_folder = Path('/tmp') if os_name == "Linux" else Path(os.environ["LOCALAPPDATA"]).joinpath("Temp")
-        destination = download_folder.joinpath("SBBTracker_installer.exe")
-        try:
-            download = urlretrieve(download_url, destination, progress_handler)
-            subprocess.Popen(f'{destination} /SILENT /RESTARTAPPLICATIONS')
-        except Exception as e:
-            logging.error(e)
-    else:
-        logging.warning("Couldn't find the .exe to download from the release page")
+        destination = download_folder.joinpath(INSTALLER)
+        urlretrieve(asset["browser_download_url"], destination, progress_handler)
+        actual = sha256_of(destination)
+        if actual != expected[len("sha256:"):]:
+            logging.error(f"Installer checksum mismatch: expected {expected}, got sha256:{actual}; not installing it")
+            destination.unlink(missing_ok=True)
+            return False
+        subprocess.Popen([str(destination), "/SILENT", "/RESTARTAPPLICATIONS"])
+        return True
+    except Exception:
+        logging.exception("Update failed")
+        return False
 
 
 class UpdateCheckThread(QThread):

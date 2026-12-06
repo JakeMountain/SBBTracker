@@ -21,6 +21,7 @@ import requests
 
 from sbbtracker import graphs, log_sharing, paths, settings, stats, updater, version
 from sbbtracker.languages import tr
+from sbbtracker.utils import hotkey
 from sbbtracker.utils.qt_utils import open_url
 from sbbtracker.utils.sbb_logic_utils import round_to_xp
 from sbbtracker.windows.constants import default_bg_color, primary_color
@@ -74,8 +75,10 @@ def update_table(table: QTableWidget, data: list[list]):
 
 
 all_matches = tr("All Matches")
-latest_patch = tr("Latest Patch") + " (74.13)"
-prev_patch = tr("Previous Patch") + " (73.2)"
+this_session = tr("This session")
+since_revival = tr("Since revival")
+# The original servers shut down in 2023, so every match from 2024 on was played on the revived game.
+REVIVAL_START = "2024-01-01"
 today_ = tr("Today")
 yesterday = tr("Yesterday")
 last_7 = tr("Last 7 days")
@@ -83,7 +86,7 @@ last_30 = tr("Last 30 days")
 this_month = tr("This month")
 last_month = tr("Last month")
 
-default_dates = [all_matches, latest_patch, prev_patch, today_, yesterday, last_7, last_30, this_month, last_month]
+default_dates = [all_matches, this_session, since_revival, today_, yesterday, last_7, last_30, this_month, last_month]
 
 
 def get_date_range(key):
@@ -96,10 +99,10 @@ def get_date_range(key):
 
     if key == all_matches:
         return "1970-01-01", today.isoformat()
-    elif key == latest_patch:
-        return "2022-12-09", today.isoformat()
-    elif key == prev_patch:
-        return "2022-10-03", "2022-12-09"
+    elif key == this_session:
+        return stats.THIS_SESSION, today.isoformat()
+    elif key == since_revival:
+        return REVIVAL_START, today.isoformat()
     elif key == today_:
         return today.isoformat(), today.isoformat()
     elif key == yesterday:
@@ -112,6 +115,7 @@ def get_date_range(key):
         return first_day_this_month.isoformat(), last_day_this_month.isoformat()
     elif key == last_month:
         return first_day_prev_month.isoformat(), last_day_prev_month.isoformat()
+    return "1970-01-01", today.isoformat()  # a filter saved by an older version
 
 
 all_modes = tr("All Modes")
@@ -358,6 +362,10 @@ class SBBTracker(QMainWindow):
 
         self.overlay = OverlayWindow(self)
         self.streamer_overlay = StreamerOverlayWindow(self)
+        if paths.os_name == "Windows":
+            self.overlay_hotkey = hotkey.HotkeyThread(*hotkey.OVERLAY_HOTKEY)
+            self.overlay_hotkey.pressed.connect(self.overlay.toggle_hidden)
+            self.overlay_hotkey.start()
         self.overlay.stream_overlay = self.streamer_overlay
         settings.get(settings.enable_overlay)
         self.show_overlay()
@@ -693,7 +701,16 @@ class SBBTracker(QMainWindow):
             dialog.show()
             dialog.update()
             logging.info("Starting download...")
-            updater.self_update(self.handle_progress)
+            if not updater.self_update(self.handle_progress):
+                dialog.close()
+                reply = QMessageBox.warning(self, tr("Updater"),
+                                            tr("The update couldn't be downloaded or didn't pass its integrity "
+                                               "check, so it wasn't installed.") + "\n\n" +
+                                            tr("Open the releases page to download it yourself?"),
+                                            QMessageBox.Yes | QMessageBox.No)
+                if reply == QMessageBox.Yes:
+                    self.open_github_release()
+                return
             settings.set_(settings.show_patch_notes, True)
             self.close()
             QApplication.quit()
@@ -783,7 +800,13 @@ class MatchHistory(QWidget):
         self.match_history_table.customContextMenuRequested.connect(history_menu)
 
         paged_table = QWidget()
-        paged_table.setMaximumWidth(533)
+        # room for every column plus the row numbers, frame and margins (a fixed 533 px cut off Mode)
+        columns = sum(self.match_history_table.columnWidth(i) for i in range(self.match_history_table.columnCount()))
+        paged_table.setFixedWidth(columns + 170)
+        # short columns fit their contents and the hero columns share the rest, so nothing is cut off
+        header = self.match_history_table.horizontalHeader()
+        for column in range(self.match_history_table.columnCount()):
+            header.setSectionResizeMode(column, QHeaderView.Stretch if column < 2 else QHeaderView.ResizeToContents)
         paged_layout = QVBoxLayout(paged_table)
 
         buttons_widget = QWidget()

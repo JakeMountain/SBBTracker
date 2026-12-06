@@ -18,6 +18,8 @@ lang = {
     "All Matches": "",
     "Latest Patch": "",
     "Previous Patch": "",
+    "This session": "",
+    "Since revival": "",
     "Today": "",
     "Yesterday": "",
     "Last 7 days": "",

@@ -115,6 +115,7 @@ class OverlayWindow(QMainWindow):
         self.main_window = main_window
         self.stream_overlay = None
         self.visible = True
+        self.hidden_by_hotkey = False
         self.scale_factor = 1
         self.num_players = 8
         self.sbb_rect = QRect(0, 0, 1920, 1080)
@@ -177,7 +178,15 @@ class OverlayWindow(QMainWindow):
     def visible_in_bg(self, visible):
         if settings.get(settings.hide_overlay_in_bg) and settings.get(settings.enable_overlay):
             self.visible = visible
-            self.setVisible(visible)
+            self.setVisible(visible and not self.hidden_by_hotkey)
+
+    def toggle_hidden(self):
+        """The overlay hotkey: hide the overlay, or bring it back."""
+        if not settings.get(settings.enable_overlay):
+            return
+        self.hidden_by_hotkey = not self.hidden_by_hotkey
+        in_bg = settings.get(settings.hide_overlay_in_bg) and not self.visible
+        self.setVisible(not self.hidden_by_hotkey and not in_bg)
 
     def set_comps_enabled(self, state: bool):
         self.show_comps = state
@@ -496,18 +505,19 @@ class MovableWidget(QWidget):
         self.setting = setting
 
     def mousePressEvent(self, event):
-        self._mousePressed = True
+        self._mousePressed = not settings.get(settings.lock_overlay)
         self._mousePos = event.globalPosition().toPoint()
         self._windowPos = self.pos()
 
     def mouseMoveEvent(self, event):
-        if self._mousePressed and (Qt.LeftButton & event.buttons()):
+        if getattr(self, "_mousePressed", False) and (Qt.LeftButton & event.buttons()):
             self.move(self._windowPos +
                       (event.globalPosition().toPoint() - self._mousePos))
 
     def mouseReleaseEvent(self, event):
-        if self.setting:
+        if self.setting and getattr(self, "_mousePressed", False):
             settings.set_(self.setting, self.pos().toTuple())
+        self._mousePressed = False
 
 
 class OverlayCompWidget(MovableWidget):
