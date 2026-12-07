@@ -6,7 +6,11 @@ from sbbtracker.lang import *
 
 lang = settings.get(settings.language, "en")
 
-lang_module = importlib.import_module(f".lang_{lang}", package="sbbtracker.lang")
+try:
+    lang_module = importlib.import_module(f".lang_{lang}", package="sbbtracker.lang")
+except ImportError:
+    # a language this version doesn't have (a settings file from another version): don't fail to start over it
+    lang_module = importlib.import_module(".lang_en", package="sbbtracker.lang")
 
 lang_dict = getattr(lang_module, "lang")
 

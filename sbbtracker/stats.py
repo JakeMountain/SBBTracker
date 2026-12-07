@@ -29,8 +29,25 @@ session_games = set()
 stats_columns = ['StartingHero', 'EndingHero', 'Placement', 'Timestamp', '+/-MMR', 'SessionId', 'Mode']
 history_columns = ['StartingHero', 'EndingHero', 'Placement', '+/-MMR', 'Mode']
 UNKNOWN_MODE = '-'  # matches recorded before game modes were tracked
-ALL_MODES = None  # mode filter value meaning "don't filter by mode"
-filterable_modes = ['Ranked', 'Practice', 'SBB99']
+ALL_MODES = None  # mode filter value meaning "every mode except practice and group games"
+PRACTICE_MODE = 'Practice'
+GROUP_MODE = 'Group'
+# Group lobbies (custom games with friends) are recorded as "Group"; versions 4.17.0-4.17.3 recorded them as "Other".
+GROUP_MODES = (GROUP_MODE, 'Other')
+# Practice (bot) and group games don't count toward win rates, hero picks, graphs or the All Hero Challenge
+# unless their own filter is picked. Practice games aren't saved at all unless the user turns that on, and are
+# hidden from Match History while it's off.
+UNCOUNTED_MODES = GROUP_MODES + (PRACTICE_MODE,)
+filterable_modes = ['Ranked', 'SBB99', PRACTICE_MODE, GROUP_MODE]
+
+
+def counted_games(df: pd.DataFrame):
+    return df[~df['Mode'].isin(UNCOUNTED_MODES)]
+
+
+def showing_practice():
+    from sbbtracker import settings
+    return settings.get(settings.track_practice)
 
 
 def normalize_types(df: pd.DataFrame):
@@ -43,6 +60,17 @@ def normalize_types(df: pd.DataFrame):
     df['Placement'] = df['Placement'].astype('int64')
     mmr = pd.to_numeric(df['+/-MMR'], errors='coerce').fillna(0)
     df['+/-MMR'] = mmr.astype('int64') if (mmr % 1 == 0).all() else mmr
+    return df
+
+
+def fill_blanks(df: pd.DataFrame):
+    """An empty field reads back from the file as NaN. Only a match without a placement or an ending hero is
+    unusable (normalize_types drops the former). Dropping every row with any blank lost matches for good: the next
+    save rewrote the file without them."""
+    df = df.dropna(subset=['EndingHero']).copy()
+    for column, blank in (('StartingHero', ' '), ('SessionId', ' '), ('Timestamp', "1973-01-01"),
+                          ('Mode', UNKNOWN_MODE)):
+        df[column] = df[column].fillna(blank)
     return df
 
 
@@ -102,9 +130,37 @@ def newest_backup():
     return str(backups[0])
 
 
+def read_stats_file(path):
+    """The match history in a stats file or backup. Raises if it can't be read or isn't a match history."""
+    df = adjust_legacy_df(pd.read_csv(str(path)))
+    if not set(stats_columns).issubset(df.columns):
+        raise ValueError(f"{path} is not a match history")
+    return df
+
+
+def load_newest_readable_backup():
+    """Backups are tried newest first: the newest can be a copy of the very file that just failed to load."""
+    backups = sorted(backup_dir.glob("backup*.csv"), key=os.path.getmtime, reverse=True)
+    for backup in backups:
+        try:
+            df = read_stats_file(backup)
+            logging.warning(f"Loaded the match history from the backup {backup.name}")
+            return df
+        except Exception:
+            logging.exception(f"Couldn't load the backup {backup.name}")
+    raise FileNotFoundError("no readable stats backup")
+
+
 def backup_stats(force=False):
     daily_file = backup_dir.joinpath("backup_" + date.today().strftime("%Y-%m-%d") + stats_format)
     if (not daily_file.exists() or force) and statsfile.exists():
+        try:
+            read_stats_file(statsfile)
+        except Exception:
+            # Never back up a file that can't be read: it would become the newest backup, the one that is
+            # loaded in its place, and push a good one out of the seven that are kept.
+            logging.exception("The stats file can't be read, so it was not backed up")
+            return
         # we haven't written the backup today lets do it (or we're forcing an overwrite)
         backups = list(backup_dir.glob("backup*.csv"))
         backups.sort(reverse=True)
@@ -132,56 +188,75 @@ class PlayerStats:
     def __init__(self):
         if os.path.exists(statsfile):
             try:
-                self.df = pd.read_csv(str(statsfile))
-                self.df = adjust_legacy_df(self.df)
-                if not set(stats_columns).issubset(self.df.columns):
-                    self.df = adjust_legacy_df(pd.read_csv(newest_backup()))
-            except:
+                self.df = read_stats_file(statsfile)
+            except Exception:
                 logging.exception("Error loading stats file. Attempting to load backup.")
                 try:
-                    self.df = adjust_legacy_df(pd.read_csv(newest_backup()))
-                except:
+                    self.df = load_newest_readable_backup()
+                except Exception:
                     logging.exception("Couldn't load backup. Starting a new stats file")
                     self.df = pd.DataFrame(columns=stats_columns)
         else:
             self.df = pd.DataFrame(columns=stats_columns)
-        self.df = normalize_types(self.df.dropna()).reset_index(drop=True)  # cleanup any weird stats
+        self.df = normalize_types(fill_blanks(self.df)).reset_index(drop=True)  # cleanup any weird stats
 
     def export(self, filepath: Path):
         self.df.to_csv(filepath, index=False)
 
     def save(self):
         backup_stats()
-        with NamedTemporaryFile(delete=False, mode='w', newline='') as temp_file:
+        # Written next to the stats file and swapped in with os.replace, which is atomic. (shutil.move from the
+        # temp folder is not on Windows: it can't rename over an existing file, so it copied over the live one,
+        # and being killed part way left a cut-off history.)
+        with NamedTemporaryFile(delete=False, mode='w', newline='', dir=str(Path(statsfile).parent),
+                                prefix="stats-", suffix=".tmp") as temp_file:
             self.df.to_csv(temp_file, index=False)
             temp_name = temp_file.name
         try:
             with open(temp_name) as file:
                 df = pd.read_csv(file)
             if set(stats_columns).issubset(df.columns):
-                shutil.move(temp_name, statsfile)
+                os.replace(temp_name, statsfile)
         except:
-            logging.exception("Couldn't save settings correctly")
+            logging.exception("Couldn't save stats correctly")
+        finally:
+            if os.path.exists(temp_name):  # not moved into place: don't leave a copy per game in the temp folder
+                try:
+                    os.remove(temp_name)
+                except OSError:
+                    pass
 
     def delete(self):
         self.df = pd.DataFrame(columns=stats_columns)
 
+    def history(self):
+        """The matches Match History lists: practice games only while saving them is turned on."""
+        return self.df if showing_practice() else self.df[self.df['Mode'] != PRACTICE_MODE]
+
     def get_num_pages(self):
-        return math.ceil(len(self.df.index) / stats_per_page)
+        return math.ceil(len(self.history().index) / stats_per_page)
 
     def get_page(self, page_num: int):
-        start_index = len(self.df.index) - stats_per_page * page_num
-        end_index = len(self.df.index) - stats_per_page * (page_num - 1)
+        history = self.history()
+        start_index = len(history.index) - stats_per_page * page_num
+        end_index = len(history.index) - stats_per_page * (page_num - 1)
         adjusted_start = start_index if start_index > 0 else 0
-        match_stats = self.df[adjusted_start:end_index][::-1].loc[:, history_columns].values.tolist()
+        match_stats = history[adjusted_start:end_index][::-1].loc[:, history_columns].values.tolist()
         padding = [["", "", "", "", ""] for _ in range(stats_per_page - len(match_stats))]
         match_stats += padding
         return match_stats
 
+    def has_match(self, session_id: str) -> bool:
+        return session_id in self.df['SessionId'].values
+
     def update_stats(self, starting_hero: str, ending_hero: str, placement: str, mmr_change: str, session_id: str,
-                     timestamp: date = None, mode: str = UNKNOWN_MODE):
-        if session_id not in self.df['SessionId'].values and starting_hero and ending_hero and placement \
-                and mmr_change and session_id:
+                     timestamp: date = None, mode: str = UNKNOWN_MODE) -> bool:
+        """Add a finished match. Returns whether it was added (False for a match already in the history)."""
+        if mmr_change is None or mmr_change == "":
+            mmr_change = 0
+        # (the MMR change is not required: it is the number 0 when the results had no rank change, e.g. against
+        # bots, and requiring it left those games out of the history)
+        if not self.has_match(session_id) and starting_hero and ending_hero and placement and session_id:
             if timestamp is None:
                 timestamp = datetime.now()
             if ending_hero == "Big Bad Wolf":
@@ -192,8 +267,9 @@ class PlayerStats:
             self.df = normalize_types(pd.concat([self.df, row], ignore_index=True))
             session_games.add(session_id)
             self.save()
-        else:
-            logging.warning("Not adding existing match!")
+            return True
+        logging.warning("Not adding a match that is incomplete or already in the history")
+        return False
 
     def generate_stats(self, sort_col: int, sort_asc: bool, df=None):
         """Per-hero rows (by starting hero, then by ending hero), each list headed by an "All Heroes" row.
@@ -237,8 +313,8 @@ class PlayerStats:
         from sbbtracker import settings
 
         if df is None:
-            df = self.df
-        
+            df = counted_games(self.df)
+
         winners = list()
         yet_to_win = list()
 
@@ -250,44 +326,49 @@ class PlayerStats:
         heroes.sort(key = lambda x:x["Name"])
 
         # Filter to relevant timeframe
-        filtered_df = df[df["Timestamp"].astype(str) >= start_date]
+        games = df[df["Timestamp"].astype(str) >= start_date]
+        if strict_mode:
+            # the hero has to be kept to the end (Mask can't be: it always becomes another hero)
+            games = games[(games["StartingHero"] == games["EndingHero"]) | (games["StartingHero"] == "Mask")]
+        # One pass over the history, rather than several filters of it per hero: with ~50 heroes that was the
+        # slowest step of building the main window, and it runs again at every hero pick and game end.
+        placements_by_hero = {hero: placements
+                              for hero, placements in games.groupby("StartingHero", sort=False)["Placement"]}
 
         for hero_dict in heroes:
             hero = hero_dict['Name']
-            if strict_mode:
-                if hero != "Mask":
-                    hero_games_df = filtered_df[
-                    ((filtered_df["StartingHero"] == hero) & (filtered_df["EndingHero"] == hero))]
-                else:
-                    hero_games_df = filtered_df[(filtered_df["StartingHero"] == "Mask")]
+            placements = placements_by_hero.get(hero)
+            if placements is None:
+                yet_to_win.append([hero, 0])
+                continue
+            won = placements.to_numpy() == 1
+            wins = int(won.sum())
+            if wins:
+                first = int(won.argmax())  # position of the first win among this hero's games
+                first_win = int(placements.index[first]) + 1  # the game's number in the whole match history
+                winners.append([hero, len(placements), wins, first_win, first + 1])
             else:
-                hero_games_df = filtered_df[
-                    (filtered_df["StartingHero"] == hero)]
-            
-            
-            wins = hero_games_df[hero_games_df["Placement"] == 1]
-            if len(wins) > 0:
-                first_win_label = wins.index[0]
-                first_win = int(first_win_label) + 1  # the game's number in the whole match history
-                attempts = len(hero_games_df.loc[:first_win_label])  # this hero's games up to and including it
-                winners.append([hero, len(hero_games_df), len(wins), first_win, attempts])
-            else:
-                yet_to_win.append([hero, len(hero_games_df)])
-        
+                yet_to_win.append([hero, len(placements)])
+
         #winners_df = pd.DataFrame(winners, columns = ['Hero', 'Total Plays', 'Wins', 'First Win', 'Attempts'])
         #yet_to_win_df = pd.DataFrame(yet_to_win, columns = ['Hero', 'Attempts'])
 
         return winners, yet_to_win
 
     def select(self, start_date, end_date, mode=ALL_MODES):
-        """Matches played between start_date and end_date (inclusive, "YYYY-MM-DD") in the given mode."""
+        """Matches played between start_date and end_date (inclusive, "YYYY-MM-DD") in the given mode. With no mode,
+        every mode except practice and group games."""
         df = self.df
         if start_date == THIS_SESSION:
             df = df[df['SessionId'].isin(session_games)]
         elif str(start_date) > "1973-01-01":
             dates = df['Timestamp'].astype(str).str[:10]
             df = df[(dates >= str(start_date)) & (dates <= str(end_date))]
-        if mode is not ALL_MODES:
+        if mode is ALL_MODES:
+            df = counted_games(df)
+        elif mode == GROUP_MODE:
+            df = df[df['Mode'].isin(GROUP_MODES)]
+        else:
             df = df[df['Mode'] == mode]
         return df
 
@@ -303,8 +384,13 @@ class PlayerStats:
         return avg_place, num_matches, histogram
 
     def delete_entry(self, row, reverse=False):
-        index = len(self.df.index) - row - 1 if reverse else row
-        self.df = self.df.drop(self.df.index[index])
+        """Delete the match at `row` of Match History (counted from the newest when reverse)."""
+        history = self.history()
+        index = len(history.index) - row - 1 if reverse else row
+        if not 0 <= index < len(history.index):
+            return  # an empty row of the table: a negative index would delete a match from the other end
+        # renumbered: the All Hero Challenge reads a match's number in the history from its row label
+        self.df = self.df.drop(history.index[index]).reset_index(drop=True)
 
     def import_matches(self, progress_handler=None):
         save_dir = paths.sbb_root

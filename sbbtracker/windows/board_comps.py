@@ -1,3 +1,4 @@
+import logging
 import operator
 from functools import lru_cache
 
@@ -51,6 +52,14 @@ def draw_text(painter, location, text, font):
 
 
 class BoardComp(QWidget):
+    paint_errors = set()  # what has already been logged: a paint error repeats on every repaint
+
+    @classmethod
+    def log_paint_error(cls, what):
+        if what not in cls.paint_errors and len(cls.paint_errors) < 50:
+            cls.paint_errors.add(what)
+            logging.exception(f"Couldn't draw {what}")
+
     def __init__(self, parent):
         super().__init__(parent)
         self.composition = None
@@ -204,38 +213,50 @@ class BoardComp(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing | QPainter.SmoothPixmapTransform)
-        painter.scale(self.scale, self.scale)
-        painter.eraseRect(QRect(0, 0, 1350, 820))
-        self.draw_hero(painter)
-        if self.composition is not None:
-            for action in self.composition:
-                if action.zone != "Hero" and action.zone != 'NONE' and action.zone != "Hand":
-                    #  skip hero because we handle it elsewhere
-                    #  spells broke
-                    slot = action.slot
-                    zone = action.zone
-                    position = 10 if zone == 'Spell' else (7 + int(slot)) if zone == "Treasure" else slot
-                    subtypes = action.subtypes if action.subtypes is not None else asset_utils.get_subtypes(action.content_id)
-                    self.update_card(painter, position, action.content_id, action.cardhealth,
-                                     action.cardattack, action.is_golden, subtypes, action.counter)
-                elif action.zone == "Hero" and action.counter and int(action.counter) > 0:
-                    hero_loc = self.get_image_location(11)
-                    quest_loc = tuple(map(operator.add, hero_loc, hero_quest_loc))
-                    self.draw_quest(painter, action.counter, quest_loc, .30)
-        last_seen_text = ""
-        if self.last_seen is not None:
-            if self.last_seen == 0:
-                last_seen_text = tr("Last seen just now")
-            elif self.last_seen > 0:
-                if self.current_round - self.last_seen == 1:
-                    last_seen_text += tr("Last seen 1 turn ago")
-                else:
-                    last_seen_text += tr("Last seen {0} turns ago").format(self.current_round - self.last_seen)
-        else:
-            last_seen_text = tr("Not yet seen")
-        painter.setPen(QPen(QColor("white"), 1))
-        seen_font = QFont("Roboto")
-        seen_font.setPixelSize(20)
-        painter.setFont(seen_font)
-        painter.drawText(10, 25, last_seen_text)
+        # ended explicitly: a traceback that is still referenced (one being logged) keeps this frame, and with it
+        # the painter, alive after the paint event, and Qt can't finish with a widget that is still being painted
+        try:
+            painter.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing | QPainter.SmoothPixmapTransform)
+            painter.scale(self.scale, self.scale)
+            painter.eraseRect(QRect(0, 0, 1350, 820))
+            # One card the tracker can't draw (a slot or counter that isn't a number) must not blank the rest of the
+            # board: an exception that escapes here stops the paint, and comes back on every repaint.
+            try:
+                self.draw_hero(painter)
+            except Exception:
+                self.log_paint_error("the hero")
+            for action in self.composition or ():
+                try:
+                    if action.zone != "Hero" and action.zone != 'NONE' and action.zone != "Hand":
+                        #  skip hero because we handle it elsewhere
+                        #  spells broke
+                        slot = action.slot
+                        zone = action.zone
+                        position = 10 if zone == 'Spell' else (7 + int(slot)) if zone == "Treasure" else slot
+                        subtypes = action.subtypes if action.subtypes is not None else asset_utils.get_subtypes(action.content_id)
+                        self.update_card(painter, position, action.content_id, action.cardhealth,
+                                         action.cardattack, action.is_golden, subtypes, action.counter)
+                    elif action.zone == "Hero" and action.counter and int(action.counter) > 0:
+                        hero_loc = self.get_image_location(11)
+                        quest_loc = tuple(map(operator.add, hero_loc, hero_quest_loc))
+                        self.draw_quest(painter, action.counter, quest_loc, .30)
+                except Exception:
+                    self.log_paint_error(getattr(action, "content_id", None))
+            last_seen_text = ""
+            if self.last_seen is not None:
+                if self.last_seen == 0:
+                    last_seen_text = tr("Last seen just now")
+                elif self.last_seen > 0:
+                    if self.current_round - self.last_seen == 1:
+                        last_seen_text += tr("Last seen 1 turn ago")
+                    else:
+                        last_seen_text += tr("Last seen {0} turns ago").format(self.current_round - self.last_seen)
+            else:
+                last_seen_text = tr("Not yet seen")
+            painter.setPen(QPen(QColor("white"), 1))
+            seen_font = QFont("Roboto")
+            seen_font.setPixelSize(20)
+            painter.setFont(seen_font)
+            painter.drawText(10, 25, last_seen_text)
+        finally:
+            painter.end()

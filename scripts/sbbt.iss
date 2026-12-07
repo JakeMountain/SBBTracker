@@ -1,7 +1,9 @@
 ; SBBTracker installer (Inno Setup 6). Built by scripts/build-windows.ps1 from dist\release\SBBTracker.
 ; Per-user install (no admin prompt) into %LocalAppData%\Programs\SBBTracker, like Hearthstone Deck Tracker.
 
+; MyAppName names the install folder, shortcuts and startup entry; keep it. MyAppDisplayName is only shown.
 #define MyAppName "SBBTracker"
+#define MyAppDisplayName "SBBTracker: Revival Edition"
 #define MyAppVersion "4.17.3"
 #define MyAppPublisher "SBBTracker (community fork)"
 #define MyAppURL "https://github.com/JakeMountain/SBBTracker"
@@ -11,9 +13,9 @@
 [Setup]
 ; New AppId so this never collides with an install of the original v4.16.1 (which lives in Program Files).
 AppId={{8B6C3E52-2F4A-4C3B-9A61-5D7E0C1F4A27}
-AppName={#MyAppName}
+AppName={#MyAppDisplayName}
 AppVersion={#MyAppVersion}
-AppVerName={#MyAppName} {#MyAppVersion}
+AppVerName={#MyAppDisplayName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
@@ -25,7 +27,7 @@ DisableProgramGroupPage=yes
 DisableReadyPage=yes
 DisableWelcomePage=yes
 UninstallDisplayIcon={app}\bin\{#MyAppExeName}
-UninstallDisplayName={#MyAppName}
+UninstallDisplayName={#MyAppDisplayName}
 OutputDir=..\dist
 OutputBaseFilename=SBBTracker_installer
 SetupIconFile=..\assets\sbbt.ico
@@ -62,4 +64,4 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 ; No skipifsilent: the in-app updater exits and runs this installer with /SILENT, so relaunch afterwards.
-Filename: "{app}\bin\{#MyAppExeName}"; Description: "Launch SBBTracker"; Flags: nowait postinstall
+Filename: "{app}\bin\{#MyAppExeName}"; Description: "Launch {#MyAppDisplayName}"; Flags: nowait postinstall

@@ -6,7 +6,7 @@ import subprocess
 import platform
 import time
 from pathlib import Path
-from urllib.request import urlretrieve
+from urllib.request import urlopen
 
 import requests
 from PySide6.QtCore import QObject, QThread, Signal
@@ -20,17 +20,25 @@ GITHUB_REPO = "JakeMountain/SBBTracker"
 latest_release_url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
 
-def check_updates():
-    r = requests.get(latest_release_url, timeout=15)
+def check_for_update():
+    """(whether a newer release exists, its release notes, whether GitHub could be asked at all)"""
     try:
+        # (inside the try: with no network this raised, which ended the update thread for the session and made
+        # the "Check for Updates" button do nothing)
+        r = requests.get(latest_release_url, timeout=15)
         response = json.loads(r.text)
         tag = response["tag_name"]
         current_version = __version__.replace("v", "")
         update_available = vs.parse(tag) > vs.parse(current_version)
-        return update_available, response["body"]
-    except:
-        logging.error("Couldn't parse github update")
-        return False, "Couldn't get patch notes"
+        return update_available, response.get("body") or "", True
+    except Exception as e:
+        logging.error(f"Couldn't check github for an update: {e!r}")
+        return False, "Couldn't get patch notes", False
+
+
+def check_updates():
+    update_available, release_notes, _ = check_for_update()
+    return update_available, release_notes
 
 
 INSTALLER = "SBBTracker_installer.exe"
@@ -42,6 +50,25 @@ def sha256_of(path: Path) -> str:
         for chunk in iter(lambda: file.read(1 << 20), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+DOWNLOAD_TIMEOUT = 30  # seconds without any data before giving up
+BLOCK_SIZE = 1 << 16
+
+
+def download(url: str, destination: Path, progress_handler):
+    """urlretrieve with a timeout, so a connection that stalls ends the download instead of leaving it waiting for
+    good. `progress_handler` is called like urlretrieve's reporthook: (blocks so far, block size, total size)."""
+    with urlopen(url, timeout=DOWNLOAD_TIMEOUT) as response, open(destination, "wb") as file:
+        total = int(response.headers.get("Content-Length") or -1)
+        blocks = 0
+        while True:
+            block = response.read(BLOCK_SIZE)
+            if not block:
+                break
+            file.write(block)
+            blocks += 1
+            progress_handler(blocks, BLOCK_SIZE, total)
 
 
 def self_update(progress_handler) -> bool:
@@ -62,7 +89,7 @@ def self_update(progress_handler) -> bool:
             return False
         download_folder = Path('/tmp') if os_name == "Linux" else Path(os.environ["LOCALAPPDATA"]).joinpath("Temp")
         destination = download_folder.joinpath(INSTALLER)
-        urlretrieve(asset["browser_download_url"], destination, progress_handler)
+        download(asset["browser_download_url"], destination, progress_handler)
         actual = sha256_of(destination)
         if actual != expected[len("sha256:"):]:
             logging.error(f"Installer checksum mismatch: expected {expected}, got sha256:{actual}; not installing it")
@@ -85,8 +112,40 @@ class UpdateCheckThread(QThread):
 
     def run(self):
         while True:
-            update_available, release_notes = check_updates()
-            if update_available:
-                self.github_update.emit(update_available, release_notes)
+            try:
+                update_available, release_notes = check_updates()
+                if update_available:
+                    self.github_update.emit(update_available, release_notes)
+            except Exception:
+                logging.exception("Update check failed")
             time.sleep(7200)  # Check for updates every 2 hours
 
+
+class ManualCheckThread(QThread):
+    """One update check, for the "Check for Updates" button: the request can take 15 seconds to give up, which is
+    too long to hold the window."""
+    checked = Signal(bool, str, bool)  # update available, release notes, whether GitHub could be asked
+
+    def run(self):
+        self.checked.emit(*check_for_update())
+
+
+class InstallUpdateThread(QThread):
+    """Downloads, checks and starts the installer. Off the UI thread: the download is the size of the whole
+    tracker, and the window (and the overlay) was frozen between progress updates while it ran."""
+    progress = Signal(int)  # percent downloaded
+    done = Signal(bool)  # whether the installer was started
+
+    def __init__(self):
+        super().__init__()
+        self.percent = -1
+
+    def run(self):
+        self.done.emit(self_update(self.report))
+
+    def report(self, blocks, block_size, total_size):
+        if total_size > 0:
+            percent = min(100, blocks * block_size * 100 // total_size)
+            if percent != self.percent:  # a few thousand blocks: only tell the window when the bar would move
+                self.percent = percent
+                self.progress.emit(percent)

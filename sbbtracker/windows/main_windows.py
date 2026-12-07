@@ -14,12 +14,12 @@ from datetime import date
 from pathlib import Path
 from queue import Empty, Queue
 
-import matplotlib
 import numpy as np
 import pandas as pd
 import requests
 
-from sbbtracker import graphs, log_sharing, paths, settings, stats, updater, version
+from sbbtracker import graphs, log_sharing, paths, plotting, settings, stats, updater, version
+from sbbtracker.branding import APP_TITLE
 from sbbtracker.languages import tr
 from sbbtracker.utils import hotkey
 from sbbtracker.utils.qt_utils import open_url
@@ -29,10 +29,7 @@ from sbbtracker.windows.overlays import BoardComp, OverlayWindow, StreamableMatc
 from sbbtracker.windows.settings_window import SettingsWindow
 from sbbtracker.windows.shop_display import ShopDisplay
 
-matplotlib.use('QtAgg')
-import matplotlib.pyplot as plt
-
-from PySide6.QtCore import QByteArray, QSize, QThread, QTimer, QUrl, Qt, Signal
+from PySide6.QtCore import QByteArray, QEvent, QSize, QThread, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QAction, QDesktopServices, QFont, QIcon, \
     QPixmap
 from PySide6.QtWidgets import (
@@ -48,9 +45,6 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
-from matplotlib.ticker import MaxNLocator
-
 from sbbtracker.utils import asset_utils
 from sbbtracker.parsers import log_parser
 
@@ -118,12 +112,12 @@ def get_date_range(key):
     return "1970-01-01", today.isoformat()  # a filter saved by an older version
 
 
-all_modes = tr("All Modes")
+all_modes = tr("Ranked + SBB99")
 mode_filters = [all_modes] + stats.filterable_modes
 
 
 def get_mode_filter():
-    """The game mode the stats views are filtered to (stats.ALL_MODES for every mode)."""
+    """The game mode the stats views are filtered to (stats.ALL_MODES for every mode but practice and group games)."""
     mode = settings.get(settings.mode_filter)
     return mode if mode in stats.filterable_modes else stats.ALL_MODES
 
@@ -214,12 +208,23 @@ class SimulationThread(QThread):
         results = []
         try:
             futures = [self.executor.submit(simulate_brawl, sim_data, per_thread) for _ in range(threads)]
+        except Exception:
+            self.shutdown_executor()  # the pool won't take work (a worker died): start a fresh one next time
+            raise
+        try:
             for future in concurrent.futures.as_completed(futures, timeout=timeout):
                 results.extend(future.result())
-        except Exception:
+        except (concurrent.futures.TimeoutError, concurrent.futures.BrokenExecutor):
             # After a timeout the workers are still busy with this board, and a pool whose worker died is
             # unusable: either way, start a fresh pool for the next board.
             self.shutdown_executor()
+            raise
+        except Exception:
+            # The simulator itself raised on this board (Captain Croc, a card it gets wrong). The workers are
+            # fine, so keep them: restarting the pool costs about as much as a simulation, and a board like that
+            # usually stays for many turns.
+            for future in futures:
+                future.cancel()
             raise
         return SimulationResults(results, finalize_adv_stats(results))
 
@@ -268,7 +273,9 @@ class LogThread(QThread):
                 state = update.state
                 if job == log_parser.JOB_MATCHMAKING:
                     matchmaking = state.game_mode
-                elif job == log_parser.JOB_NEWGAME and state.session_id != session_id:
+                elif job == log_parser.JOB_NEWGAME:
+                    # Every game start has its own id (log_parser.GameIds). The same id again means the log is
+                    # being re-read from the start (Reattach): start that game over rather than add to it.
                     states.clear()
                     # new objects, not clear(): the last game's are still queued to the UI thread for its stats
                     match_data = {}
@@ -323,15 +330,17 @@ class LogThread(QThread):
                         match_data["build-id"] = build_id
                         match_data["combat-info"] = combats
                         match_data["placement"] = state.place
-                        match_data["players"] = states.json_friendly()
+                        # a copy: the UI thread saves this while this thread keeps updating `states`
+                        match_data["players"] = copy.deepcopy(states.json_friendly())
                         if bot_game:
-                            match_data["game-mode"] = "Practice"
+                            match_data["game-mode"] = stats.PRACTICE_MODE
                         elif game_mode == "SBB99":
                             match_data["game-mode"] = "SBB99"
                         elif game_mode == "Normal":
                             match_data["game-mode"] = "Ranked"
                         else:
-                            match_data["game-mode"] = "Other"
+                            # no matchmaker request and no bots: a group lobby
+                            match_data["game-mode"] = stats.GROUP_MODE
                         self.stats_update.emit(states.ids_to_heroes[current_player.playerid][0], state, session_id, match_data)
                 elif job == log_parser.JOB_HEALTHUPDATE:
                     self.health_update.emit(state)
@@ -346,12 +355,13 @@ class SBBTracker(QMainWindow):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("SBBTracker")
+        self.setWindowTitle(APP_TITLE)
         self.comps = [BoardComp(self) for _ in range(0, 8)]
         self.round_indicator = QLabel(tr("Waiting for match to start..."))
         self.round_indicator.setFont(round_font)
         self.player_stats = stats.PlayerStats()
         self.player_ids = []
+        self.shared_games = set()  # game ids already uploaded this run (a reattach reports every game again)
         self.current_player = None
         self.most_recent_combat = None
         self.matchmaking_mode = None
@@ -461,6 +471,9 @@ class SBBTracker(QMainWindow):
         self.setCentralWidget(main_widget)
         self.setMinimumSize(QSize(1200, 820))
         self.setBaseSize(QSize(1400, 900))
+        self.manual_check = None
+        self.update_install = None
+        self.graph_loader = None
         self.github_updates = updater.UpdateCheckThread()
         self.github_updates.github_update.connect(self.handle_update)
 
@@ -502,7 +515,11 @@ class SBBTracker(QMainWindow):
         self.simulation.start()
 
     def get_player_index(self, player_id: str):
+        """The board (0-7) showing this player, or None once all eight boards are taken: a lobby with more players
+        (SBB99) used to raise an IndexError in every update for the ninth player on."""
         if player_id not in self.player_ids:
+            if len(self.player_ids) >= len(self.comps):
+                return None
             self.player_ids.append(player_id)
         return self.player_ids.index(player_id)
 
@@ -552,6 +569,8 @@ class SBBTracker(QMainWindow):
         if player.current_player:
             self.current_player = player
         index = self.get_player_index(player.playerid)
+        if index is None:
+            return
         real_hero_name = asset_utils.get_card_name(player.heroid)
         title = f"{real_hero_name}"
         if player.health <= 0:
@@ -568,6 +587,8 @@ class SBBTracker(QMainWindow):
         for player_id in state:
             board = state[player_id]
             index = self.get_player_index(player_id)
+            if index is None:
+                continue
             comp = self.get_comp(index)
 
             player = comp.player
@@ -597,7 +618,8 @@ class SBBTracker(QMainWindow):
             # health going into the fight, for the lethal odds
             healths = {}
             for player_id in state:
-                player = self.get_comp(self.get_player_index(player_id)).player
+                index = self.get_player_index(player_id)
+                player = self.get_comp(index).player if index is not None else None
                 if player is not None:
                     healths[player_id] = int(player.health)
             self.board_queue.put((state, current_player_id, settings.get(settings.number_simulations, 1000),
@@ -608,28 +630,57 @@ class SBBTracker(QMainWindow):
             index = round_num - 1
             if "combat-info" in match_data and index < len(match_data["combat-info"]):
                 match_data["combat-info"][index]["sim-results"] = self.sim_results[round_num]
-        if settings.get(settings.share_game_logs) and match_data:
+        if settings.get(settings.share_game_logs) and match_data and session_id not in self.shared_games:
+            self.shared_games.add(session_id)
             threading.Thread(target=log_sharing.upload_game, args=(copy.deepcopy(match_data), session_id),
                              daemon=True).start()
-        track99 = settings.get(settings.track_sbb99);
-        mode = match_data.get("game-mode", "Other") if match_data else "Other"
-        if settings.get(settings.save_stats, True) and (mode != "SBB99" or track99) and (
-                not settings.get(settings.matchmaking_only) or mode in ("Ranked", "SBB99")):
+        mode = match_data.get("game-mode", stats.GROUP_MODE) if match_data else stats.GROUP_MODE
+        if mode == "SBB99":
+            save = settings.get(settings.track_sbb99)
+        elif mode == stats.PRACTICE_MODE:
+            save = settings.get(settings.track_practice)
+        elif mode in stats.GROUP_MODES:
+            save = not settings.get(settings.matchmaking_only)
+        else:
+            save = True
+        if settings.get(settings.save_stats, True) and save:
             place = player.place if int(player.health) <= 0 else "1"
-            self.player_stats.update_stats(starting_hero, asset_utils.get_card_name(player.heroid),
-                                           place, player.mmr, session_id, mode=mode)
-            if match_data:
-                self.player_stats.save_match_info(match_data, session_id)
-            self.match_history.update_history_table()
-            self.match_history.update_stats_table()
-            self.around_the_world.update_tables()
-            self.stats_graph.update_graph()
-            if settings.get(settings.streamable_score_list):
+            # Reattaching reports every game in the log again. One that is already in the history (or that can't
+            # be added) is not a new score, and its saved details (which hold the simulator's odds from when it
+            # was played) are kept.
+            new_match = self.player_stats.update_stats(starting_hero, asset_utils.get_card_name(player.heroid),
+                                                       place, player.mmr, session_id, mode=mode)
+            if match_data and new_match:
+                try:
+                    self.player_stats.save_match_info(match_data, session_id)
+                except Exception:
+                    # the match is already in the history: a failed write here must not skip the refresh below
+                    logging.exception("Couldn't save the match details")
+            self.refresh_stats_views()
+            if new_match and settings.get(settings.streamable_score_list):
                 self.streamable_scores.add_score(place)
+
+    def refresh_stats_views(self):
+        """Everything that is drawn from the match history."""
+        self.match_history.update_history_table()
+        self.match_history.update_stats_table()
+        self.around_the_world.update_tables()
+        self.stats_graph.update_graph()
+
+    def stats_edited(self):
+        """Matches were deleted by hand. Save now (it used to wait for the next game or for the tracker to close, so
+        a crash brought the matches back) and refresh every view, not just the history table."""
+        try:
+            self.player_stats.save()
+        except Exception:
+            logging.exception("Couldn't save the stats after deleting matches")
+        self.refresh_stats_views()
 
     def update_health(self, player):
         # the same ordering rule as player updates (Overlay.set_place): one rule, so ties can't flip the hover
-        self.overlay.set_place(self.get_player_index(player.playerid), player.place)
+        index = self.get_player_index(player.playerid)
+        if index is not None:
+            self.overlay.set_place(index, player.place)
 
     def end_simulation(self, round_num, summary):
         self.sim_results[round_num] = summary
@@ -671,7 +722,7 @@ class SBBTracker(QMainWindow):
 
     def show_patch_notes(self):
         try:
-            with open(patch_notes_file, "r") as file:
+            with open(patch_notes_file, "r", encoding="utf-8", errors="replace") as file:
                 patch_notes = file.read()
                 QMessageBox.information(self, "Patch Notes", patch_notes)
                 settings.set_(settings.show_patch_notes, False)
@@ -679,19 +730,33 @@ class SBBTracker(QMainWindow):
             logging.exception("Couldn't read patch notes file!")
 
     def manual_update_check(self):
-        self.handle_update(*updater.check_updates())
+        if self.manual_check is not None and self.manual_check.isRunning():
+            return
+        self.manual_check = updater.ManualCheckThread()
+        self.manual_check.checked.connect(self.manual_update_checked)
+        self.manual_check.start()
+
+    def manual_update_checked(self, update_avail, patch_notes, reached):
+        self.handle_update(update_avail, patch_notes)
+        if not update_avail:
+            # the banner only appears for an update: say something when there isn't one, or the button looks dead
+            QMessageBox.information(self.settings_window, tr("Updater"),
+                                    tr("You have the latest version.") if reached else
+                                    tr("Couldn't check for updates. Is the internet connection working?"))
 
     def handle_update(self, update_avail, patch_notes):
         if update_avail:
             self.update_banner.show()
             try:
-                with open(patch_notes_file, "w") as file:
-                    file.write(patch_notes)
+                with open(patch_notes_file, "w", encoding="utf-8") as file:
+                    file.write(patch_notes or "")
             except Exception:
                 logging.exception("Couldn't write patch notes!")
 
     def install_update(self):
         if paths.os_name == "Windows":
+            if self.update_install is not None and self.update_install.isRunning():
+                return
             dialog = QDialog(self)
             dialog.setWindowTitle(tr("Updater"))
             dialog_layout = QVBoxLayout(dialog)
@@ -699,34 +764,29 @@ class SBBTracker(QMainWindow):
             dialog_layout.addWidget(QLabel(tr("Downloading update...")))
             dialog_layout.addWidget(self.download_progress)
             dialog.show()
-            dialog.update()
+            self.update_dialog = dialog
             logging.info("Starting download...")
-            if not updater.self_update(self.handle_progress):
-                dialog.close()
-                reply = QMessageBox.warning(self, tr("Updater"),
-                                            tr("The update couldn't be downloaded or didn't pass its integrity "
-                                               "check, so it wasn't installed.") + "\n\n" +
-                                            tr("Open the releases page to download it yourself?"),
-                                            QMessageBox.Yes | QMessageBox.No)
-                if reply == QMessageBox.Yes:
-                    self.open_github_release()
-                return
-            settings.set_(settings.show_patch_notes, True)
-            self.close()
-            QApplication.quit()
+            self.update_install = updater.InstallUpdateThread()
+            self.update_install.progress.connect(self.download_progress.setValue)
+            self.update_install.done.connect(self.update_installed)
+            self.update_install.start()
         else:
             self.open_github_release()
 
-    def handle_progress(self, blocknum, blocksize, totalsize):
-
-        read_data = blocknum * blocksize
-        if totalsize > 0:
-            download_percentage = read_data * 100 / totalsize
-            logging.info(f"Download at: {download_percentage}%")
-
-            self.download_progress.setValue(download_percentage)
-
-            QApplication.processEvents()
+    def update_installed(self, started):
+        self.update_dialog.close()
+        if not started:
+            reply = QMessageBox.warning(self, tr("Updater"),
+                                        tr("The update couldn't be downloaded or didn't pass its integrity "
+                                           "check, so it wasn't installed.") + "\n\n" +
+                                        tr("Open the releases page to download it yourself?"),
+                                        QMessageBox.Yes | QMessageBox.No)
+            if reply == QMessageBox.Yes:
+                self.open_github_release()
+            return
+        settings.set_(settings.show_patch_notes, True)
+        self.close()
+        QApplication.quit()
 
     def export_csv(self):
         filepath, filetype = QFileDialog.getSaveFileName(parent=None, caption='Export to .csv',
@@ -739,7 +799,7 @@ class SBBTracker(QMainWindow):
         reply = QMessageBox.question(window, tr("Delete all Stats"), tr("Do you want to delete *ALL* saved stats?"))
         if reply == QMessageBox.Yes:
             self.player_stats.delete()
-            self.match_history.update_history_table()
+            self.stats_edited()
 
     def reattach_to_log(self):
         try:
@@ -747,6 +807,36 @@ class SBBTracker(QMainWindow):
         except Exception as e:
             logging.warning(str(e))
         self.update()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self.graph_loader is None:
+            # The window is up: now load matplotlib, in the background, so the graphs are ready before anyone
+            # opens them without start-up waiting for it. (A moment later, so the first paint isn't competing.)
+            self.graph_loader = plotting.PreloadThread()
+            self.graph_loader.finished.connect(self.build_graphs)
+            QTimer.singleShot(50, self.graph_loader.start)
+
+    def build_graphs(self):
+        """Give each graph its canvas, one per pass through the event loop so the window stays responsive."""
+        waiting = [graph for graph in (self.live_graphs, self.stats_graph,
+                                       *(hero.histogram for hero in self.hero_selection.heroes)) if not graph.built]
+        if waiting:
+            try:
+                waiting[0].build()
+            except Exception:
+                logging.exception("Couldn't set up the graphs")
+                return
+            QTimer.singleShot(0, self.build_graphs)
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.WindowStateChange and not self.isMinimized():
+            # back from the taskbar: draw the graphs that were left alone while nobody could see them
+            for graph in (getattr(self, "live_graphs", None), getattr(self, "stats_graph", None),
+                          getattr(self, "hero_selection", None)):
+                if graph is not None:
+                    graph.draw_when_shown()
 
     def closeEvent(self, *args, **kwargs):
         settings.set_(settings.main_window_geometry, bytes(self.saveGeometry().toBase64()).decode("ascii"))
@@ -792,10 +882,12 @@ class MatchHistory(QWidget):
             menu = QMenu()
             delete_action = menu.addAction(tr("Delete"))
             action = menu.exec(self.match_history_table.mapToGlobal(position))
-            if action == delete_action:
-                self.player_stats.delete_entry(self.match_history_table.itemAt(position).row() +
-                                               (self.page - 1) * stats.stats_per_page, reverse=True)
-                self.update_history_table()
+            item = self.match_history_table.itemAt(position)
+            if action == delete_action and item is not None:
+                # an empty row below the last match deletes nothing (it used to delete a match further up)
+                self.player_stats.delete_entry(item.row() + (self.page - 1) * stats.stats_per_page, reverse=True)
+                # the main window saves and refreshes the hero stats, challenge tables and graph as well
+                getattr(self.parent, "stats_edited", self.update_history_table)()
 
         self.match_history_table.customContextMenuRequested.connect(history_menu)
 
@@ -901,6 +993,8 @@ QTabBar::tab:right{
         self.update_history_table()
 
     def update_history_table(self):
+        # deleting matches can leave this page past the last one
+        self.page = max(1, min(self.page, self.player_stats.get_num_pages()))
         history = self.player_stats.get_page(self.page)
         update_table(self.match_history_table, history)
         start_num = (self.page - 1) * stats.stats_per_page + 1
@@ -930,11 +1024,11 @@ QTabBar::tab:right{
         self.parent.stats_graph.update_graph()
 
     def sort_stats(self, index: int):
-        # â–¼ â–²
+        # ▼ ▲
         self.sort_asc = (self.sort_col == index) and (not self.sort_asc)
         self.sort_col = index
-        headings = stats.headings.copy()
-        headings[index] = headings[index] + ("â–¼" if self.sort_asc else "â–²")
+        headings = [tr(heading) for heading in stats.headings]  # (untranslated, the columns went back to English)
+        headings[index] = headings[index] + ("▼" if self.sort_asc else "▲")
         self.stats_table.setHorizontalHeaderLabels(headings)
         self.update_stats_table()
 
@@ -1003,18 +1097,20 @@ class AroundTheWorld(QWidget):
         self.update_to_win_table()
 
     def update_to_win_table(self):
+        self.to_win_table.setRowCount(len(self.to_win_list))
         update_table(self.to_win_table, self.to_win_list)
 
     def update_winner_table(self):
+        self.winner_table.setRowCount(len(self.winner_list))
         update_table(self.winner_table, self.winner_list)
 
     def sort_winner_table(self, index: int):
         self.winner_list, self.to_win_list = self.player_stats.generate_around_the_world_stats()
-        # â–¼ â–²
+        # ▼ ▲
         self.winner_table_sort_asc = (self.winner_table_sort_col == index) and (not self.winner_table_sort_asc)
         self.winner_table_sort_col = index
         headings = self.winner_table_headings.copy()
-        headings[index] = headings[index] + ("â–¼" if self.winner_table_sort_asc else "â–²")
+        headings[index] = headings[index] + ("▼" if self.winner_table_sort_asc else "▲")
         self.winner_table.setHorizontalHeaderLabels(headings)
 
         self.winner_list.sort(key = lambda x:x[self.winner_table_sort_col], reverse = self.winner_table_sort_asc)
@@ -1022,16 +1118,26 @@ class AroundTheWorld(QWidget):
         self.update_winner_table()
     
     def sort_to_win_table(self, index: int):
-        # â–¼ â–²
+        # ▼ ▲
         self.to_win_table_sort_asc = (self.to_win_table_sort_col == index) and (not self.to_win_table_sort_asc)
         self.to_win_table_sort_col = index
         headings = self.to_win_table_headings.copy()
-        headings[index] = headings[index] + ("â–¼" if self.to_win_table_sort_asc else "â–²")
+        headings[index] = headings[index] + ("▼" if self.to_win_table_sort_asc else "▲")
         self.to_win_table.setHorizontalHeaderLabels(headings)
 
         self.to_win_list.sort(key = lambda x:x[self.to_win_table_sort_col], reverse = self.to_win_table_sort_asc)
 
         self.update_to_win_table()
+
+
+class GraphPlot:
+    """One live graph: the tab page it sits on, what draws it, whether it is behind the latest player updates, and
+    its canvas and axes, which don't exist until matplotlib has been loaded (see sbbtracker.plotting)."""
+    def __init__(self, page, draw):
+        self.page = page
+        self.draw = draw
+        self.stale = False
+        self.canvas = self.ax = None
 
 
 class LiveGraphs(QWidget):
@@ -1040,16 +1146,17 @@ class LiveGraphs(QWidget):
         self.layout = QVBoxLayout(self)
         self.user_palette = settings.get(settings.live_palette)
         self.states = None
-
-        self.health_canvas = FigureCanvasQTAgg(plt.Figure(figsize=(13.5, 18)))
-        self.xp_canvas = FigureCanvasQTAgg(plt.Figure(figsize=(13.5, 18)))
-        self.health_ax = self.health_canvas.figure.subplots()
-        self.xp_ax = self.xp_canvas.figure.subplots()
+        self.built = False
 
         graphs_tabs = QTabWidget(self)
-        graphs_tabs.addTab(self.health_canvas, tr("Health Graph"))
-        graphs_tabs.addTab(self.xp_canvas, tr("XP Graph"))
+        self.plots = []
+        for title, draw in ((tr("Health Graph"), graphs.live_health_graph), (tr("XP Graph"), graphs.xp_graph)):
+            page = QWidget()
+            QVBoxLayout(page).setContentsMargins(0, 0, 0, 0)
+            graphs_tabs.addTab(page, title)
+            self.plots.append(GraphPlot(page, draw))
         self.layout.addWidget(graphs_tabs)
+        graphs_tabs.currentChanged.connect(self.draw_when_shown)
 
         # Redrawing is slow, and catching up on a game from the log sends hundreds of updates at once:
         # redraw at most every 300 ms instead of once per update, so the window stays responsive.
@@ -1062,25 +1169,50 @@ class LiveGraphs(QWidget):
         self.user_palette = palette
         self.update_graph()
 
+    def build(self):
+        """Create the canvases. The main window calls this once matplotlib has loaded in the background; a graph
+        that has to be drawn before then calls it itself, and waits for the import."""
+        if not self.built:
+            for plot in self.plots:
+                plot.canvas, plot.ax = plotting.new_canvas(figsize=(13.5, 18))
+                plot.page.layout().addWidget(plot.canvas)
+            self.built = True
+
     def update_graph(self, states: graphs.LivePlayerStates = None):
         if states:
             self.states = states
+        for plot in self.plots:
+            plot.stale = True
         if not self.redraw_timer.isActive():
             self.redraw_timer.start()
 
     def redraw(self):
-        if self.states:
+        """Draw the graphs that are out of date and on screen. A graph nobody can see (another tab is open, or the
+        tracker is minimized, as it usually is during a game) costs nothing until it is looked at: matplotlib
+        renders a canvas in full even when it is hidden, about 170 ms for the two of them on every update."""
+        if not self.states or self.window().isMinimized():
+            return
+        for plot in self.plots:
+            if not plot.stale or not plot.page.isVisible():
+                continue
+            self.build()
             try:
-                self.xp_ax.cla()
-                graphs.xp_graph(self.states, self.xp_ax, self.user_palette)
-                self.xp_canvas.draw_idle()
-
-                self.health_ax.cla()
-                graphs.live_health_graph(self.states, self.health_ax, self.user_palette)
-                self.health_canvas.draw_idle()
+                plot.ax.cla()
+                plot.draw(self.states, plot.ax, self.user_palette)
+                plot.canvas.draw_idle()
+                plot.stale = False
             except (IndexError, KeyError, ValueError, RuntimeError) as e:
                 # the log thread changed the states mid-draw (a new game starting); the next update redraws
                 logging.debug(f"Skipped a graph update: {e!r}")
+
+    def draw_when_shown(self, *_):
+        # after this event, once Qt has finished showing the widgets
+        QTimer.singleShot(0, self.redraw)
+
+    def showEvent(self, event):
+        # the tab was opened, or the window restored from the taskbar
+        super().showEvent(event)
+        self.draw_when_shown()
 
 
 class StatsGraph(QWidget):
@@ -1089,8 +1221,8 @@ class StatsGraph(QWidget):
         self.player_stats = player_stats
 
         self.figure = None
-        self.canvas = FigureCanvasQTAgg(plt.Figure(figsize=(13.5, 18)))
-        self.ax = self.canvas.figure.subplots()
+        self.stale = False
+        self.canvas = self.ax = None  # made by build(), once matplotlib is loaded
 
         self.graph_selection = QComboBox()
         self.graph_selection.setMaximumWidth(200)
@@ -1114,18 +1246,48 @@ class StatsGraph(QWidget):
         combo_layout.addWidget(self.mmr_range, alignment=Qt.AlignLeft)
         combo_layout.addStretch()
         self.layout.addLayout(combo_layout)
-        self.layout.addWidget(self.canvas)
+        self.layout.addStretch()  # under the selectors, where the canvas goes
 
         self.update_graph()
 
+    @property
+    def built(self):
+        return self.canvas is not None
+
+    def build(self):
+        """Create the canvas (see LiveGraphs.build)."""
+        if self.canvas is None:
+            self.canvas, self.ax = plotting.new_canvas(figsize=(13.5, 18))
+            self.layout.takeAt(self.layout.count() - 1)  # the stretch that held its place
+            self.layout.addWidget(self.canvas)
+
     def update_graph(self):
         self.selection = self.graph_selection.currentText()
-        self.ax.cla()
         self.mmr_range.setVisible(self.selection in graphs.ranged_graphs)
         self.range_label.setVisible(self.selection in graphs.ranged_graphs)
+        if not self.isVisible() or self.window().isMinimized():
+            # Nobody can see it (at startup, or a game ending while another tab is open): a full render takes
+            # about 150 ms of the UI thread, so leave it until the tab is shown.
+            self.stale = True
+            return
+        self.stale = False
+        self.build()
+        self.ax.cla()
         df = self.player_stats.select("1970-01-01", date.today().isoformat(), get_mode_filter())
         self.figure = graphs.stats_graph(df, self.selection, self.ax, self.range)
         self.canvas.draw()
+
+    def draw_when_shown(self):
+        # after this event, once Qt has finished showing the widgets
+        QTimer.singleShot(0, self.draw_if_stale)
+
+    def draw_if_stale(self):
+        if self.stale:
+            self.update_graph()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.draw_when_shown()
 
     def update_mmr_range(self):
         self.range = int(self.mmr_range.currentText())
@@ -1161,6 +1323,10 @@ class HeroSelection(QWidget):
             self.heroes[i].update_hero(placement, matches, histogram, hero_id, win_status)
             overlay.update_hero_rates(i, placement, matches, win_status)
         overlay.update_data_url(hero_names)
+
+    def draw_when_shown(self):
+        for widget in self.heroes:
+            widget.histogram.draw_when_shown()
 
 
 class HeroStatsWidget(QWidget):
@@ -1206,19 +1372,49 @@ class HistogramWidget(QWidget):
     def __init__(self, parent):
         super().__init__(parent)
         self.figure = None
-        # constrained layout keeps the title and tick labels inside the small widget at any size
-        self.canvas = FigureCanvasQTAgg(plt.Figure(figsize=(3, 2.5), constrained_layout=True))
-        self.ax = self.canvas.figure.subplots()
-        layout = QVBoxLayout(self)
-        layout.addWidget(self.canvas)
+        self.series = None
+        self.stale = False
+        self.canvas = self.ax = None  # made by build(), once matplotlib is loaded
+        QVBoxLayout(self)
+
+    @property
+    def built(self):
+        return self.canvas is not None
+
+    def build(self):
+        """Create the canvas (see LiveGraphs.build)."""
+        if self.canvas is None:
+            # constrained layout keeps the title and tick labels inside the small widget at any size
+            self.canvas, self.ax = plotting.new_canvas(figsize=(3, 2.5), constrained_layout=True)
+            self.layout().addWidget(self.canvas)
 
     def draw_hist(self, series):
+        self.series = series
+        if not self.isVisible() or self.window().isMinimized():
+            # Nobody can see it. Each of the four takes about 40 ms of the UI thread, for every hero pick (and
+            # for every game in the log when it is read from the start), so leave it until the tab is shown.
+            self.stale = True
+            return
+        self.stale = False
+        self.build()
         self.ax.cla()
         counts = series[0]
         self.ax.bar(np.arange(1,9), counts, width=1)
         self.ax.set_xticks(np.arange(1,9))
         # counts of games: whole numbers from 0, even when this hero has no games yet
         self.ax.set_ylim(0, max(1, max(counts, default=0)))
-        self.ax.yaxis.set_major_locator(MaxNLocator(integer=True))
+        self.ax.yaxis.set_major_locator(plotting.load().MaxNLocator(integer=True))
         self.ax.set_title(tr("Placements"))
         self.canvas.draw()
+
+    def draw_when_shown(self):
+        # after this event, once Qt has finished showing the widgets
+        QTimer.singleShot(0, self.draw_if_stale)
+
+    def draw_if_stale(self):
+        if self.stale and self.series is not None:
+            self.draw_hist(self.series)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.draw_when_shown()

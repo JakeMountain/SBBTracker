@@ -1,6 +1,6 @@
 import json
 import logging
-import shutil
+import os
 from tempfile import NamedTemporaryFile
 
 from sbbtracker import paths
@@ -12,7 +12,10 @@ def load():
     if settings_file.exists():
         try:
             with open(settings_file, "r") as json_file:
-                return json.load(json_file)
+                loaded = json.load(json_file)
+            if isinstance(loaded, dict):
+                return loaded
+            logging.error("The settings file doesn't hold settings; using the defaults")
         except Exception as e:
             logging.error("Couldn't load settings file!")
             logging.error(str(e))
@@ -30,7 +33,7 @@ class Setting:
 
 # hidden
 filter_ = Setting("filter", "All Matches")
-mode_filter = Setting("mode-filter", "")  # "" for all modes, else Ranked / Practice / SBB99
+mode_filter = Setting("mode-filter", "")  # "" for all but practice and group games, else Ranked / Practice / SBB99 / Group
 show_patch_notes = Setting("show-patch-notes", False)
 player_id = Setting("player-id", False)
 api_key = Setting("api-key", "")
@@ -44,6 +47,7 @@ language = Setting("lang", "en")
 live_palette = Setting("live-palette", "paired")
 matchmaking_only = Setting("matchmaking-only", False)
 track_sbb99 = Setting("track-sbb99", False)
+track_practice = Setting("track-practice", False)  # games against bots
 save_stats = Setting("save-stats", True)
 #data
 upload_data = Setting("upload-data", False)  # the original tracker's sbbtracker.com upload; unused
@@ -107,13 +111,21 @@ def toggle(setting: Setting):
 
 
 def save():
-    with NamedTemporaryFile(delete=False, mode='w', newline='') as temp_file:
+    # next to the settings file, then swapped in atomically (see PlayerStats.save)
+    with NamedTemporaryFile(delete=False, mode='w', newline='', dir=str(settings_file.parent),
+                            prefix="settings-", suffix=".tmp") as temp_file:
         json.dump(settings_dict, temp_file, indent=2)
         temp_name = temp_file.name
     try:
         with open(temp_name) as file:
             json.load(file)
-        shutil.move(temp_name, settings_file)
+        os.replace(temp_name, settings_file)
     except Exception as e:
         logging.error("Couldn't save settings correctly")
         logging.error(str(e))
+    finally:
+        if os.path.exists(temp_name):  # not moved into place: don't leave it in the temp folder
+            try:
+                os.remove(temp_name)
+            except OSError:
+                pass

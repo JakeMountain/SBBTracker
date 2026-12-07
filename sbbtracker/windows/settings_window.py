@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QFrame, QHBoxLa
     QWidget
 
 from sbbtracker import graphs, languages, log_sharing, settings, stats, version
+from sbbtracker.branding import APP_TITLE
 from sbbtracker.languages import tr
 from sbbtracker.utils import asset_utils, hotkey
 from sbbtracker.windows.constants import primary_color
@@ -96,8 +97,16 @@ class HexColorEdit(QWidget):
 class SettingsCheckbox(QCheckBox):
     def __init__(self, setting: settings.Setting):
         super().__init__()
-        self.setChecked(settings.get(setting))
-        self.stateChanged.connect(lambda: settings.toggle(setting))
+        self.setting = setting
+        self.setChecked(bool(settings.get(setting)))
+        # Set to what the box shows, not toggled: a setting changed elsewhere after this was built (the first-run
+        # "share your game logs?" question) left the box showing the opposite, and ticking it then turned the
+        # setting off.
+        self.stateChanged.connect(lambda: settings.set_(setting, self.isChecked()))
+
+    def showEvent(self, event):
+        self.setChecked(bool(settings.get(self.setting)))  # show what the setting is now
+        super().showEvent(event)
 
 
 class SettingSection(QFrame):
@@ -142,7 +151,9 @@ class SettingsWindow(QMainWindow):
         self.setWindowTitle("SBBTracker settings")
 
         about_layout = QVBoxLayout(about_tab)
-        about_layout.addWidget(QLabel(f"""SBBTracker v{version.__version__}
+        about_layout.addWidget(QLabel(f"""{APP_TITLE} v{version.__version__}
+A community fork for the revived Storybook Brawl.
+Original SBBTracker by raschy.
 
 
 SBBBattleSim by:
@@ -165,7 +176,8 @@ and Lunco
 
         language_select = QComboBox()
         language_select.addItems(languages.available_languages.keys())
-        current_lang = {v: k for k, v in languages.available_languages.items()}[settings.get(settings.language)]
+        current_lang = {v: k for k, v in languages.available_languages.items()}.get(settings.get(settings.language),
+                                                                                    "English")
         lang_index = language_select.findText(current_lang)
         language_select.setCurrentIndex(lang_index if lang_index != -1 else 0)
         language_select.activated.connect(lambda _: settings.set_(settings.language,
@@ -176,18 +188,23 @@ and Lunco
         self.graph_color_chooser = QComboBox()
         palettes = list(graphs.color_palettes.keys())
         self.graph_color_chooser.addItems(palettes)
-        self.graph_color_chooser.setCurrentIndex(palettes.index(settings.get(settings.live_palette)))
+        saved_palette = settings.get(settings.live_palette)
+        self.graph_color_chooser.setCurrentIndex(palettes.index(saved_palette) if saved_palette in palettes else 0)
         self.graph_color_chooser.currentTextChanged.connect(main_window.live_graphs.set_color_palette)
 
         matchmaking_only_checkbox = SettingsCheckbox(settings.matchmaking_only)
-        matchmaking_only_checkbox.setEnabled(bool(save_stats_checkbox.checkState()))
+        matchmaking_only_checkbox.setEnabled(save_stats_checkbox.isChecked())
 
         save_stats_checkbox.stateChanged.connect(lambda state: matchmaking_only_checkbox.setEnabled(bool(state)))
 
         track_sbb99 = SettingsCheckbox(settings.track_sbb99)
-        track_sbb99.setEnabled(bool(save_stats_checkbox.checkState()))
+        track_sbb99.setEnabled(save_stats_checkbox.isChecked())
 
         save_stats_checkbox.stateChanged.connect(lambda state: track_sbb99.setEnabled(bool(state)))
+
+        track_practice = SettingsCheckbox(settings.track_practice)
+        track_practice.setEnabled(save_stats_checkbox.isChecked())
+        save_stats_checkbox.stateChanged.connect(lambda state: track_practice.setEnabled(bool(state)))
 
         auto_switch_hero_select_checkbox = SettingsCheckbox(settings.auto_switch_to_hero_select)
 
@@ -197,7 +214,8 @@ and Lunco
         general_layout.addRow(tr("Language"), language_select)
         general_layout.addRow(tr("Save match results"), save_stats_checkbox)
         general_layout.addRow(tr("Save SBB99 Results"), track_sbb99)
-        general_layout.addRow(tr("Ignore practice and group lobbies"), matchmaking_only_checkbox)
+        general_layout.addRow(tr("Save practice (bot) games"), track_practice)
+        general_layout.addRow(tr("Don't save group lobbies"), matchmaking_only_checkbox)
         general_layout.addRow(tr("Graph color palette"), self.graph_color_chooser)
         general_layout.addRow(tr("Auto Switch to Hero Select"), auto_switch_hero_select_checkbox)
         general_layout.addRow(check_for_updates_button)
@@ -250,15 +268,15 @@ and Lunco
         enable_overlay_checkbox.stateChanged.connect(lambda state: hide_overlay_in_bg_checkbox.setEnabled(bool(state)))
 
         show_tracker_button_checkbox = SettingsCheckbox(settings.show_tracker_button)
-        show_tracker_button_checkbox.setEnabled(enable_overlay_checkbox.checkState())
+        show_tracker_button_checkbox.setEnabled(enable_overlay_checkbox.isChecked())
         enable_overlay_checkbox.stateChanged.connect(lambda state: show_tracker_button_checkbox.setEnabled(bool(state)))
 
         show_hero_stats_checkbox = SettingsCheckbox(settings.enable_hero_stats)
-        show_hero_stats_checkbox.setEnabled(enable_overlay_checkbox.checkState())
+        show_hero_stats_checkbox.setEnabled(enable_overlay_checkbox.isChecked())
         enable_overlay_checkbox.stateChanged.connect(lambda state: show_hero_stats_checkbox.setEnabled(bool(state)))
 
         windows_scaling = SettingsCheckbox(settings.disable_scaling)
-        windows_scaling.setEnabled(enable_overlay_checkbox.checkState())
+        windows_scaling.setEnabled(enable_overlay_checkbox.isChecked())
         enable_overlay_checkbox.stateChanged.connect(lambda state: windows_scaling.setEnabled(bool(state)))
 
         general_overlay_section.addRow(tr("Enable overlay"), enable_overlay_checkbox)
@@ -274,7 +292,7 @@ and Lunco
         # Simulator
         simulator_section = SettingSection(tr("Simulator"))
         enable_sim_checkbox = SettingsCheckbox(settings.enable_sim)
-        enable_sim_checkbox.setEnabled(enable_overlay_checkbox.checkState())
+        enable_sim_checkbox.setEnabled(enable_overlay_checkbox.isChecked())
         enable_overlay_checkbox.stateChanged.connect(lambda state: enable_sim_checkbox.setEnabled(bool(state)))
 
         self.num_sims_silder = SliderCombo(100, 10000, settings.get(settings.number_simulations, 1000))
@@ -282,10 +300,10 @@ and Lunco
         self.simulator_transparency_slider = SliderCombo(0, 100, settings.get(settings.simulator_transparency))
         self.simulator_scale_slider = SliderCombo(80, 120, settings.get(settings.simulator_scale))
         enable_comps = SettingsCheckbox(settings.enable_comps)
-        enable_comps.setEnabled(enable_overlay_checkbox.checkState())
+        enable_comps.setEnabled(enable_overlay_checkbox.isChecked())
 
         enable_adv_sim_stats_checkbox = SettingsCheckbox(settings.enable_adv_sim_stats)
-        enable_adv_sim_stats_checkbox.setEnabled(enable_overlay_checkbox.checkState())
+        enable_adv_sim_stats_checkbox.setEnabled(enable_overlay_checkbox.isChecked())
         enable_overlay_checkbox.stateChanged.connect(lambda state: enable_adv_sim_stats_checkbox.setEnabled(bool(state)))
 
         simulator_section.addRow(tr("Enable simulator"), enable_sim_checkbox)
@@ -309,7 +327,7 @@ and Lunco
         # Turn Display
         turn_section = SettingSection(tr("Turn Display"))
         enable_turn_display = SettingsCheckbox(settings.enable_turn_display)
-        enable_turn_display.setEnabled(enable_overlay_checkbox.checkState())
+        enable_turn_display.setEnabled(enable_overlay_checkbox.isChecked())
         enable_overlay_checkbox.stateChanged.connect(lambda state: enable_turn_display.setEnabled(bool(state)))
 
         turn_display_font = QLineEdit()
@@ -396,8 +414,9 @@ and Lunco
         settings.set_(settings.boardcomp_transparency, self.comp_transparency_slider.get_value())
         settings.set_(settings.simulator_transparency, self.simulator_transparency_slider.get_value())
         settings.set_(settings.simulator_scale, max(self.simulator_scale_slider.get_value(), 80))
-        settings.set_(settings.number_threads, max(self.num_threads_slider.get_value(), 4))
-        settings.set_(settings.number_simulations, self.num_sims_silder.get_value())
+        # 1 to 4 worker processes. (This was max(value, 4): saving the settings, for any reason, set it to 4.)
+        settings.set_(settings.number_threads, min(max(self.num_threads_slider.get_value(), 1), 4))
+        settings.set_(settings.number_simulations, min(max(self.num_sims_silder.get_value(), 100), 10000))
         settings.set_(settings.stream_overlay_color, self.stream_overlay_color.editor.text())
         settings.set_(settings.overlay_comps_scaling, self.overlay_comps_scaling.get_value())
         settings.set_(settings.turn_display_transparency, self.turn_transparency.get_value())
@@ -430,6 +449,9 @@ and Lunco
         self.main_window.overlay.turn_display.setVisible(settings.get(settings.enable_turn_display))
         self.main_window.overlay.adv_simulation_stats.setVisible(settings.get(settings.enable_adv_sim_stats))
         self.main_window.export_comp_action.setVisible(settings.get(settings.export_comp_button))
+        # practice games show in Match History only while saving them is on
+        self.main_window.match_history.page = 1
+        self.main_window.match_history.update_history_table()
 
     def import_stats(self):
         message = tr("""
@@ -504,7 +526,7 @@ The importer may take a long time to complete. Please be patient.
         self.last_backed_up.setText(tr("Last backup date") + f": {stats.most_recent_backup_date()}")
 
     def handle_import_progress(self, num, totalsize):
-        import_percent = num * 100 / totalsize
-        self.progress.setValue(import_percent)
-        if num == totalsize:
+        import_percent = num * 100 / totalsize if totalsize > 0 else 100  # a single record file: 0 of 0
+        self.progress.setValue(int(import_percent))
+        if num >= totalsize:
             self.progress.close()

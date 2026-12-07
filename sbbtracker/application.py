@@ -2,7 +2,10 @@ import logging
 import multiprocessing
 import os
 import sys
+import threading
 from pathlib import Path
+
+from sbbtracker.branding import APP_TITLE
 
 # Keep module-level imports light: simulator worker processes re-run this module's top level when they
 # start, and the heavy UI modules are imported in main() after the splash screen is up.
@@ -15,7 +18,7 @@ def splash_image_path():
     return str(root.joinpath("../assets/icon.png"))
 
 
-WELCOME_TEXT = """<h3>Welcome to SBBTracker!</h3>
+WELCOME_TEXT = """<h3>Welcome to SBBTracker: Revival Edition!</h3>
 <p>Leave this running and play Storybook Brawl &mdash; ranked, practice or group games.
 The tracker follows along automatically by reading the game's log.</p>
 <p><b>In game</b> (the overlay):</p>
@@ -29,12 +32,36 @@ The tracker follows along automatically by reading the game's log.</p>
 Your stats are stored locally in %APPDATA%\\SBBTracker.</p>"""
 
 
+MAX_LOGGED_UNCAUGHT = 100
+_uncaught = 0
+
+
+def log_uncaught(exc_type, exc, traceback, where=""):
+    """Write an exception nothing caught to sbbtracker.log. The installed tracker has no console, so an error in a Qt
+    slot or on a worker thread used to vanish: the feature just stopped working, with nothing to send in a bug
+    report. Capped, because an error in something that runs on every update repeats without end."""
+    global _uncaught
+    if issubclass(exc_type, KeyboardInterrupt):
+        sys.__excepthook__(exc_type, exc, traceback)
+        return
+    _uncaught += 1
+    if _uncaught <= MAX_LOGGED_UNCAUGHT:
+        logging.error(f"Uncaught exception{where}", exc_info=(exc_type, exc, traceback))
+        if _uncaught == MAX_LOGGED_UNCAUGHT:
+            logging.error("Not logging any more uncaught exceptions")
+
+
+def log_uncaught_in_thread(args):
+    name = args.thread.name if args.thread is not None else "a finished thread"
+    log_uncaught(args.exc_type, args.exc_value, args.exc_traceback, where=f" on thread {name}")
+
+
 def focus_running_instance():
     """Bring an already running tracker to the front (like HDT does on a second launch)."""
     try:
         import win32con
         import win32gui
-        hwnd = win32gui.FindWindow(None, "SBBTracker")
+        hwnd = win32gui.FindWindow(None, APP_TITLE)
         if hwnd:
             win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
             win32gui.SetForegroundWindow(hwnd)
@@ -74,7 +101,7 @@ def main():
     instance_lock.setStaleLockTime(0)
     if not instance_lock.tryLock(100):
         if not focus_running_instance():
-            QMessageBox.information(None, "SBBTracker", "SBBTracker is already running.")
+            QMessageBox.information(None, APP_TITLE, "SBBTracker is already running.")
         sys.exit(0)
     splash = QSplashScreen(QPixmap(splash_image_path()))
     splash.show()
@@ -84,21 +111,12 @@ def main():
     logging.basicConfig(filename=paths.sbbtracker_folder.joinpath("sbbtracker.log"), filemode="w",
                         format='%(name)s - %(levelname)s - %(message)s', level=logging.WARNING)
     logging.getLogger().addHandler(logging.StreamHandler())
-    import matplotlib
-    matplotlib.use('QtAgg')
-    import matplotlib.pyplot as plt
-    import seaborn as sns
+    sys.excepthook = log_uncaught
+    threading.excepthook = log_uncaught_in_thread
+    # (matplotlib is not imported here: the main window loads it in the background once it is showing)
     from qt_material import apply_stylesheet
     from sbbtracker import stats, settings
-    from sbbtracker.windows.constants import default_bg_color
     from sbbtracker.windows.main_windows import SBBTracker
-
-    sns.set_style("darkgrid", {"axes.facecolor": default_bg_color})
-    plt.rcParams.update({'text.color': "white",
-                         'xtick.color': 'white',
-                         'ytick.color': 'white',
-                         'figure.facecolor': default_bg_color,
-                         'axes.labelcolor': "white"})
 
     app.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.RoundPreferFloor)
     apply_stylesheet(app, theme='dark_teal.xml')
@@ -131,7 +149,7 @@ def main():
     main_window.show()
     splash.finish(main_window)
     if not settings.get(settings.shown_welcome):
-        QMessageBox.information(main_window, "SBBTracker", WELCOME_TEXT)
+        QMessageBox.information(main_window, APP_TITLE, WELCOME_TEXT)
         settings.set_(settings.shown_welcome, True)
         settings.save()
     if not settings.get(settings.asked_share_game_logs):
