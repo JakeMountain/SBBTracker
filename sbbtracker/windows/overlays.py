@@ -5,7 +5,7 @@ from PySide6 import QtCore, QtGui
 from PySide6.QtCore import QObject, QPoint, QRect, QSize, QTimer, Qt, Signal
 from PySide6.QtGui import QColor, QCursor, QFont, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap, QRegion
 from PySide6.QtWidgets import (
-    QFrame,
+    QBoxLayout, QFrame,
     QGridLayout, QHBoxLayout,
     QLabel,
     QLayout, QMainWindow,
@@ -261,7 +261,7 @@ class OverlayWindow(QMainWindow):
             self.stream_overlay.update_comp(index, player, round_number)
 
     def update_comp_scaling(self):
-        scale = settings.get(settings.overlay_comps_scaling) / 100
+        scale = settings.get(settings.overlay_comps_scaling) / 100 * settings.COMPS_SIZE_AT_100
         self.comp_widget.set_scale(scale)
         self.comp_widget.setFixedSize(self.base_comp_size * scale)
         self.comp_widget.updateGeometry()
@@ -356,10 +356,11 @@ class OverlayWindow(QMainWindow):
             widget.setStyleSheet(style)
 
         alpha = self.get_alpha(settings.simulator_transparency)
-        scale = settings.get(settings.simulator_scale) / 100
         style = f"background-color: rgba({default_bg_color_rgb}, {alpha});"
-        self.simulation_stats.resize(400 * scale, 80 * scale)
+        self.simulation_stats.set_stacked(stacked_odds())
+        self.simulation_stats.resize(*simulator_size())
         self.simulation_stats.setStyleSheet(style)
+        keep_inside_parent(self.simulation_stats)
 
         alpha = self.get_alpha(settings.turn_display_transparency)
         style = f"background-color: rgba({default_bg_color_rgb}, {alpha}); font-size: {settings.get(settings.turn_display_font_size)}px"
@@ -503,14 +504,50 @@ class SimStatWidget(QFrame):
         self.value = value
         self.setObjectName("SimStatWidget")
 
-        layout = QVBoxLayout(self)
-        layout.addWidget(title, alignment=Qt.AlignHCenter)
-        layout.addWidget(value, alignment=Qt.AlignHCenter)
-        layout.setSpacing(20)
+        self.box = QVBoxLayout(self)
+        self.box.addWidget(title)
+        self.box.addWidget(value)
+        self.box.setSpacing(2)
         title.setAttribute(Qt.WA_TranslucentBackground)
         title.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         value.setAttribute(Qt.WA_TranslucentBackground)
         self.setStyleSheet("background-color: rgba(0,0,0,0%);")
+        self.set_stacked(False)
+
+    def set_stacked(self, stacked: bool):
+        """Stacked: one stat per row, name on the left and number on the right. Otherwise name above number."""
+        if stacked:
+            self.box.setDirection(QBoxLayout.LeftToRight)
+            self.box.setAlignment(self.title, Qt.AlignLeft | Qt.AlignVCenter)
+            self.box.setAlignment(self.value, Qt.AlignRight | Qt.AlignVCenter)
+            self.box.setContentsMargins(12, 0, 12, 0)
+        else:
+            self.box.setDirection(QBoxLayout.TopToBottom)
+            self.box.setAlignment(self.title, Qt.AlignHCenter | Qt.AlignBottom)
+            self.box.setAlignment(self.value, Qt.AlignHCenter | Qt.AlignTop)
+            self.box.setContentsMargins(0, 6, 0, 6)
+
+
+def stacked_odds():
+    return settings.get(settings.simulator_layout) == "stacked"
+
+
+def simulator_size():
+    """The odds panel's size at the chosen scale: a row of five, or a column of five."""
+    scale = settings.get(settings.simulator_scale) / 100
+    width, height = (190, 240) if stacked_odds() else (450, 90)
+    return round(width * scale), round(height * scale)
+
+
+def keep_inside_parent(widget):
+    """Move `widget` back inside its parent if growing (or turning into a column) pushed it past an edge."""
+    parent = widget.parentWidget()
+    if parent is None or parent.width() <= 0 or parent.height() <= 0:
+        return
+    x = max(0, min(widget.x(), parent.width() - widget.width()))
+    y = max(0, min(widget.y(), parent.height() - widget.height()))
+    if (x, y) != (widget.x(), widget.y()):
+        widget.move(x, y)
 
 
 class MovableWidget(QWidget):
@@ -630,23 +667,44 @@ class SimulatorStats(MovableWidget):
         self.error_msg.setObjectName("sim-error")
         self.error_msg.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
-        label_layout.addWidget(SimStatWidget(background, win_dmg_title, self.win_dmg_label), 0, 0)
-        label_layout.addWidget(SimStatWidget(background, win_percent_title, self.win_label), 0, 1)
-        label_layout.addWidget(SimStatWidget(background, tie_title, self.tie_label), 0, 2)
-        label_layout.addWidget(SimStatWidget(background, loss_percent_title, self.loss_label), 0, 3)
-        label_layout.addWidget(SimStatWidget(background, loss_dmg_title, self.loss_dmg_label), 0, 4)
+        self.stats = [SimStatWidget(background, win_dmg_title, self.win_dmg_label),
+                      SimStatWidget(background, win_percent_title, self.win_label),
+                      SimStatWidget(background, tie_title, self.tie_label),
+                      SimStatWidget(background, loss_percent_title, self.loss_label),
+                      SimStatWidget(background, loss_dmg_title, self.loss_dmg_label)]
+        self.label_layout = label_layout
+        self.stacked = None
+        self.set_stacked(stacked_odds())
 
         self.layout.addWidget(self.error_widget)
         self.error_widget.setMinimumSize(background.minimumSize())
 
         label_layout.setSpacing(0)
-        label_layout.setRowStretch(0, 1)
-        label_layout.setRowStretch(1, 1)
         label_layout.setContentsMargins(0, 0, 0, 0)
 
         self.background = background
-        self.labels = [self.tie_label, self.win_label, self.loss_label, self.win_dmg_label, self.loss_dmg_label,
-                       tie_title, win_dmg_title, win_percent_title, loss_percent_title, loss_dmg_title]
+        self.values = [self.tie_label, self.win_label, self.loss_label, self.win_dmg_label, self.loss_dmg_label]
+        self.titles = [tie_title, win_dmg_title, win_percent_title, loss_percent_title, loss_dmg_title]
+        self.labels = self.values + self.titles
+
+    def set_stacked(self, stacked: bool):
+        """Lay the five stats out in a row, or stacked in a column."""
+        if stacked == self.stacked:
+            return
+        self.stacked = stacked
+        for stat in self.stats:
+            self.label_layout.removeWidget(stat)
+        for i in range(len(self.stats)):
+            self.label_layout.setRowStretch(i, 0)
+            self.label_layout.setColumnStretch(i, 0)
+        for i, stat in enumerate(self.stats):
+            stat.set_stacked(stacked)
+            if stacked:
+                self.label_layout.addWidget(stat, i, 0)
+                self.label_layout.setRowStretch(i, 1)
+            else:
+                self.label_layout.addWidget(stat, 0, i)
+                self.label_layout.setColumnStretch(i, 1)
 
     def reset_chances(self):
         self.win_dmg = "-"
@@ -687,12 +745,18 @@ class SimulatorStats(MovableWidget):
     def resizeEvent(self, event: QtGui.QResizeEvent):
         w = event.size().width()
         h = event.size().height()
-        for child in self.background.children():
-            if isinstance(child, SimStatWidget):
-                child.setFixedWidth(int(80 * w / 400))
-                child.setFixedHeight(h)
-        for label in self.labels:
-            label.setFont(QFont("Roboto", 12*settings.get(settings.simulator_scale)/100))
+        for stat in self.stats:
+            if self.stacked:
+                stat.setFixedSize(w, h // len(self.stats))
+            else:
+                stat.setFixedSize(w // len(self.stats), h)
+        scale = settings.get(settings.simulator_scale) / 100
+        title_font = QFont("Roboto", max(1, round(10 * scale)))
+        value_font = QFont("Roboto", max(1, round(17 * scale)), QFont.Bold)  # the numbers are what is read
+        for label in self.titles:
+            label.setFont(title_font)
+        for label in self.values:
+            label.setFont(value_font)
 
 
 class AdvSimulatorStatWidget(QFrame):

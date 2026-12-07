@@ -49,6 +49,9 @@ class NoScrollSlider(QSlider):
         pass
 
 
+SIM_SCALE_MIN, SIM_SCALE_MAX = 50, 250
+
+
 class SliderCombo(QWidget):
     def __init__(self, minimum, maximum, default, step=1):
         super().__init__()
@@ -298,7 +301,12 @@ and Lunco
         self.num_sims_silder = SliderCombo(100, 10000, settings.get(settings.number_simulations, 1000))
         self.num_threads_slider = SliderCombo(1, 4, settings.get(settings.number_threads))
         self.simulator_transparency_slider = SliderCombo(0, 100, settings.get(settings.simulator_transparency))
-        self.simulator_scale_slider = SliderCombo(80, 120, settings.get(settings.simulator_scale))
+        self.simulator_scale_slider = SliderCombo(SIM_SCALE_MIN, SIM_SCALE_MAX, settings.get(settings.simulator_scale))
+        self.simulator_layout_chooser = QComboBox()
+        for label, value in ((tr("In a row"), "row"), (tr("Stacked (one per line)"), "stacked")):
+            self.simulator_layout_chooser.addItem(label, value)
+        self.simulator_layout_chooser.setCurrentIndex(
+            max(0, self.simulator_layout_chooser.findData(settings.get(settings.simulator_layout))))
         enable_comps = SettingsCheckbox(settings.enable_comps)
         enable_comps.setEnabled(enable_overlay_checkbox.isChecked())
 
@@ -312,6 +320,7 @@ and Lunco
         simulator_section.addRow(QLabel(tr("More threads = faster simulation but takes more computing power")))
         simulator_section.addRow(tr("Adjust simulator transparency"), self.simulator_transparency_slider)
         simulator_section.addRow(tr("Simulator scale"), self.simulator_scale_slider)
+        simulator_section.addRow(tr("Simulator layout"), self.simulator_layout_chooser)
         simulator_section.addRow(tr("Advanced Simulator Stats (EXPERIMENTAL)"), enable_adv_sim_stats_checkbox)
         overlay_layout.addWidget(simulator_section)
 
@@ -319,7 +328,7 @@ and Lunco
         comps_section = SettingSection(tr("Board Comps"))
         enable_overlay_checkbox.stateChanged.connect(lambda state: enable_comps.setEnabled(bool(state)))
         self.comp_transparency_slider = SliderCombo(0, 100, settings.get(settings.boardcomp_transparency))
-        self.overlay_comps_scaling = SliderCombo(50, 200, settings.get(settings.overlay_comps_scaling))
+        self.overlay_comps_scaling = SliderCombo(50, 250, settings.get(settings.overlay_comps_scaling))
         comps_section.addRow(tr("Enable board comps"), enable_comps)
         comps_section.addRow(tr("Board comps scaling"), self.overlay_comps_scaling)
         comps_section.addRow(tr("Adjust comps transparency"), self.comp_transparency_slider)
@@ -413,7 +422,9 @@ and Lunco
         settings.set_(settings.live_palette, self.graph_color_chooser.currentText())
         settings.set_(settings.boardcomp_transparency, self.comp_transparency_slider.get_value())
         settings.set_(settings.simulator_transparency, self.simulator_transparency_slider.get_value())
-        settings.set_(settings.simulator_scale, max(self.simulator_scale_slider.get_value(), 80))
+        settings.set_(settings.simulator_scale,
+                      min(max(self.simulator_scale_slider.get_value(), SIM_SCALE_MIN), SIM_SCALE_MAX))
+        settings.set_(settings.simulator_layout, self.simulator_layout_chooser.currentData())
         # 1 to 4 worker processes. (This was max(value, 4): saving the settings, for any reason, set it to 4.)
         settings.set_(settings.number_threads, min(max(self.num_threads_slider.get_value(), 1), 4))
         settings.set_(settings.number_simulations, min(max(self.num_sims_silder.get_value(), 100), 10000))

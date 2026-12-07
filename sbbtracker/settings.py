@@ -22,7 +22,26 @@ def load():
     return {}
 
 
-settings_dict = load()
+VERSION = 1
+COMPS_SIZE_AT_100 = 0.8  # the board popup at "100%" is what 80% was before settings version 1
+
+
+def migrate(loaded: dict) -> dict:
+    """Bring settings saved by an older tracker up to date, once (the version is saved with them)."""
+    if loaded and loaded.get("settings-version", 0) < 1:
+        # Version 1 made the board popup smaller at each scaling value. Keep the size people had chosen.
+        if isinstance(loaded.get("overlay-comps-scaling"), (int, float)):
+            loaded["overlay-comps-scaling"] = min(250, max(50, round(loaded["overlay-comps-scaling"] /
+                                                                     COMPS_SIZE_AT_100)))
+        # The old default was 0 (opaque), and reading a setting stores its default, so nearly every saved 0 is
+        # that default rather than a choice. The new default is half transparent.
+        if loaded.get("boardcomp-transparency") == 0:
+            loaded["boardcomp-transparency"] = 50
+    loaded["settings-version"] = VERSION
+    return loaded
+
+
+settings_dict = migrate(load())
 
 
 class Setting:
@@ -55,7 +74,7 @@ share_game_logs = Setting("share-game-logs", False)
 share_logs_client_id = Setting("share-logs-client-id", "")
 asked_share_game_logs = Setting("asked-share-game-logs", False)
 # overlay
-boardcomp_transparency = Setting("boardcomp-transparency", 0)
+boardcomp_transparency = Setting("boardcomp-transparency", 50)
 simulator_transparency = Setting("simulator-transparency", 0)
 monitor = Setting("monitor", 0)
 enable_overlay = Setting("enable-overlay", True)
@@ -72,6 +91,7 @@ hide_overlay_in_bg = Setting("hide-overlay-in-bg", False)
 show_tracker_button = Setting("show-tracker-button", True)
 simulator_position = Setting("simulator-position", (0, 0))
 simulator_scale = Setting("simulator-scale", 100)
+simulator_layout = Setting("simulator-layout", "row")  # "row" or "stacked"
 simulator_adv_position = Setting("simulator-adv-position", (0, 0))
 simulator_adv_scale = Setting("simulator-adv-scale", 100)
 turn_indicator_position = Setting("turn-indicator-position", (0, 0))
