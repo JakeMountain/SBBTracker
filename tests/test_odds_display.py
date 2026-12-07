@@ -16,7 +16,7 @@ class OddsDisplayTest(unittest.TestCase):
         before = dict(settings.settings_dict)
         self.addCleanup(lambda: (settings.settings_dict.clear(), settings.settings_dict.update(before)))
         self.parent = QWidget()
-        self.parent.resize(800, 500)
+        self.parent.resize(1000, 700)
         self.parent.show()  # a hidden widget isn't laid out
         self.addCleanup(self.parent.close)
         self.odds = overlays.SimulatorStats(self.parent)
@@ -27,8 +27,12 @@ class OddsDisplayTest(unittest.TestCase):
         settings.set_(settings.simulator_scale, scale)
         self.odds.set_stacked(overlays.stacked_odds())
         self.odds.resize(*overlays.simulator_size())
+        # as the overlay does it: the style sheet last (it used to undo the font sizes)
+        self.odds.setStyleSheet(overlays.simulator_style(0.5))
         overlays.keep_inside_parent(self.odds)
         app.processEvents()
+        for label in self.odds.labels:
+            label.ensurePolished()
 
     def test_row_puts_the_five_stats_side_by_side(self):
         self.apply("row", 100)
@@ -63,6 +67,28 @@ class OddsDisplayTest(unittest.TestCase):
         self.apply("stacked", 150)
         self.assertLessEqual(self.odds.x() + self.odds.width(), self.parent.width())
         self.assertLessEqual(self.odds.y() + self.odds.height(), self.parent.height())
+
+
+class OverlayOddsTest(unittest.TestCase):
+    def test_the_overlay_applies_the_font_sizes(self):
+        """With the app's theme, the numbers stayed at the theme's size whatever the scale."""
+        from qt_material import apply_stylesheet
+        apply_stylesheet(app, theme='dark_teal.xml')  # as application.py does
+        self.addCleanup(app.setStyleSheet, "")
+        before = dict(settings.settings_dict)
+        self.addCleanup(lambda: (settings.settings_dict.clear(), settings.settings_dict.update(before)))
+        overlay = overlays.OverlayWindow(QWidget())
+        self.addCleanup(overlay.close)
+        overlay.show()
+        sizes = {}
+        for scale in (100, 200):
+            settings.set_(settings.simulator_scale, scale)
+            overlay.set_transparency()
+            app.processEvents()
+            overlay.simulation_stats.win_label.ensurePolished()
+            sizes[scale] = overlay.simulation_stats.win_label.font().pointSize()
+        self.assertEqual(sizes[200], 2 * sizes[100])
+        self.assertTrue(overlay.simulation_stats.win_label.font().bold())
 
 
 class SettingsMigrationTest(unittest.TestCase):

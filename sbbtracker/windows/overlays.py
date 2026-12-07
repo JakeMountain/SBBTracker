@@ -355,11 +355,9 @@ class OverlayWindow(QMainWindow):
         for widget in self.comp_widget.comps:
             widget.setStyleSheet(style)
 
-        alpha = self.get_alpha(settings.simulator_transparency)
-        style = f"background-color: rgba({default_bg_color_rgb}, {alpha});"
         self.simulation_stats.set_stacked(stacked_odds())
         self.simulation_stats.resize(*simulator_size())
-        self.simulation_stats.setStyleSheet(style)
+        self.simulation_stats.setStyleSheet(simulator_style(self.get_alpha(settings.simulator_transparency)))
         keep_inside_parent(self.simulation_stats)
 
         alpha = self.get_alpha(settings.turn_display_transparency)
@@ -535,8 +533,18 @@ def stacked_odds():
 def simulator_size():
     """The odds panel's size at the chosen scale: a row of five, or a column of five."""
     scale = settings.get(settings.simulator_scale) / 100
-    width, height = (190, 240) if stacked_odds() else (450, 90)
+    width, height = (250, 360) if stacked_odds() else (450, 90)
     return round(width * scale), round(height * scale)
+
+
+def simulator_style(alpha):
+    """The odds panel's style sheet. The font sizes are in it, not set with setFont: the app's theme (qt_material)
+    sets a font size for every label, which overrides setFont, so the odds stayed small at any scale."""
+    scale = settings.get(settings.simulator_scale) / 100
+    title, value = (13, 24) if stacked_odds() else (10, 17)
+    return (f"* {{ background-color: rgba({default_bg_color_rgb}, {alpha}); }} "
+            f"QLabel#odds-title {{ font-size: {max(1, round(title * scale))}pt; }} "
+            f"QLabel#odds-value {{ font-size: {max(1, round(value * scale))}pt; font-weight: bold; }}")
 
 
 def keep_inside_parent(widget):
@@ -686,6 +694,10 @@ class SimulatorStats(MovableWidget):
         self.values = [self.tie_label, self.win_label, self.loss_label, self.win_dmg_label, self.loss_dmg_label]
         self.titles = [tie_title, win_dmg_title, win_percent_title, loss_percent_title, loss_dmg_title]
         self.labels = self.values + self.titles
+        for label in self.values:
+            label.setObjectName("odds-value")
+        for label in self.titles:
+            label.setObjectName("odds-title")
 
     def set_stacked(self, stacked: bool):
         """Lay the five stats out in a row, or stacked in a column."""
@@ -750,13 +762,6 @@ class SimulatorStats(MovableWidget):
                 stat.setFixedSize(w, h // len(self.stats))
             else:
                 stat.setFixedSize(w // len(self.stats), h)
-        scale = settings.get(settings.simulator_scale) / 100
-        title_font = QFont("Roboto", max(1, round(10 * scale)))
-        value_font = QFont("Roboto", max(1, round(17 * scale)), QFont.Bold)  # the numbers are what is read
-        for label in self.titles:
-            label.setFont(title_font)
-        for label in self.values:
-            label.setFont(value_font)
 
 
 class AdvSimulatorStatWidget(QFrame):
