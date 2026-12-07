@@ -654,12 +654,25 @@ class SBBTracker(QMainWindow):
                 except Exception:
                     # the match is already in the history: a failed write here must not skip the refresh below
                     logging.exception("Couldn't save the match details")
-            self.match_history.update_history_table()
-            self.match_history.update_stats_table()
-            self.around_the_world.update_tables()
-            self.stats_graph.update_graph()
+            self.refresh_stats_views()
             if new_match and settings.get(settings.streamable_score_list):
                 self.streamable_scores.add_score(place)
+
+    def refresh_stats_views(self):
+        """Everything that is drawn from the match history."""
+        self.match_history.update_history_table()
+        self.match_history.update_stats_table()
+        self.around_the_world.update_tables()
+        self.stats_graph.update_graph()
+
+    def stats_edited(self):
+        """Matches were deleted by hand. Save now (it used to wait for the next game or for the tracker to close, so
+        a crash brought the matches back) and refresh every view, not just the history table."""
+        try:
+            self.player_stats.save()
+        except Exception:
+            logging.exception("Couldn't save the stats after deleting matches")
+        self.refresh_stats_views()
 
     def update_health(self, player):
         # the same ordering rule as player updates (Overlay.set_place): one rule, so ties can't flip the hover
@@ -784,7 +797,7 @@ class SBBTracker(QMainWindow):
         reply = QMessageBox.question(window, tr("Delete all Stats"), tr("Do you want to delete *ALL* saved stats?"))
         if reply == QMessageBox.Yes:
             self.player_stats.delete()
-            self.match_history.update_history_table()
+            self.stats_edited()
 
     def reattach_to_log(self):
         try:
@@ -849,7 +862,8 @@ class MatchHistory(QWidget):
             if action == delete_action and item is not None:
                 # an empty row below the last match deletes nothing (it used to delete a match further up)
                 self.player_stats.delete_entry(item.row() + (self.page - 1) * stats.stats_per_page, reverse=True)
-                self.update_history_table()
+                # the main window saves and refreshes the hero stats, challenge tables and graph as well
+                getattr(self.parent, "stats_edited", self.update_history_table)()
 
         self.match_history_table.customContextMenuRequested.connect(history_menu)
 

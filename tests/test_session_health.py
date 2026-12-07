@@ -180,6 +180,28 @@ class StatsTest(unittest.TestCase):
         self.assertEqual(loaded.generate_stats(0, False)[0][0][:2], ["All Heroes", "4"])
         self.assertEqual(len([row for row in loaded.get_page(1) if row[1]]), 4)
 
+    def test_deleting_matches_saves_and_refreshes_every_view(self):
+        player_stats = make_stats(random_matches(5))
+        player_stats.save = mock.Mock()
+        views = SimpleNamespace(update_history_table=mock.Mock(), update_stats_table=mock.Mock(),
+                                update_tables=mock.Mock(), update_graph=mock.Mock())
+        window = SimpleNamespace(player_stats=player_stats, match_history=views, around_the_world=views,
+                                 stats_graph=views)
+        window.refresh_stats_views = lambda: mw.SBBTracker.refresh_stats_views(window)
+        window.stats_edited = lambda: mw.SBBTracker.stats_edited(window)
+        with mock.patch.object(mw.QMessageBox, "question", return_value=mw.QMessageBox.Yes):
+            mw.SBBTracker.delete_stats(window, None)
+        self.assertEqual(len(player_stats.df), 0)
+        player_stats.save.assert_called_once()
+        for refresh in (views.update_history_table, views.update_stats_table, views.update_tables,
+                        views.update_graph):
+            refresh.assert_called_once()
+
+    def test_match_numbers_stay_in_step_after_a_delete(self):
+        player_stats = make_stats(random_matches(5))
+        player_stats.delete_entry(1)
+        self.assertEqual(player_stats.df.index.tolist(), [0, 1, 2, 3])
+
     def test_a_failed_save_leaves_no_temp_file_behind(self):
         player_stats = make_stats(random_matches(5))
         created = []

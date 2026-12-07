@@ -331,7 +331,8 @@ class PlayerStats:
         index = len(self.df.index) - row - 1 if reverse else row
         if not 0 <= index < len(self.df.index):
             return  # an empty row of the table: a negative index would delete a match from the other end
-        self.df = self.df.drop(self.df.index[index])
+        # renumbered: the All Hero Challenge reads a match's number in the history from its row label
+        self.df = self.df.drop(self.df.index[index]).reset_index(drop=True)
 
     def import_matches(self, progress_handler=None):
         save_dir = paths.sbb_root
