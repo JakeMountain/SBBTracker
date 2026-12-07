@@ -1,7 +1,6 @@
 import json
 import logging
 import os
-import shutil
 from tempfile import NamedTemporaryFile
 
 from sbbtracker import paths
@@ -111,13 +110,15 @@ def toggle(setting: Setting):
 
 
 def save():
-    with NamedTemporaryFile(delete=False, mode='w', newline='') as temp_file:
+    # next to the settings file, then swapped in atomically (see PlayerStats.save)
+    with NamedTemporaryFile(delete=False, mode='w', newline='', dir=str(settings_file.parent),
+                            prefix="settings-", suffix=".tmp") as temp_file:
         json.dump(settings_dict, temp_file, indent=2)
         temp_name = temp_file.name
     try:
         with open(temp_name) as file:
             json.load(file)
-        shutil.move(temp_name, settings_file)
+        os.replace(temp_name, settings_file)
     except Exception as e:
         logging.error("Couldn't save settings correctly")
         logging.error(str(e))

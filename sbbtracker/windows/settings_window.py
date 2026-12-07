@@ -96,8 +96,16 @@ class HexColorEdit(QWidget):
 class SettingsCheckbox(QCheckBox):
     def __init__(self, setting: settings.Setting):
         super().__init__()
-        self.setChecked(settings.get(setting))
-        self.stateChanged.connect(lambda: settings.toggle(setting))
+        self.setting = setting
+        self.setChecked(bool(settings.get(setting)))
+        # Set to what the box shows, not toggled: a setting changed elsewhere after this was built (the first-run
+        # "share your game logs?" question) left the box showing the opposite, and ticking it then turned the
+        # setting off.
+        self.stateChanged.connect(lambda: settings.set_(setting, self.isChecked()))
+
+    def showEvent(self, event):
+        self.setChecked(bool(settings.get(self.setting)))  # show what the setting is now
+        super().showEvent(event)
 
 
 class SettingSection(QFrame):

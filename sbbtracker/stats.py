@@ -113,9 +113,37 @@ def newest_backup():
     return str(backups[0])
 
 
+def read_stats_file(path):
+    """The match history in a stats file or backup. Raises if it can't be read or isn't a match history."""
+    df = adjust_legacy_df(pd.read_csv(str(path)))
+    if not set(stats_columns).issubset(df.columns):
+        raise ValueError(f"{path} is not a match history")
+    return df
+
+
+def load_newest_readable_backup():
+    """Backups are tried newest first: the newest can be a copy of the very file that just failed to load."""
+    backups = sorted(backup_dir.glob("backup*.csv"), key=os.path.getmtime, reverse=True)
+    for backup in backups:
+        try:
+            df = read_stats_file(backup)
+            logging.warning(f"Loaded the match history from the backup {backup.name}")
+            return df
+        except Exception:
+            logging.exception(f"Couldn't load the backup {backup.name}")
+    raise FileNotFoundError("no readable stats backup")
+
+
 def backup_stats(force=False):
     daily_file = backup_dir.joinpath("backup_" + date.today().strftime("%Y-%m-%d") + stats_format)
     if (not daily_file.exists() or force) and statsfile.exists():
+        try:
+            read_stats_file(statsfile)
+        except Exception:
+            # Never back up a file that can't be read: it would become the newest backup, the one that is
+            # loaded in its place, and push a good one out of the seven that are kept.
+            logging.exception("The stats file can't be read, so it was not backed up")
+            return
         # we haven't written the backup today lets do it (or we're forcing an overwrite)
         backups = list(backup_dir.glob("backup*.csv"))
         backups.sort(reverse=True)
@@ -143,15 +171,12 @@ class PlayerStats:
     def __init__(self):
         if os.path.exists(statsfile):
             try:
-                self.df = pd.read_csv(str(statsfile))
-                self.df = adjust_legacy_df(self.df)
-                if not set(stats_columns).issubset(self.df.columns):
-                    self.df = adjust_legacy_df(pd.read_csv(newest_backup()))
-            except:
+                self.df = read_stats_file(statsfile)
+            except Exception:
                 logging.exception("Error loading stats file. Attempting to load backup.")
                 try:
-                    self.df = adjust_legacy_df(pd.read_csv(newest_backup()))
-                except:
+                    self.df = load_newest_readable_backup()
+                except Exception:
                     logging.exception("Couldn't load backup. Starting a new stats file")
                     self.df = pd.DataFrame(columns=stats_columns)
         else:
@@ -163,14 +188,18 @@ class PlayerStats:
 
     def save(self):
         backup_stats()
-        with NamedTemporaryFile(delete=False, mode='w', newline='') as temp_file:
+        # Written next to the stats file and swapped in with os.replace, which is atomic. (shutil.move from the
+        # temp folder is not on Windows: it can't rename over an existing file, so it copied over the live one,
+        # and being killed part way left a cut-off history.)
+        with NamedTemporaryFile(delete=False, mode='w', newline='', dir=str(Path(statsfile).parent),
+                                prefix="stats-", suffix=".tmp") as temp_file:
             self.df.to_csv(temp_file, index=False)
             temp_name = temp_file.name
         try:
             with open(temp_name) as file:
                 df = pd.read_csv(file)
             if set(stats_columns).issubset(df.columns):
-                shutil.move(temp_name, statsfile)
+                os.replace(temp_name, statsfile)
         except:
             logging.exception("Couldn't save stats correctly")
         finally:

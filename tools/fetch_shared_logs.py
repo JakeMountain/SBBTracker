@@ -5,7 +5,9 @@ The admin token is read from the SBBTRACKER_LOGS_TOKEN environment variable, nev
 Files land in <out dir>/<kind>/<client id>/<ref>/<name>. Only uploads newer than the last run are fetched.
 """
 import gzip
+import io
 import os
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -13,6 +15,8 @@ from pathlib import Path
 import requests
 
 BASE = "https://sbbtracker-logs.pages.dev/api/v1/admin/uploads"
+SAFE_NAME = re.compile(r"^(?!\.+$)[\w.+-]{1,80}$")  # the server's rule, minus names made only of dots ("..")
+MAX_UNPACKED = 1_000_000_000
 
 
 def main():
@@ -40,11 +44,25 @@ def main():
         if len(ids) != parts:
             print(f"skipping {kind}/{ref}/{name}: {len(ids)} of {parts} parts so far")
             continue
-        packed = b"".join(requests.get(f"{BASE}/{ids[n]}", headers=headers, timeout=120).content for n in range(parts))
-        target = out / kind / client / ref / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(gzip.decompress(packed))
-        written += 1
+        # These names come from whoever uploaded. One bad upload must not stop every later fetch (the marker
+        # below is only written at the end), write outside its own folder, or unpack to fill the disk.
+        if not all(SAFE_NAME.match(part) for part in (kind, client, ref, name)):
+            print(f"skipping an upload with an unusable name: {kind!r}/{client!r}/{ref!r}/{name!r}")
+            continue
+        try:
+            packed = b"".join(requests.get(f"{BASE}/{ids[n]}", headers=headers, timeout=120).content
+                              for n in range(parts))
+            with gzip.GzipFile(fileobj=io.BytesIO(packed)) as stream:
+                data = stream.read(MAX_UNPACKED + 1)
+            if len(data) > MAX_UNPACKED:
+                print(f"skipping {kind}/{ref}/{name}: larger than {MAX_UNPACKED // 1_000_000} MB unpacked")
+                continue
+            target = out / kind / client / ref / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            written += 1
+        except Exception as e:
+            print(f"skipping {kind}/{ref}/{name}: {e!r}")
     out.mkdir(parents=True, exist_ok=True)
     marker.write_text(str(after))
     print(f"{len(rows)} new upload parts, {written} files written to {out}")

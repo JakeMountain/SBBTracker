@@ -314,13 +314,78 @@ class StatsTest(unittest.TestCase):
             created.append(file.name)
             return file
         with mock.patch.object(stats, "NamedTemporaryFile", tracking), mock.patch.object(stats, "backup_stats"), \
-                mock.patch.object(stats.shutil, "move", side_effect=OSError("disk full")):
+                mock.patch.object(stats.os, "replace", side_effect=OSError("disk full")):
             player_stats.save()
         self.assertEqual(len(created), 1)
         self.assertFalse(stats.os.path.exists(created[0]))
 
+    def stats_folder(self):
+        import tempfile
+        from pathlib import Path
+        folder = Path(tempfile.mkdtemp())
+        backups = folder.joinpath("backups")
+        backups.mkdir()
+        patches = [mock.patch.object(stats, "statsfile", folder.joinpath("stats.csv")),
+                   mock.patch.object(stats, "backup_dir", backups)]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        return folder, backups
+
+    def test_save_swaps_the_new_file_in_from_the_same_folder(self):
+        folder, _ = self.stats_folder()
+        player_stats = make_stats(random_matches(5))
+        with mock.patch.object(stats.os, "replace", wraps=stats.os.replace) as replace:
+            player_stats.save()
+        source, target = replace.call_args.args
+        self.assertEqual(Path(source).parent, folder)  # a rename within one folder: all or nothing
+        self.assertEqual(Path(target), folder.joinpath("stats.csv"))
+        self.assertEqual(sorted(f.name for f in folder.iterdir()), ["backups", "stats.csv"])
+        self.assertEqual(len(stats.PlayerStats().df), 5)
+
+    def test_an_unreadable_stats_file_is_not_backed_up_and_an_older_backup_is_used(self):
+        folder, backups = self.stats_folder()
+        make_stats(random_matches(7)).df.to_csv(backups.joinpath("backup_2026-01-01.csv"), index=False)
+        newest = backups.joinpath("backup_2026-01-02.csv")
+        newest.write_bytes(b"\x00\x00 not a csv")  # a copy of a damaged file, from before damaged files were skipped
+        stats.os.utime(backups.joinpath("backup_2026-01-01.csv"), (1_000_000, 1_000_000))
+        folder.joinpath("stats.csv").write_bytes(b"")  # cut off to nothing
+        stats.backup_stats()
+        self.assertEqual(sorted(f.name for f in backups.iterdir()), ["backup_2026-01-01.csv", "backup_2026-01-02.csv"])
+        self.assertEqual(len(stats.PlayerStats().df), 7)  # not the unreadable newest backup, and not an empty history
+
 
 class SettingsTest(unittest.TestCase):
+    def test_a_checkbox_shows_and_sets_the_setting_as_it_is_now(self):
+        from sbbtracker.windows.settings_window import SettingsCheckbox
+        before = dict(settings.settings_dict)
+        self.addCleanup(settings.settings_dict.update, before)
+        settings.set_(settings.share_game_logs, False)
+        box = SettingsCheckbox(settings.share_game_logs)
+        self.addCleanup(box.close)
+        settings.set_(settings.share_game_logs, True)  # the first-run question, answered after the box was built
+        box.show()
+        app.processEvents()
+        self.assertTrue(box.isChecked())
+        box.setChecked(False)
+        self.assertIs(settings.get(settings.share_game_logs), False)
+        box.setChecked(True)
+        self.assertIs(settings.get(settings.share_game_logs), True)
+        settings.set_(settings.share_game_logs, False)
+        box.setChecked(True)  # already ticked on screen: nothing to change, and the setting isn't flipped
+        self.assertIs(settings.get(settings.share_game_logs), False)
+
+    def test_settings_are_swapped_in_from_the_same_folder(self):
+        import tempfile
+        from pathlib import Path
+        target = Path(tempfile.mkdtemp()).joinpath("settings.json")
+        with mock.patch.object(settings, "settings_file", target), \
+                mock.patch.object(settings.os, "replace", wraps=settings.os.replace) as replace:
+            settings.save()
+        self.assertEqual(Path(replace.call_args.args[0]).parent, target.parent)
+        self.assertEqual([f.name for f in target.parent.iterdir()], ["settings.json"])
+        self.assertIsInstance(json.loads(target.read_text()), dict)
+
     def test_saving_settings_keeps_the_chosen_thread_count(self):
         before = dict(settings.settings_dict)
         self.addCleanup(settings.settings_dict.update, before)
@@ -518,6 +583,40 @@ class LogSharingTest(unittest.TestCase):
             self.assertFalse(any(f"{other} game" in part for other in others))
             self.assertNotIn(ticket, part)
         self.assertEqual(log_sharing.game_log(f"{ticket}-3", log), "")
+
+
+class FetchToolTest(unittest.TestCase):
+    def test_a_bad_upload_is_skipped_and_the_rest_are_still_fetched(self):
+        import gzip
+        import importlib.util
+        import tempfile
+        spec = importlib.util.spec_from_file_location("fetch_shared_logs",
+                                                      Path(__file__).parent.parent.joinpath("tools/fetch_shared_logs.py"))
+        tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+        client = "12345678-1234-1234-1234-123456789abc"
+        uploads = {1: ("..", gzip.compress(b"climbs out of its folder")),
+                   2: ("bomb.log", gzip.compress(b"x" * 5000)),
+                   3: ("Player.log", gzip.compress(b"a real log")),
+                   4: ("broken.log", b"not gzip at all")}
+        rows = [{"id": i, "kind": "bundle", "client_id": client, "ref": "b-1", "name": name, "part": 0, "parts": 1}
+                for i, (name, _) in uploads.items()]
+
+        def fake_get(url, params=None, **kwargs):
+            response = mock.Mock()
+            if params is not None:
+                response.json.return_value = rows if params["after"] == 0 else []
+            else:
+                response.content = uploads[int(url.rsplit("/", 1)[1])][1]
+            return response
+        out = Path(tempfile.mkdtemp()).joinpath("logs")
+        with mock.patch.object(tool.requests, "get", fake_get), mock.patch.object(tool, "MAX_UNPACKED", 1000), \
+                mock.patch.dict("os.environ", {"SBBTRACKER_LOGS_TOKEN": "t"}), \
+                mock.patch.object(tool.sys, "argv", ["fetch", str(out)]), mock.patch("builtins.print"):
+            tool.main()
+        written = sorted(str(f.relative_to(out)) for f in out.rglob("*") if f.is_file())
+        self.assertEqual(written, [".last-id", f"bundle/{client}/b-1/Player.log"])
+        self.assertEqual(out.joinpath(".last-id").read_text(), "4")  # the next run starts after these
 
 
 def threading_event():
