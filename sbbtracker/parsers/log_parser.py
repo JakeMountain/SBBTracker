@@ -446,6 +446,7 @@ class SBBPygtail(Pygtail):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._written_offset = self._offset
+        self.unsaved_offset = None  # where the log was read up to, when that couldn't be written to the offset file
 
     def _check_rotated_filename_candidates(self):
         return self.filename
@@ -456,8 +457,32 @@ class SBBPygtail(Pygtail):
         if offset == self._written_offset and os.path.exists(self._offset_file):
             self._since_update = 0
             return
-        super()._update_offset_file()
+        try:
+            super()._update_offset_file()
+        except OSError:
+            # (e.g. another program has the file open for a moment.) Raising here abandoned the pass after its
+            # events had gone out, and the same lines were then read again. run() carries the position instead.
+            self.unsaved_offset = offset
+            self._since_update = 0
+            log_error_limited('saving the log position', "Couldn't save the position in the game's log")
+            return
+        self.unsaved_offset = None
         self._written_offset = offset
+
+    def close(self):
+        """Close the log now. Dropping the last reference isn't enough while an exception that passed through
+        this object is still being handled: its traceback keeps the object, and the open file, alive, and on
+        Windows the game can't replace a Player.log that is open here."""
+        fh, self._fh = getattr(self, "_fh", None), None
+        if fh is not None and not fh.closed:
+            fh.close()
+
+    def __del__(self):
+        # (pygtail's own reopens the log just to close it, and fails if the log is gone)
+        try:
+            self.close()
+        except Exception:
+            pass
 
     def _filehandle(self):
         """
@@ -608,6 +633,7 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
     seen_size = None
     log_gone = False
     ifs = None
+    unsaved_offset = None  # the position after the last pass, if it couldn't be written to the offset file
     while stop is None or not stop.is_set():
         # Nothing in here may end this thread: it is the only thing reading the game's log, and when it dies the
         # tracker silently stops following the game until it is restarted.
@@ -625,7 +651,8 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
             except OSError:
                 time.sleep(1)
                 continue
-            if size == seen_size and os.path.exists(offset_file):
+            # (while the position can't be saved there may be no offset file: that isn't a request to reattach)
+            if size == seen_size and (os.path.exists(offset_file) or unsaved_offset is not None):
                 time.sleep(0.2)
                 continue
             seen_size = size
@@ -647,6 +674,12 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
                 ifs._rotated_logfile = None
                 ifs._written_offset = None  # the offset file names the old log: rewrite it whatever we read
                 inbrawl = False
+                unsaved_offset = None
+            elif unsaved_offset is not None and ifs._offset < unsaved_offset <= size:
+                # The last pass couldn't save its position: carry on from where it stopped, not from the older
+                # position in the file (or from the start, if there is no file).
+                ifs._offset = unsaved_offset
+                ifs._written_offset = None
             if ifs._offset == 0:
                 # Reading a log from its start (a new log, or the offset file was deleted to reattach): number
                 # its games from the start too, or a re-read gives every game a new id and a duplicate history row.
@@ -674,6 +707,10 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
 
                     if action.task == TASK_NEWGAME:
                         inbrawl = False
+                        # A game that was left during the shop phase ends with player updates switched off, and
+                        # the next game's players were then taken for health updates: no heroes, names or graph
+                        # points until its first fight.
+                        updating_players = True
                         current_round = None
                         lastupdated = dict()
                         last_hero_card = dict()
@@ -740,12 +777,21 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
                 except Exception:
                     # skip the one event; the lines after it are still read
                     log_error_limited(f'handling {getattr(action, "task", None)}', 'Skipped a game event')
-            ifs = None  # closes the log
+            unsaved_offset = ifs.unsaved_offset
+            ifs.close()
+            ifs = None
         except Exception:
             # e.g. the game replaced the log between two calls here. Look again from scratch in a moment.
             log_error_limited('reading the log', "Couldn't read the game's log; trying again")
-            ifs = None  # don't keep the log open: the game couldn't rotate it
+            if ifs is not None:
+                ifs.close()  # don't keep the log open: the game couldn't rotate it
+            ifs = None
             seen_size = None
+            unsaved_offset = None
+            # The retry starts again from the saved position, behind what was just read. Number the games from
+            # the log again (as at start-up), or the game being read gets a second id and a second history row.
+            game_ids = GameIds()
+            first_pass = True
             time.sleep(1)
             continue
         time.sleep(0.05)

@@ -643,11 +643,11 @@ class SBBTracker(QMainWindow):
         if settings.get(settings.save_stats, True) and (mode != "SBB99" or track99) and (
                 not settings.get(settings.matchmaking_only) or mode in ("Ranked", "SBB99")):
             place = player.place if int(player.health) <= 0 else "1"
-            # Reattaching reports every game in the log again. One that is already in the history is not a new
-            # score, and its saved details (which hold the simulator's odds from when it was played) are kept.
-            new_match = not self.player_stats.has_match(session_id)
-            self.player_stats.update_stats(starting_hero, asset_utils.get_card_name(player.heroid),
-                                           place, player.mmr, session_id, mode=mode)
+            # Reattaching reports every game in the log again. One that is already in the history (or that can't
+            # be added) is not a new score, and its saved details (which hold the simulator's odds from when it
+            # was played) are kept.
+            new_match = self.player_stats.update_stats(starting_hero, asset_utils.get_card_name(player.heroid),
+                                                       place, player.mmr, session_id, mode=mode)
             if match_data and new_match:
                 try:
                     self.player_stats.save_match_info(match_data, session_id)
