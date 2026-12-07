@@ -507,7 +507,7 @@ The importer may take a long time to complete. Please be patient.
         self.last_backed_up.setText(tr("Last backup date") + f": {stats.most_recent_backup_date()}")
 
     def handle_import_progress(self, num, totalsize):
-        import_percent = num * 100 / totalsize
-        self.progress.setValue(import_percent)
-        if num == totalsize:
+        import_percent = num * 100 / totalsize if totalsize > 0 else 100  # a single record file: 0 of 0
+        self.progress.setValue(int(import_percent))
+        if num >= totalsize:
             self.progress.close()

@@ -20,7 +20,8 @@ GITHUB_REPO = "JakeMountain/SBBTracker"
 latest_release_url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
 
-def check_updates():
+def check_for_update():
+    """(whether a newer release exists, its release notes, whether GitHub could be asked at all)"""
     try:
         # (inside the try: with no network this raised, which ended the update thread for the session and made
         # the "Check for Updates" button do nothing)
@@ -29,10 +30,15 @@ def check_updates():
         tag = response["tag_name"]
         current_version = __version__.replace("v", "")
         update_available = vs.parse(tag) > vs.parse(current_version)
-        return update_available, response.get("body") or ""
+        return update_available, response.get("body") or "", True
     except Exception as e:
         logging.error(f"Couldn't check github for an update: {e!r}")
-        return False, "Couldn't get patch notes"
+        return False, "Couldn't get patch notes", False
+
+
+def check_updates():
+    update_available, release_notes, _ = check_for_update()
+    return update_available, release_notes
 
 
 INSTALLER = "SBBTracker_installer.exe"
@@ -51,7 +57,7 @@ BLOCK_SIZE = 1 << 16
 
 
 def download(url: str, destination: Path, progress_handler):
-    """urlretrieve with a timeout: it runs on the UI thread, and a connection that stalled froze the tracker for
+    """urlretrieve with a timeout, so a connection that stalls ends the download instead of leaving it waiting for
     good. `progress_handler` is called like urlretrieve's reporthook: (blocks so far, block size, total size)."""
     with urlopen(url, timeout=DOWNLOAD_TIMEOUT) as response, open(destination, "wb") as file:
         total = int(response.headers.get("Content-Length") or -1)
@@ -114,3 +120,32 @@ class UpdateCheckThread(QThread):
                 logging.exception("Update check failed")
             time.sleep(7200)  # Check for updates every 2 hours
 
+
+class ManualCheckThread(QThread):
+    """One update check, for the "Check for Updates" button: the request can take 15 seconds to give up, which is
+    too long to hold the window."""
+    checked = Signal(bool, str, bool)  # update available, release notes, whether GitHub could be asked
+
+    def run(self):
+        self.checked.emit(*check_for_update())
+
+
+class InstallUpdateThread(QThread):
+    """Downloads, checks and starts the installer. Off the UI thread: the download is the size of the whole
+    tracker, and the window (and the overlay) was frozen between progress updates while it ran."""
+    progress = Signal(int)  # percent downloaded
+    done = Signal(bool)  # whether the installer was started
+
+    def __init__(self):
+        super().__init__()
+        self.percent = -1
+
+    def run(self):
+        self.done.emit(self_update(self.report))
+
+    def report(self, blocks, block_size, total_size):
+        if total_size > 0:
+            percent = min(100, blocks * block_size * 100 // total_size)
+            if percent != self.percent:  # a few thousand blocks: only tell the window when the bar would move
+                self.percent = percent
+                self.progress.emit(percent)

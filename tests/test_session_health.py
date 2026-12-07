@@ -150,6 +150,36 @@ class StatsTest(unittest.TestCase):
         player_stats.delete_entry(0, reverse=True)  # the newest match, shown first
         self.assertEqual(player_stats.df["SessionId"].tolist(), before[:-1])
 
+    def test_a_game_without_a_rank_change_is_recorded(self):
+        """The parser reports the number 0 when the results line has no Rank field. That was treated as a missing
+        field and the game never reached the history."""
+        player_stats = make_stats(pd.DataFrame(columns=stats.stats_columns))
+        player_stats.save = lambda: None
+        self.assertTrue(player_stats.update_stats("Gwen", "Gwen", "3", 0, "game-1", mode="Practice"))
+        self.assertTrue(player_stats.update_stats("Gwen", "Gwen", "2", None, "game-2", mode="Practice"))
+        self.assertEqual(player_stats.df["+/-MMR"].tolist(), [0, 0])
+        self.assertFalse(player_stats.update_stats("Gwen", "", "2", "10", "game-3", mode="Ranked"))
+
+    def test_loading_keeps_matches_that_have_a_blank_field(self):
+        """Any blank field used to drop the whole match on load, and the next save made that permanent. A column
+        added in a spreadsheet program did it to every match."""
+        import tempfile
+        from pathlib import Path
+        file = Path(tempfile.mkdtemp()).joinpath("stats.csv")
+        file.write_text("StartingHero,EndingHero,Placement,Timestamp,+/-MMR,SessionId,Mode,Notes\n"
+                        "Gwen,Gwen,1,2026-01-01,35,game-1,Ranked,\n"
+                        "Gwen,Gwen,2,2026-01-02,20,,Ranked,\n"            # no session id
+                        "Gwen,Gwen,3,2026-01-03,,game-3,Ranked,\n"        # no MMR
+                        ",Gwen,4,2026-01-04,-5,game-4,Ranked,good game\n"  # no starting hero
+                        "Gwen,Gwen,,2026-01-05,10,game-5,Ranked,\n"       # no placement: unusable
+                        "Gwen,,6,2026-01-06,10,game-6,Ranked,\n")         # no ending hero: unusable
+        with mock.patch.object(stats, "statsfile", file):
+            loaded = stats.PlayerStats()
+        self.assertEqual(loaded.df["Placement"].tolist(), [1, 2, 3, 4])
+        self.assertEqual(loaded.df["+/-MMR"].tolist(), [35, 20, 0, -5])
+        self.assertEqual(loaded.generate_stats(0, False)[0][0][:2], ["All Heroes", "4"])
+        self.assertEqual(len([row for row in loaded.get_page(1) if row[1]]), 4)
+
     def test_a_failed_save_leaves_no_temp_file_behind(self):
         player_stats = make_stats(random_matches(5))
         created = []
@@ -278,6 +308,97 @@ class UpdaterTest(unittest.TestCase):
         self.assertEqual(urlopen.call_args.kwargs["timeout"], updater.DOWNLOAD_TIMEOUT)
         self.assertEqual(destination.read_bytes(), body)
         self.assertEqual(progress[-1], (3, updater.BLOCK_SIZE, len(body)))
+
+    def test_the_installer_download_reports_each_percent_once(self):
+        def fake_update(report):
+            for block in range(1, 2001):
+                report(block, 10, 20_000)
+            return True
+        thread = updater.InstallUpdateThread()
+        seen, done = [], []
+        thread.progress.connect(lambda percent: seen.append(percent))
+        thread.done.connect(lambda started: done.append(started))
+        with mock.patch.object(updater, "self_update", fake_update):
+            thread.start()
+            self.assertTrue(thread.wait(10000))
+        app.processEvents()
+        self.assertEqual(seen, list(range(101)))
+        self.assertEqual(done, [True])
+
+    def test_a_manual_check_runs_off_the_ui_thread_and_always_answers(self):
+        import threading
+        ran_on, results = [], []
+
+        def fake_check():
+            ran_on.append(threading.current_thread())
+            return False, "", True
+        thread = updater.ManualCheckThread()
+        thread.checked.connect(lambda *result: results.append(result))
+        with mock.patch.object(updater, "check_for_update", fake_check):
+            thread.start()
+            self.assertTrue(thread.wait(10000))
+        app.processEvents()
+        self.assertEqual(results, [(False, "", True)])
+        self.assertIsNot(ran_on[0], threading.main_thread())
+
+        window = SimpleNamespace(handle_update=mock.Mock(), settings_window=None)
+        with mock.patch.object(mw.QMessageBox, "information") as message:
+            mw.SBBTracker.manual_update_checked(window, False, "", True)
+            mw.SBBTracker.manual_update_checked(window, False, "", False)
+            mw.SBBTracker.manual_update_checked(window, True, "notes", True)
+        self.assertEqual([call.args[2] for call in message.call_args_list],
+                         ["You have the latest version.",
+                          "Couldn't check for updates. Is the internet connection working?"])
+        self.assertEqual(window.handle_update.call_args_list[-1].args, (True, "notes"))
+
+    def test_installing_an_update_does_not_hold_the_window(self):
+        release = threading_event()
+        window = QWidget()
+        self.addCleanup(window.close)
+        window.update_install = None
+        window.open_github_release = mock.Mock()
+        finished = []
+        window.update_installed = lambda started: finished.append(started)
+
+        def slow_update(report):
+            report(1, 50, 100)
+            release.wait(10)
+            return False
+        with mock.patch.object(mw.paths, "os_name", "Windows"), \
+                mock.patch.object(updater, "self_update", slow_update):
+            mw.SBBTracker.install_update(window)  # returns while the download is still going
+            self.assertTrue(window.update_install.isRunning())
+            self.assertEqual(finished, [])
+            mw.SBBTracker.install_update(window)  # a second click doesn't start a second download
+            release.set()
+            self.assertTrue(window.update_install.wait(10000))
+        app.processEvents()
+        self.assertEqual(finished, [False])
+        self.assertEqual(window.download_progress.value(), 50)
+
+
+class LogSharingTest(unittest.TestCase):
+    def test_a_shared_game_is_only_its_own_part_of_the_log(self):
+        import tempfile
+        from pathlib import Path
+        from sbbtracker import log_sharing
+        ticket = "a" * 20
+        log = Path(tempfile.mkdtemp()).joinpath("Player.log")
+        log.write_text(f"start\n[RECV] [ActionConnectionInfo] SessionId:{ticket} BuildId:1\nfirst game\n"
+                       f"[RECV] [ActionConnectionInfo] SessionId:{ticket} BuildId:1\nsecond game\n"
+                       f"[RECV] [ActionConnectionInfo] SessionId:{ticket} BuildId:1\nthird game\n")
+        parts = [log_sharing.game_log(game_id, log) for game_id in (ticket, f"{ticket}-1", f"{ticket}-2")]
+        for part, own, others in zip(parts, ("first", "second", "third"),
+                                     (("second", "third"), ("first", "third"), ("first", "second"))):
+            self.assertIn(f"{own} game", part)
+            self.assertFalse(any(f"{other} game" in part for other in others))
+            self.assertNotIn(ticket, part)
+        self.assertEqual(log_sharing.game_log(f"{ticket}-3", log), "")
+
+
+def threading_event():
+    import threading
+    return threading.Event()
 
 
 if __name__ == "__main__":

@@ -46,6 +46,17 @@ def normalize_types(df: pd.DataFrame):
     return df
 
 
+def fill_blanks(df: pd.DataFrame):
+    """An empty field reads back from the file as NaN. Only a match without a placement or an ending hero is
+    unusable (normalize_types drops the former). Dropping every row with any blank lost matches for good: the next
+    save rewrote the file without them."""
+    df = df.dropna(subset=['EndingHero']).copy()
+    for column, blank in (('StartingHero', ' '), ('SessionId', ' '), ('Timestamp', "1973-01-01"),
+                          ('Mode', UNKNOWN_MODE)):
+        df[column] = df[column].fillna(blank)
+    return df
+
+
 def format_mmr(value):
     value = float(value)
     return str(int(value)) if value.is_integer() else str(round(value, 2))
@@ -145,7 +156,7 @@ class PlayerStats:
                     self.df = pd.DataFrame(columns=stats_columns)
         else:
             self.df = pd.DataFrame(columns=stats_columns)
-        self.df = normalize_types(self.df.dropna()).reset_index(drop=True)  # cleanup any weird stats
+        self.df = normalize_types(fill_blanks(self.df)).reset_index(drop=True)  # cleanup any weird stats
 
     def export(self, filepath: Path):
         self.df.to_csv(filepath, index=False)
@@ -190,8 +201,11 @@ class PlayerStats:
     def update_stats(self, starting_hero: str, ending_hero: str, placement: str, mmr_change: str, session_id: str,
                      timestamp: date = None, mode: str = UNKNOWN_MODE) -> bool:
         """Add a finished match. Returns whether it was added (False for a match already in the history)."""
-        if not self.has_match(session_id) and starting_hero and ending_hero and placement \
-                and mmr_change and session_id:
+        if mmr_change is None or mmr_change == "":
+            mmr_change = 0
+        # (the MMR change is not required: it is the number 0 when the results had no rank change, e.g. against
+        # bots, and requiring it left those games out of the history)
+        if not self.has_match(session_id) and starting_hero and ending_hero and placement and session_id:
             if timestamp is None:
                 timestamp = datetime.now()
             if ending_hero == "Big Bad Wolf":
@@ -203,7 +217,7 @@ class PlayerStats:
             session_games.add(session_id)
             self.save()
             return True
-        logging.warning("Not adding existing match!")
+        logging.warning("Not adding a match that is incomplete or already in the history")
         return False
 
     def generate_stats(self, sort_col: int, sort_asc: bool, df=None):

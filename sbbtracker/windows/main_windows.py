@@ -476,6 +476,8 @@ class SBBTracker(QMainWindow):
         self.setCentralWidget(main_widget)
         self.setMinimumSize(QSize(1200, 820))
         self.setBaseSize(QSize(1400, 900))
+        self.manual_check = None
+        self.update_install = None
         self.github_updates = updater.UpdateCheckThread()
         self.github_updates.github_update.connect(self.handle_update)
 
@@ -713,7 +715,19 @@ class SBBTracker(QMainWindow):
             logging.exception("Couldn't read patch notes file!")
 
     def manual_update_check(self):
-        self.handle_update(*updater.check_updates())
+        if self.manual_check is not None and self.manual_check.isRunning():
+            return
+        self.manual_check = updater.ManualCheckThread()
+        self.manual_check.checked.connect(self.manual_update_checked)
+        self.manual_check.start()
+
+    def manual_update_checked(self, update_avail, patch_notes, reached):
+        self.handle_update(update_avail, patch_notes)
+        if not update_avail:
+            # the banner only appears for an update: say something when there isn't one, or the button looks dead
+            QMessageBox.information(self.settings_window, tr("Updater"),
+                                    tr("You have the latest version.") if reached else
+                                    tr("Couldn't check for updates. Is the internet connection working?"))
 
     def handle_update(self, update_avail, patch_notes):
         if update_avail:
@@ -726,6 +740,8 @@ class SBBTracker(QMainWindow):
 
     def install_update(self):
         if paths.os_name == "Windows":
+            if self.update_install is not None and self.update_install.isRunning():
+                return
             dialog = QDialog(self)
             dialog.setWindowTitle(tr("Updater"))
             dialog_layout = QVBoxLayout(dialog)
@@ -733,34 +749,29 @@ class SBBTracker(QMainWindow):
             dialog_layout.addWidget(QLabel(tr("Downloading update...")))
             dialog_layout.addWidget(self.download_progress)
             dialog.show()
-            dialog.update()
+            self.update_dialog = dialog
             logging.info("Starting download...")
-            if not updater.self_update(self.handle_progress):
-                dialog.close()
-                reply = QMessageBox.warning(self, tr("Updater"),
-                                            tr("The update couldn't be downloaded or didn't pass its integrity "
-                                               "check, so it wasn't installed.") + "\n\n" +
-                                            tr("Open the releases page to download it yourself?"),
-                                            QMessageBox.Yes | QMessageBox.No)
-                if reply == QMessageBox.Yes:
-                    self.open_github_release()
-                return
-            settings.set_(settings.show_patch_notes, True)
-            self.close()
-            QApplication.quit()
+            self.update_install = updater.InstallUpdateThread()
+            self.update_install.progress.connect(self.download_progress.setValue)
+            self.update_install.done.connect(self.update_installed)
+            self.update_install.start()
         else:
             self.open_github_release()
 
-    def handle_progress(self, blocknum, blocksize, totalsize):
-
-        read_data = blocknum * blocksize
-        if totalsize > 0:
-            download_percentage = read_data * 100 / totalsize
-            logging.info(f"Download at: {download_percentage}%")
-
-            self.download_progress.setValue(min(100, int(download_percentage)))
-
-            QApplication.processEvents()
+    def update_installed(self, started):
+        self.update_dialog.close()
+        if not started:
+            reply = QMessageBox.warning(self, tr("Updater"),
+                                        tr("The update couldn't be downloaded or didn't pass its integrity "
+                                           "check, so it wasn't installed.") + "\n\n" +
+                                        tr("Open the releases page to download it yourself?"),
+                                        QMessageBox.Yes | QMessageBox.No)
+            if reply == QMessageBox.Yes:
+                self.open_github_release()
+            return
+        settings.set_(settings.show_patch_notes, True)
+        self.close()
+        QApplication.quit()
 
     def export_csv(self):
         filepath, filetype = QFileDialog.getSaveFileName(parent=None, caption='Export to .csv',

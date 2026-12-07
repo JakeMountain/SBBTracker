@@ -69,8 +69,8 @@ def game_log(game_id: str, log: Path = None) -> str:
         return ""
     # back up to the start of the line, and include the connection lines just before it (they hold the ticket)
     begin = data.rfind(b"\n", 0, starts[wanted]) + 1
-    later = [m.start() for m in _CONNECTION.finditer(data, starts[wanted] + 1)]
-    end = data.rfind(b"\n", 0, later[0]) + 1 if later else len(data)
+    later = _CONNECTION.search(data, starts[wanted] + 1)
+    end = data.rfind(b"\n", 0, later.start()) + 1 if later else len(data)
     return redact(data[begin:end].decode('utf-8', errors='replace'))
 
 
