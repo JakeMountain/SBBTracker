@@ -208,6 +208,7 @@ class MainWindowTest(unittest.TestCase):
         self.assertEqual(mw.SBBTracker.get_player_index(window, "player3"), 3)
 
     def test_match_history_sort_arrows_and_page_after_deletes(self):
+        show_practice(self)  # every match is listed, so the page arithmetic below holds
         player_stats = make_stats(random_matches(45))
         player_stats.save = lambda: None
         history = mw.MatchHistory(None, player_stats)
@@ -245,12 +246,27 @@ class StatsTest(unittest.TestCase):
         self.assertFalse(player_stats.update_stats("Gwen", "Gwen", "3", "10", "game-1", mode="Ranked"))
 
     def test_deleting_an_empty_row_of_the_history_deletes_nothing(self):
+        show_practice(self)
         player_stats = make_stats(random_matches(5))
         before = player_stats.df["SessionId"].tolist()
         player_stats.delete_entry(7, reverse=True)  # the table has 20 rows; only the first 5 hold matches
         self.assertEqual(player_stats.df["SessionId"].tolist(), before)
         player_stats.delete_entry(0, reverse=True)  # the newest match, shown first
         self.assertEqual(player_stats.df["SessionId"].tolist(), before[:-1])
+
+    def test_deleting_counts_rows_of_the_history_as_listed(self):
+        """With practice games hidden, row 0 is the newest listed match, not a hidden practice game."""
+        settings_before = settings.get(settings.track_practice)
+        self.addCleanup(settings.set_, settings.track_practice, settings_before)
+        settings.set_(settings.track_practice, False)
+        df = random_matches(4)
+        df["Mode"] = ["Ranked", "Ranked", "Ranked", stats.PRACTICE_MODE]
+        player_stats = make_stats(df)
+        player_stats.delete_entry(0, reverse=True)
+        self.assertEqual(player_stats.df["SessionId"].tolist(), ["s0", "s1", "s3"])
+        self.assertEqual(player_stats.df.index.tolist(), [0, 1, 2])  # renumbered for the All Hero Challenge
+        player_stats.delete_entry(2, reverse=True)  # past the last listed match: nothing
+        self.assertEqual(player_stats.df["SessionId"].tolist(), ["s0", "s1", "s3"])
 
     def test_a_game_without_a_rank_change_is_recorded(self):
         """The parser reports the number 0 when the results line has no Rank field. That was treated as a missing
@@ -614,9 +630,16 @@ class FetchToolTest(unittest.TestCase):
                 mock.patch.dict("os.environ", {"SBBTRACKER_LOGS_TOKEN": "t"}), \
                 mock.patch.object(tool.sys, "argv", ["fetch", str(out)]), mock.patch("builtins.print"):
             tool.main()
-        written = sorted(str(f.relative_to(out)) for f in out.rglob("*") if f.is_file())
+        written = sorted(f.relative_to(out).as_posix() for f in out.rglob("*") if f.is_file())
         self.assertEqual(written, [".last-id", f"bundle/{client}/b-1/Player.log"])
         self.assertEqual(out.joinpath(".last-id").read_text(), "4")  # the next run starts after these
+
+
+def show_practice(test):
+    """List practice games in Match History for the rest of `test`."""
+    before = settings.get(settings.track_practice)
+    test.addCleanup(settings.set_, settings.track_practice, before)
+    settings.set_(settings.track_practice, True)
 
 
 def threading_event():

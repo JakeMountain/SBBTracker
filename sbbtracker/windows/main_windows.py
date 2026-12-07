@@ -19,6 +19,7 @@ import pandas as pd
 import requests
 
 from sbbtracker import graphs, log_sharing, paths, plotting, settings, stats, updater, version
+from sbbtracker.branding import APP_TITLE
 from sbbtracker.languages import tr
 from sbbtracker.utils import hotkey
 from sbbtracker.utils.qt_utils import open_url
@@ -111,12 +112,12 @@ def get_date_range(key):
     return "1970-01-01", today.isoformat()  # a filter saved by an older version
 
 
-all_modes = tr("All Modes")
+all_modes = tr("Ranked + SBB99")
 mode_filters = [all_modes] + stats.filterable_modes
 
 
 def get_mode_filter():
-    """The game mode the stats views are filtered to (stats.ALL_MODES for every mode)."""
+    """The game mode the stats views are filtered to (stats.ALL_MODES for every mode but practice and group games)."""
     mode = settings.get(settings.mode_filter)
     return mode if mode in stats.filterable_modes else stats.ALL_MODES
 
@@ -332,13 +333,14 @@ class LogThread(QThread):
                         # a copy: the UI thread saves this while this thread keeps updating `states`
                         match_data["players"] = copy.deepcopy(states.json_friendly())
                         if bot_game:
-                            match_data["game-mode"] = "Practice"
+                            match_data["game-mode"] = stats.PRACTICE_MODE
                         elif game_mode == "SBB99":
                             match_data["game-mode"] = "SBB99"
                         elif game_mode == "Normal":
                             match_data["game-mode"] = "Ranked"
                         else:
-                            match_data["game-mode"] = "Other"
+                            # no matchmaker request and no bots: a group lobby
+                            match_data["game-mode"] = stats.GROUP_MODE
                         self.stats_update.emit(states.ids_to_heroes[current_player.playerid][0], state, session_id, match_data)
                 elif job == log_parser.JOB_HEALTHUPDATE:
                     self.health_update.emit(state)
@@ -353,7 +355,7 @@ class SBBTracker(QMainWindow):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("SBBTracker")
+        self.setWindowTitle(APP_TITLE)
         self.comps = [BoardComp(self) for _ in range(0, 8)]
         self.round_indicator = QLabel(tr("Waiting for match to start..."))
         self.round_indicator.setFont(round_font)
@@ -632,10 +634,16 @@ class SBBTracker(QMainWindow):
             self.shared_games.add(session_id)
             threading.Thread(target=log_sharing.upload_game, args=(copy.deepcopy(match_data), session_id),
                              daemon=True).start()
-        track99 = settings.get(settings.track_sbb99);
-        mode = match_data.get("game-mode", "Other") if match_data else "Other"
-        if settings.get(settings.save_stats, True) and (mode != "SBB99" or track99) and (
-                not settings.get(settings.matchmaking_only) or mode in ("Ranked", "SBB99")):
+        mode = match_data.get("game-mode", stats.GROUP_MODE) if match_data else stats.GROUP_MODE
+        if mode == "SBB99":
+            save = settings.get(settings.track_sbb99)
+        elif mode == stats.PRACTICE_MODE:
+            save = settings.get(settings.track_practice)
+        elif mode in stats.GROUP_MODES:
+            save = not settings.get(settings.matchmaking_only)
+        else:
+            save = True
+        if settings.get(settings.save_stats, True) and save:
             place = player.place if int(player.health) <= 0 else "1"
             # Reattaching reports every game in the log again. One that is already in the history (or that can't
             # be added) is not a new score, and its saved details (which hold the simulator's odds from when it

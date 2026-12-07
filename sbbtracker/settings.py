@@ -33,7 +33,7 @@ class Setting:
 
 # hidden
 filter_ = Setting("filter", "All Matches")
-mode_filter = Setting("mode-filter", "")  # "" for all modes, else Ranked / Practice / SBB99
+mode_filter = Setting("mode-filter", "")  # "" for all but practice and group games, else Ranked / Practice / SBB99 / Group
 show_patch_notes = Setting("show-patch-notes", False)
 player_id = Setting("player-id", False)
 api_key = Setting("api-key", "")
@@ -47,6 +47,7 @@ language = Setting("lang", "en")
 live_palette = Setting("live-palette", "paired")
 matchmaking_only = Setting("matchmaking-only", False)
 track_sbb99 = Setting("track-sbb99", False)
+track_practice = Setting("track-practice", False)  # games against bots
 save_stats = Setting("save-stats", True)
 #data
 upload_data = Setting("upload-data", False)  # the original tracker's sbbtracker.com upload; unused

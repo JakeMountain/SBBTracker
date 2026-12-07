@@ -81,8 +81,8 @@ class GenerateStatsTest(unittest.TestCase):
         selected = player_stats.select("2026-03-01", "2026-03-31", "Ranked")
         expected = df[(df.Timestamp >= "2026-03-01") & (df.Timestamp <= "2026-03-31") & (df.Mode == "Ranked")]
         self.assertEqual(sorted(selected.SessionId), sorted(expected.SessionId))
-        # all matches: no date filter, every mode
-        self.assertEqual(len(player_stats.select("1970-01-01", "2026-12-31")), len(df))
+        # no date filter, default mode: everything but practice (and group) games
+        self.assertEqual(len(player_stats.select("1970-01-01", "2026-12-31")), len(df[df.Mode != "Practice"]))
 
     def test_hero_stats_respect_mode(self):
         df = pd.DataFrame([
@@ -92,7 +92,9 @@ class GenerateStatsTest(unittest.TestCase):
              "+/-MMR": -40, "SessionId": "b", "Mode": "Ranked"},
         ], columns=stats.stats_columns)
         player_stats = make_stats(df)
-        self.assertEqual(player_stats.get_stats_for_hero("1970-01-01", "2026-12-31", "Gwen")[:2], (4.0, 2))
+        # the practice win doesn't count by default
+        self.assertEqual(player_stats.get_stats_for_hero("1970-01-01", "2026-12-31", "Gwen")[:2], (7.0, 1))
+        self.assertEqual(player_stats.get_stats_for_hero("1970-01-01", "2026-12-31", "Gwen", "Practice")[:2], (1, 1))
         self.assertEqual(player_stats.get_stats_for_hero("1970-01-01", "2026-12-31", "Gwen", "Ranked")[:2], (7, 1))
 
 
@@ -164,7 +166,8 @@ class AllHeroChallengeTest(unittest.TestCase):
                         settings.set_(settings.atw_strict_mode, strict_mode)
                         settings.set_(settings.atw_start_date, start_date)
                         self.assertEqual(player_stats.generate_around_the_world_stats(),
-                                         reference_around_the_world(player_stats.df, strict_mode, start_date))
+                                         reference_around_the_world(stats.counted_games(player_stats.df),
+                                                                    strict_mode, start_date))
 
     def test_attempts_count_games_up_to_the_first_win(self):
         rows = [("Gwen", 5), ("Gwen", 3), ("Mrs. Claus", 1), ("Gwen", 1), ("Gwen", 1), ("Gwen", 2)]
