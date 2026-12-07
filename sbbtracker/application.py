@@ -111,15 +111,10 @@ def main():
     logging.getLogger().addHandler(logging.StreamHandler())
     sys.excepthook = log_uncaught
     threading.excepthook = log_uncaught_in_thread
-    import matplotlib
-    matplotlib.use('QtAgg')
-    import matplotlib.pyplot as plt
+    # (matplotlib is not imported here: the main window loads it in the background once it is showing)
     from qt_material import apply_stylesheet
     from sbbtracker import stats, settings
-    from sbbtracker.windows.constants import graph_style
     from sbbtracker.windows.main_windows import SBBTracker
-
-    plt.rcParams.update(graph_style)
 
     app.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.RoundPreferFloor)
     apply_stylesheet(app, theme='dark_teal.xml')

@@ -4,6 +4,7 @@ import concurrent.futures
 import json
 import queue
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
@@ -13,7 +14,9 @@ from PySide6.QtWidgets import QApplication, QTabWidget, QWidget
 
 app = QApplication.instance() or QApplication([])
 
+import matplotlib  # noqa: E402
 import pandas as pd  # noqa: E402
+from matplotlib.figure import Figure  # noqa: E402
 from sbbbattlesim.exceptions import SBBBSCrocException  # noqa: E402
 
 from sbbtracker import graphs, settings, stats, updater  # noqa: E402
@@ -71,7 +74,7 @@ class HiddenGraphsTest(unittest.TestCase):
         self.addCleanup(live.close)
         drawn = []
         for plot in live.plots:
-            plot[2] = (lambda states, ax, palette, name=plot[2].__name__: drawn.append(name))
+            plot.draw = (lambda states, ax, palette, name=plot.draw.__name__: drawn.append(name))
         live.update_graph(live_states())
         live.redraw()
         self.assertEqual(drawn, [])  # the tab isn't showing
@@ -106,6 +109,7 @@ class HiddenGraphsTest(unittest.TestCase):
         draws = []
         for widget in heroes.heroes:
             # (count what the widget plots: matplotlib also renders a canvas by itself when it first gets a size)
+            widget.histogram.build()
             widget.histogram.ax.bar = lambda *args, widget=widget, **kwargs: draws.append(widget)
         overlay = mock.MagicMock()
         player_stats = make_stats(random_matches(60))
@@ -125,27 +129,75 @@ class HiddenGraphsTest(unittest.TestCase):
     def test_live_graphs_draw_more_players_than_the_palette_has_colors(self):
         states = live_states(players=11)
         for draw in (graphs.live_health_graph, graphs.xp_graph):
-            ax = mw.plt.Figure().subplots()
+            ax = Figure().subplots()
             draw(states, ax, "paired")
             self.assertEqual(len(ax.get_lines()), 11)
             draw(states, ax, "a palette this version doesn't have")
+
+    def test_matplotlib_is_loaded_after_the_window_is_up_not_before(self):
+        """In a fresh interpreter: building and showing the main window must not import matplotlib; it is loaded
+        in the background afterwards, and the graphs then get their canvases without being opened."""
+        import subprocess
+        import sys
+        script = """
+import sys, time
+import tests
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+from sbbtracker.windows import main_windows as mw
+window = mw.SBBTracker()
+assert "matplotlib" not in sys.modules, "matplotlib was imported while building the window"
+window.show()
+app.processEvents()
+assert "matplotlib" not in sys.modules, "matplotlib was imported before the first paint"
+graphs = [window.live_graphs, window.stats_graph] + [hero.histogram for hero in window.hero_selection.heroes]
+assert not any(graph.built for graph in graphs)
+deadline = time.time() + 60
+while not all(graph.built for graph in graphs) and time.time() < deadline:
+    app.processEvents()
+    time.sleep(0.01)
+assert all(graph.built for graph in graphs), "the graphs were not set up in the background"
+import matplotlib
+from sbbtracker.windows.constants import default_bg_color
+assert matplotlib.rcParams["axes.facecolor"] == default_bg_color, "the graph style was not applied"
+assert "matplotlib.pyplot" not in sys.modules and "seaborn" not in sys.modules and "scipy" not in sys.modules
+print("ok")
+sys.stdout.flush()
+import os
+os._exit(0)
+"""
+        result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=120,
+                                cwd=str(Path(__file__).parent.parent))
+        self.assertEqual(result.stdout.strip().splitlines()[-1:], ["ok"], result.stderr[-2000:])
+
+    def test_a_graph_opened_before_the_background_load_builds_itself(self):
+        player_stats = make_stats(random_matches(30))
+        graph = mw.StatsGraph(player_stats)
+        self.addCleanup(graph.close)
+        self.assertFalse(graph.built)
+        graph.show()
+        app.processEvents()
+        self.assertTrue(graph.built)
+        self.assertFalse(graph.stale)
+        self.assertGreater(len(graph.ax.patches) + len(graph.ax.lines), 0)  # something was drawn on it
 
     def test_graph_style_needs_no_seaborn(self):
         """seaborn was imported at start-up only to set these, and it loads all of scipy."""
         import inspect
         from sbbtracker import application
         from sbbtracker.windows.constants import default_bg_color, graph_style
-        with mw.plt.rc_context(graph_style):  # every name and value is one matplotlib accepts
-            self.assertEqual(mw.plt.rcParams["axes.facecolor"], default_bg_color)
-            self.assertTrue(mw.plt.rcParams["axes.grid"])
+        with matplotlib.rc_context(graph_style):  # every name and value is one matplotlib accepts
+            self.assertEqual(matplotlib.rcParams["axes.facecolor"], default_bg_color)
+            self.assertTrue(matplotlib.rcParams["axes.grid"])
         self.assertNotIn("seaborn", inspect.getsource(application))
 
     def test_drawing_a_graph_does_not_open_a_pyplot_figure(self):
-        before = mw.plt.get_fignums()
-        ax = mw.plt.Figure().subplots()
+        from matplotlib import pyplot
+        before = pyplot.get_fignums()
+        ax = Figure().subplots()
         figure = graphs.stats_graph(stats.normalize_types(random_matches(30)), graphs.mmr_change, ax, 25)
         self.assertIs(figure, ax.figure)
-        self.assertEqual(mw.plt.get_fignums(), before)
+        self.assertEqual(pyplot.get_fignums(), before)
 
 
 class MainWindowTest(unittest.TestCase):

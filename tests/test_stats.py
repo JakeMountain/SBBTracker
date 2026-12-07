@@ -124,7 +124,48 @@ class NewMatchTest(unittest.TestCase):
         self.assertEqual(loaded.get_page(1), player_stats.get_page(1))
 
 
+def reference_around_the_world(df, strict_mode, start_date):
+    """The per-hero filtering generate_around_the_world_stats used before, kept to check the one-pass version."""
+    winners, yet_to_win = [], []
+    heroes = sorted((h for h in asset_utils.hero_list if h['InPool'] == True), key=lambda h: h["Name"])
+    filtered_df = df[df["Timestamp"].astype(str) >= start_date]
+    for hero_dict in heroes:
+        hero = hero_dict['Name']
+        if strict_mode:
+            if hero != "Mask":
+                hero_games_df = filtered_df[(filtered_df["StartingHero"] == hero) & (filtered_df["EndingHero"] == hero)]
+            else:
+                hero_games_df = filtered_df[(filtered_df["StartingHero"] == "Mask")]
+        else:
+            hero_games_df = filtered_df[(filtered_df["StartingHero"] == hero)]
+        wins = hero_games_df[hero_games_df["Placement"] == 1]
+        if len(wins) > 0:
+            first_win_label = wins.index[0]
+            winners.append([hero, len(hero_games_df), len(wins), int(first_win_label) + 1,
+                            len(hero_games_df.loc[:first_win_label])])
+        else:
+            yet_to_win.append([hero, len(hero_games_df)])
+    return winners, yet_to_win
+
+
 class AllHeroChallengeTest(unittest.TestCase):
+    def test_matches_the_old_algorithm(self):
+        from sbbtracker import settings
+        before = dict(settings.settings_dict)
+        self.addCleanup(settings.settings_dict.update, before)
+        df = random_matches(600, seed=5)
+        df.loc[df.index % 37 == 0, "StartingHero"] = "Mask"  # Mask never ends as itself
+        df.loc[df.index % 37 == 0, "EndingHero"] = "Gwen"
+        for history in (df, df.head(3), df.head(0)):
+            player_stats = make_stats(history)
+            for strict_mode in (False, True):
+                for start_date in ("1970-01-01", "2026-06-15", "2099-01-01"):
+                    with self.subTest(matches=len(history), strict_mode=strict_mode, start_date=start_date):
+                        settings.set_(settings.atw_strict_mode, strict_mode)
+                        settings.set_(settings.atw_start_date, start_date)
+                        self.assertEqual(player_stats.generate_around_the_world_stats(),
+                                         reference_around_the_world(player_stats.df, strict_mode, start_date))
+
     def test_attempts_count_games_up_to_the_first_win(self):
         rows = [("Gwen", 5), ("Gwen", 3), ("Mrs. Claus", 1), ("Gwen", 1), ("Gwen", 1), ("Gwen", 2)]
         df = pd.DataFrame([{"StartingHero": h, "EndingHero": h, "Placement": p, "Timestamp": "2026-12-01",

@@ -14,12 +14,11 @@ from datetime import date
 from pathlib import Path
 from queue import Empty, Queue
 
-import matplotlib
 import numpy as np
 import pandas as pd
 import requests
 
-from sbbtracker import graphs, log_sharing, paths, settings, stats, updater, version
+from sbbtracker import graphs, log_sharing, paths, plotting, settings, stats, updater, version
 from sbbtracker.languages import tr
 from sbbtracker.utils import hotkey
 from sbbtracker.utils.qt_utils import open_url
@@ -28,9 +27,6 @@ from sbbtracker.windows.constants import default_bg_color, primary_color
 from sbbtracker.windows.overlays import BoardComp, OverlayWindow, StreamableMatchDisplay, StreamerOverlayWindow
 from sbbtracker.windows.settings_window import SettingsWindow
 from sbbtracker.windows.shop_display import ShopDisplay
-
-matplotlib.use('QtAgg')
-import matplotlib.pyplot as plt
 
 from PySide6.QtCore import QByteArray, QEvent, QSize, QThread, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QAction, QDesktopServices, QFont, QIcon, \
@@ -48,9 +44,6 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
-from matplotlib.ticker import MaxNLocator
-
 from sbbtracker.utils import asset_utils
 from sbbtracker.parsers import log_parser
 
@@ -478,6 +471,7 @@ class SBBTracker(QMainWindow):
         self.setBaseSize(QSize(1400, 900))
         self.manual_check = None
         self.update_install = None
+        self.graph_loader = None
         self.github_updates = updater.UpdateCheckThread()
         self.github_updates.github_update.connect(self.handle_update)
 
@@ -806,6 +800,27 @@ class SBBTracker(QMainWindow):
             logging.warning(str(e))
         self.update()
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self.graph_loader is None:
+            # The window is up: now load matplotlib, in the background, so the graphs are ready before anyone
+            # opens them without start-up waiting for it. (A moment later, so the first paint isn't competing.)
+            self.graph_loader = plotting.PreloadThread()
+            self.graph_loader.finished.connect(self.build_graphs)
+            QTimer.singleShot(50, self.graph_loader.start)
+
+    def build_graphs(self):
+        """Give each graph its canvas, one per pass through the event loop so the window stays responsive."""
+        waiting = [graph for graph in (self.live_graphs, self.stats_graph,
+                                       *(hero.histogram for hero in self.hero_selection.heroes)) if not graph.built]
+        if waiting:
+            try:
+                waiting[0].build()
+            except Exception:
+                logging.exception("Couldn't set up the graphs")
+                return
+            QTimer.singleShot(0, self.build_graphs)
+
     def changeEvent(self, event):
         super().changeEvent(event)
         if event.type() == QEvent.WindowStateChange and not self.isMinimized():
@@ -1107,26 +1122,32 @@ class AroundTheWorld(QWidget):
         self.update_to_win_table()
 
 
+class GraphPlot:
+    """One live graph: the tab page it sits on, what draws it, whether it is behind the latest player updates, and
+    its canvas and axes, which don't exist until matplotlib has been loaded (see sbbtracker.plotting)."""
+    def __init__(self, page, draw):
+        self.page = page
+        self.draw = draw
+        self.stale = False
+        self.canvas = self.ax = None
+
+
 class LiveGraphs(QWidget):
     def __init__(self):
         super().__init__()
         self.layout = QVBoxLayout(self)
         self.user_palette = settings.get(settings.live_palette)
         self.states = None
-
-        self.health_canvas = FigureCanvasQTAgg(plt.Figure(figsize=(13.5, 18)))
-        self.xp_canvas = FigureCanvasQTAgg(plt.Figure(figsize=(13.5, 18)))
-        self.health_ax = self.health_canvas.figure.subplots()
-        self.xp_ax = self.xp_canvas.figure.subplots()
+        self.built = False
 
         graphs_tabs = QTabWidget(self)
-        graphs_tabs.addTab(self.health_canvas, tr("Health Graph"))
-        graphs_tabs.addTab(self.xp_canvas, tr("XP Graph"))
+        self.plots = []
+        for title, draw in ((tr("Health Graph"), graphs.live_health_graph), (tr("XP Graph"), graphs.xp_graph)):
+            page = QWidget()
+            QVBoxLayout(page).setContentsMargins(0, 0, 0, 0)
+            graphs_tabs.addTab(page, title)
+            self.plots.append(GraphPlot(page, draw))
         self.layout.addWidget(graphs_tabs)
-
-        # canvas, its axes, what draws it, and whether it is behind the latest player updates
-        self.plots = [[self.health_canvas, self.health_ax, graphs.live_health_graph, False],
-                      [self.xp_canvas, self.xp_ax, graphs.xp_graph, False]]
         graphs_tabs.currentChanged.connect(self.draw_when_shown)
 
         # Redrawing is slow, and catching up on a game from the log sends hundreds of updates at once:
@@ -1140,11 +1161,20 @@ class LiveGraphs(QWidget):
         self.user_palette = palette
         self.update_graph()
 
+    def build(self):
+        """Create the canvases. The main window calls this once matplotlib has loaded in the background; a graph
+        that has to be drawn before then calls it itself, and waits for the import."""
+        if not self.built:
+            for plot in self.plots:
+                plot.canvas, plot.ax = plotting.new_canvas(figsize=(13.5, 18))
+                plot.page.layout().addWidget(plot.canvas)
+            self.built = True
+
     def update_graph(self, states: graphs.LivePlayerStates = None):
         if states:
             self.states = states
         for plot in self.plots:
-            plot[3] = True
+            plot.stale = True
         if not self.redraw_timer.isActive():
             self.redraw_timer.start()
 
@@ -1155,14 +1185,14 @@ class LiveGraphs(QWidget):
         if not self.states or self.window().isMinimized():
             return
         for plot in self.plots:
-            canvas, ax, draw, stale = plot
-            if not stale or not canvas.isVisible():
+            if not plot.stale or not plot.page.isVisible():
                 continue
+            self.build()
             try:
-                ax.cla()
-                draw(self.states, ax, self.user_palette)
-                canvas.draw_idle()
-                plot[3] = False
+                plot.ax.cla()
+                plot.draw(self.states, plot.ax, self.user_palette)
+                plot.canvas.draw_idle()
+                plot.stale = False
             except (IndexError, KeyError, ValueError, RuntimeError) as e:
                 # the log thread changed the states mid-draw (a new game starting); the next update redraws
                 logging.debug(f"Skipped a graph update: {e!r}")
@@ -1184,8 +1214,7 @@ class StatsGraph(QWidget):
 
         self.figure = None
         self.stale = False
-        self.canvas = FigureCanvasQTAgg(plt.Figure(figsize=(13.5, 18)))
-        self.ax = self.canvas.figure.subplots()
+        self.canvas = self.ax = None  # made by build(), once matplotlib is loaded
 
         self.graph_selection = QComboBox()
         self.graph_selection.setMaximumWidth(200)
@@ -1209,9 +1238,20 @@ class StatsGraph(QWidget):
         combo_layout.addWidget(self.mmr_range, alignment=Qt.AlignLeft)
         combo_layout.addStretch()
         self.layout.addLayout(combo_layout)
-        self.layout.addWidget(self.canvas)
+        self.layout.addStretch()  # under the selectors, where the canvas goes
 
         self.update_graph()
+
+    @property
+    def built(self):
+        return self.canvas is not None
+
+    def build(self):
+        """Create the canvas (see LiveGraphs.build)."""
+        if self.canvas is None:
+            self.canvas, self.ax = plotting.new_canvas(figsize=(13.5, 18))
+            self.layout.takeAt(self.layout.count() - 1)  # the stretch that held its place
+            self.layout.addWidget(self.canvas)
 
     def update_graph(self):
         self.selection = self.graph_selection.currentText()
@@ -1223,6 +1263,7 @@ class StatsGraph(QWidget):
             self.stale = True
             return
         self.stale = False
+        self.build()
         self.ax.cla()
         df = self.player_stats.select("1970-01-01", date.today().isoformat(), get_mode_filter())
         self.figure = graphs.stats_graph(df, self.selection, self.ax, self.range)
@@ -1325,11 +1366,19 @@ class HistogramWidget(QWidget):
         self.figure = None
         self.series = None
         self.stale = False
-        # constrained layout keeps the title and tick labels inside the small widget at any size
-        self.canvas = FigureCanvasQTAgg(plt.Figure(figsize=(3, 2.5), constrained_layout=True))
-        self.ax = self.canvas.figure.subplots()
-        layout = QVBoxLayout(self)
-        layout.addWidget(self.canvas)
+        self.canvas = self.ax = None  # made by build(), once matplotlib is loaded
+        QVBoxLayout(self)
+
+    @property
+    def built(self):
+        return self.canvas is not None
+
+    def build(self):
+        """Create the canvas (see LiveGraphs.build)."""
+        if self.canvas is None:
+            # constrained layout keeps the title and tick labels inside the small widget at any size
+            self.canvas, self.ax = plotting.new_canvas(figsize=(3, 2.5), constrained_layout=True)
+            self.layout().addWidget(self.canvas)
 
     def draw_hist(self, series):
         self.series = series
@@ -1339,13 +1388,14 @@ class HistogramWidget(QWidget):
             self.stale = True
             return
         self.stale = False
+        self.build()
         self.ax.cla()
         counts = series[0]
         self.ax.bar(np.arange(1,9), counts, width=1)
         self.ax.set_xticks(np.arange(1,9))
         # counts of games: whole numbers from 0, even when this hero has no games yet
         self.ax.set_ylim(0, max(1, max(counts, default=0)))
-        self.ax.yaxis.set_major_locator(MaxNLocator(integer=True))
+        self.ax.yaxis.set_major_locator(plotting.load().MaxNLocator(integer=True))
         self.ax.set_title(tr("Placements"))
         self.canvas.draw()
 

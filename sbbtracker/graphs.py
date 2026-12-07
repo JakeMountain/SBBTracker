@@ -1,15 +1,13 @@
 import json
 from collections import defaultdict
 
-import matplotlib
 import numpy as np
 import pandas as pd
 
 from sbbtracker.languages import tr
 
-matplotlib.use("QtAgg")
-from matplotlib import pyplot as plt
-from matplotlib.ticker import MaxNLocator
+# matplotlib is imported inside the functions that draw: this module is imported at start-up (for LivePlayerStates
+# and the graph names), and matplotlib is loaded after the window is up (sbbtracker.plotting).
 
 matches_per_hero = tr("Matches per Hero")
 mmr_change = tr("MMR Graph")
@@ -84,6 +82,7 @@ def palette_colors(palette):
 
 
 def live_health_graph(states: LivePlayerStates, ax, palette):
+    from matplotlib.ticker import MaxNLocator
     # the log thread may be resetting these states for a new game while we draw: skip players with no data yet
     players = [player for player in states.get_ids() if states.get_healths(player)]
     last_values = [list(states.get_healths(player).values())[-1] for player in players]
@@ -112,6 +111,7 @@ def live_health_graph(states: LivePlayerStates, ax, palette):
 
 
 def xp_graph(states: LivePlayerStates, ax, palette):
+    from matplotlib.ticker import MaxNLocator
     players = [player for player in states.get_ids() if states.get_fractional_xps(player)]
     last_values = [list(states.get_fractional_xps(player).values())[-1] for player in players]
     colors = palette_colors(palette)
@@ -172,6 +172,7 @@ def mmr_graph(df: pd.DataFrame, ax, mmr_range):
 
 
 def placement_distribution_graph(df: pd.DataFrame, ax):
+    from matplotlib.ticker import MaxNLocator
     placements = pd.to_numeric(df["Placement"], errors='coerce').dropna().astype(int)
     counts = [int((placements == place).sum()) for place in range(1, 9)]
     colors = ['#9FD4A3' if place <= 4 else '#e3365c' for place in range(1, 9)]
@@ -192,6 +193,7 @@ def placement_distribution_graph(df: pd.DataFrame, ax):
 def rolling_placement_graph(df: pd.DataFrame, ax, window=25):
     """Average placement over the last `window` games, after each game: like HDT's trend lines, it shows
     whether you're improving without one bad game dominating."""
+    from matplotlib.ticker import MaxNLocator
     placements = pd.to_numeric(df["Placement"], errors='coerce').dropna().astype(int).reset_index(drop=True)
     if len(placements) == 0:
         ax.set_title(tr("No games yet"))

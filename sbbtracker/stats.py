@@ -275,30 +275,30 @@ class PlayerStats:
         heroes.sort(key = lambda x:x["Name"])
 
         # Filter to relevant timeframe
-        filtered_df = df[df["Timestamp"].astype(str) >= start_date]
+        games = df[df["Timestamp"].astype(str) >= start_date]
+        if strict_mode:
+            # the hero has to be kept to the end (Mask can't be: it always becomes another hero)
+            games = games[(games["StartingHero"] == games["EndingHero"]) | (games["StartingHero"] == "Mask")]
+        # One pass over the history, rather than several filters of it per hero: with ~50 heroes that was the
+        # slowest step of building the main window, and it runs again at every hero pick and game end.
+        placements_by_hero = {hero: placements
+                              for hero, placements in games.groupby("StartingHero", sort=False)["Placement"]}
 
         for hero_dict in heroes:
             hero = hero_dict['Name']
-            if strict_mode:
-                if hero != "Mask":
-                    hero_games_df = filtered_df[
-                    ((filtered_df["StartingHero"] == hero) & (filtered_df["EndingHero"] == hero))]
-                else:
-                    hero_games_df = filtered_df[(filtered_df["StartingHero"] == "Mask")]
+            placements = placements_by_hero.get(hero)
+            if placements is None:
+                yet_to_win.append([hero, 0])
+                continue
+            won = placements.to_numpy() == 1
+            wins = int(won.sum())
+            if wins:
+                first = int(won.argmax())  # position of the first win among this hero's games
+                first_win = int(placements.index[first]) + 1  # the game's number in the whole match history
+                winners.append([hero, len(placements), wins, first_win, first + 1])
             else:
-                hero_games_df = filtered_df[
-                    (filtered_df["StartingHero"] == hero)]
-            
-            
-            wins = hero_games_df[hero_games_df["Placement"] == 1]
-            if len(wins) > 0:
-                first_win_label = wins.index[0]
-                first_win = int(first_win_label) + 1  # the game's number in the whole match history
-                attempts = len(hero_games_df.loc[:first_win_label])  # this hero's games up to and including it
-                winners.append([hero, len(hero_games_df), len(wins), first_win, attempts])
-            else:
-                yet_to_win.append([hero, len(hero_games_df)])
-        
+                yet_to_win.append([hero, len(placements)])
+
         #winners_df = pd.DataFrame(winners, columns = ['Hero', 'Total Plays', 'Wins', 'First Win', 'Attempts'])
         #yet_to_win_df = pd.DataFrame(yet_to_win, columns = ['Hero', 'Attempts'])
 
