@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import shutil
 from tempfile import NamedTemporaryFile
 
@@ -12,7 +13,10 @@ def load():
     if settings_file.exists():
         try:
             with open(settings_file, "r") as json_file:
-                return json.load(json_file)
+                loaded = json.load(json_file)
+            if isinstance(loaded, dict):
+                return loaded
+            logging.error("The settings file doesn't hold settings; using the defaults")
         except Exception as e:
             logging.error("Couldn't load settings file!")
             logging.error(str(e))
@@ -117,3 +121,9 @@ def save():
     except Exception as e:
         logging.error("Couldn't save settings correctly")
         logging.error(str(e))
+    finally:
+        if os.path.exists(temp_name):  # not moved into place: don't leave it in the temp folder
+            try:
+                os.remove(temp_name)
+            except OSError:
+                pass

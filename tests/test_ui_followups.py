@@ -44,7 +44,7 @@ class InstallerChecksumTest(unittest.TestCase):
             Path(destination).write_bytes(installer)
         with mock.patch.dict("os.environ", {"LOCALAPPDATA": folder}), \
                 mock.patch.object(updater.requests, "get") as get, \
-                mock.patch.object(updater, "urlretrieve", fake_download), \
+                mock.patch.object(updater, "download", fake_download), \
                 mock.patch.object(updater.subprocess, "Popen") as popen:
             Path(folder, "Temp").mkdir()
             get.return_value.json.return_value = release

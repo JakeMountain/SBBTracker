@@ -6,7 +6,7 @@ import subprocess
 import platform
 import time
 from pathlib import Path
-from urllib.request import urlretrieve
+from urllib.request import urlopen
 
 import requests
 from PySide6.QtCore import QObject, QThread, Signal
@@ -21,15 +21,17 @@ latest_release_url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/lates
 
 
 def check_updates():
-    r = requests.get(latest_release_url, timeout=15)
     try:
+        # (inside the try: with no network this raised, which ended the update thread for the session and made
+        # the "Check for Updates" button do nothing)
+        r = requests.get(latest_release_url, timeout=15)
         response = json.loads(r.text)
         tag = response["tag_name"]
         current_version = __version__.replace("v", "")
         update_available = vs.parse(tag) > vs.parse(current_version)
-        return update_available, response["body"]
-    except:
-        logging.error("Couldn't parse github update")
+        return update_available, response.get("body") or ""
+    except Exception as e:
+        logging.error(f"Couldn't check github for an update: {e!r}")
         return False, "Couldn't get patch notes"
 
 
@@ -42,6 +44,25 @@ def sha256_of(path: Path) -> str:
         for chunk in iter(lambda: file.read(1 << 20), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+DOWNLOAD_TIMEOUT = 30  # seconds without any data before giving up
+BLOCK_SIZE = 1 << 16
+
+
+def download(url: str, destination: Path, progress_handler):
+    """urlretrieve with a timeout: it runs on the UI thread, and a connection that stalled froze the tracker for
+    good. `progress_handler` is called like urlretrieve's reporthook: (blocks so far, block size, total size)."""
+    with urlopen(url, timeout=DOWNLOAD_TIMEOUT) as response, open(destination, "wb") as file:
+        total = int(response.headers.get("Content-Length") or -1)
+        blocks = 0
+        while True:
+            block = response.read(BLOCK_SIZE)
+            if not block:
+                break
+            file.write(block)
+            blocks += 1
+            progress_handler(blocks, BLOCK_SIZE, total)
 
 
 def self_update(progress_handler) -> bool:
@@ -62,7 +83,7 @@ def self_update(progress_handler) -> bool:
             return False
         download_folder = Path('/tmp') if os_name == "Linux" else Path(os.environ["LOCALAPPDATA"]).joinpath("Temp")
         destination = download_folder.joinpath(INSTALLER)
-        urlretrieve(asset["browser_download_url"], destination, progress_handler)
+        download(asset["browser_download_url"], destination, progress_handler)
         actual = sha256_of(destination)
         if actual != expected[len("sha256:"):]:
             logging.error(f"Installer checksum mismatch: expected {expected}, got sha256:{actual}; not installing it")
@@ -85,8 +106,11 @@ class UpdateCheckThread(QThread):
 
     def run(self):
         while True:
-            update_available, release_notes = check_updates()
-            if update_available:
-                self.github_update.emit(update_available, release_notes)
+            try:
+                update_available, release_notes = check_updates()
+                if update_available:
+                    self.github_update.emit(update_available, release_notes)
+            except Exception:
+                logging.exception("Update check failed")
             time.sleep(7200)  # Check for updates every 2 hours
 

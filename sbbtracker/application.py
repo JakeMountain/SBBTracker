@@ -2,6 +2,7 @@ import logging
 import multiprocessing
 import os
 import sys
+import threading
 from pathlib import Path
 
 # Keep module-level imports light: simulator worker processes re-run this module's top level when they
@@ -27,6 +28,30 @@ The tracker follows along automatically by reading the game's log.</p>
 <p><b>In this window:</b> last-seen boards, live health graphs, hero pick stats and your match history.</p>
 <p>The overlay and simulator can be switched off in Settings &rarr; Overlay.
 Your stats are stored locally in %APPDATA%\\SBBTracker.</p>"""
+
+
+MAX_LOGGED_UNCAUGHT = 100
+_uncaught = 0
+
+
+def log_uncaught(exc_type, exc, traceback, where=""):
+    """Write an exception nothing caught to sbbtracker.log. The installed tracker has no console, so an error in a Qt
+    slot or on a worker thread used to vanish: the feature just stopped working, with nothing to send in a bug
+    report. Capped, because an error in something that runs on every update repeats without end."""
+    global _uncaught
+    if issubclass(exc_type, KeyboardInterrupt):
+        sys.__excepthook__(exc_type, exc, traceback)
+        return
+    _uncaught += 1
+    if _uncaught <= MAX_LOGGED_UNCAUGHT:
+        logging.error(f"Uncaught exception{where}", exc_info=(exc_type, exc, traceback))
+        if _uncaught == MAX_LOGGED_UNCAUGHT:
+            logging.error("Not logging any more uncaught exceptions")
+
+
+def log_uncaught_in_thread(args):
+    name = args.thread.name if args.thread is not None else "a finished thread"
+    log_uncaught(args.exc_type, args.exc_value, args.exc_traceback, where=f" on thread {name}")
 
 
 def focus_running_instance():
@@ -84,6 +109,8 @@ def main():
     logging.basicConfig(filename=paths.sbbtracker_folder.joinpath("sbbtracker.log"), filemode="w",
                         format='%(name)s - %(levelname)s - %(message)s', level=logging.WARNING)
     logging.getLogger().addHandler(logging.StreamHandler())
+    sys.excepthook = log_uncaught
+    threading.excepthook = log_uncaught_in_thread
     import matplotlib
     matplotlib.use('QtAgg')
     import matplotlib.pyplot as plt

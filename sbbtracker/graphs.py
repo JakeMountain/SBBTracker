@@ -79,11 +79,15 @@ class LivePlayerStates:
 # live graphs
 
 
+def palette_colors(palette):
+    return color_palettes.get(palette) or color_palettes['paired']
+
+
 def live_health_graph(states: LivePlayerStates, ax, palette):
     # the log thread may be resetting these states for a new game while we draw: skip players with no data yet
     players = [player for player in states.get_ids() if states.get_healths(player)]
     last_values = [list(states.get_healths(player).values())[-1] for player in players]
-    colors = color_palettes[palette]
+    colors = palette_colors(palette)
 
     idx = np.argsort(np.array(last_values))[::-1]
     players = np.array(players)[idx]
@@ -95,7 +99,8 @@ def live_health_graph(states: LivePlayerStates, ax, palette):
 
         last_health = y[-1]
         opacity = 1 if last_health > 0 else .2
-        ax.plot(x, y, label=states.get_hero(player), alpha=opacity, color=colors[index], linewidth=3.0)
+        # (a lobby with more players than the palette has colors goes around again, rather than not drawing at all)
+        ax.plot(x, y, label=states.get_hero(player), alpha=opacity, color=colors[index % len(colors)], linewidth=3.0)
         ax.annotate(y[-1], (x[-1], y[-1]))
     ax.legend(framealpha=1, labelcolor=colors)
     ax.set_xlabel("Turn")
@@ -103,13 +108,13 @@ def live_health_graph(states: LivePlayerStates, ax, palette):
     ax.xaxis.set_major_locator(MaxNLocator(integer=True))
     ax.yaxis.set_major_locator(MaxNLocator(integer=True))
 
-    return plt.gcf()
+    return ax.figure
 
 
 def xp_graph(states: LivePlayerStates, ax, palette):
     players = [player for player in states.get_ids() if states.get_fractional_xps(player)]
     last_values = [list(states.get_fractional_xps(player).values())[-1] for player in players]
-    colors = color_palettes[palette]
+    colors = palette_colors(palette)
 
     idx = np.argsort(np.array(last_values))[::-1]
     players = np.array(players)[idx]
@@ -120,14 +125,14 @@ def xp_graph(states: LivePlayerStates, ax, palette):
         x = list(xps.keys())[0:13]  # filtering only the fist 13 rounds because nothing beyond 6.0 matters
         y = list(xps.values())[0:13]
 
-        ax.plot(x, y, label=states.get_hero(player), color=colors[index], linewidth=3.0)
+        ax.plot(x, y, label=states.get_hero(player), color=colors[index % len(colors)], linewidth=3.0)
         ax.annotate(float(display_xps[-1]), (x[-1], y[-1]))
     ax.legend(framealpha=1, labelcolor=colors)
     ax.set_xlabel("Turn")
     ax.set_ylabel("XP")
     ax.xaxis.set_major_locator(MaxNLocator(integer=True))
     ax.yaxis.set_major_locator(MaxNLocator(integer=True))
-    return plt.gcf()
+    return ax.figure
 
 # static graphs
 
@@ -149,7 +154,7 @@ def hero_freq_graph(df: pd.DataFrame, ax):
             # ax.set_xticks(ind)
             ax.set_title("Matches per Hero")
 
-    return plt.gcf()
+    return ax.figure
 
 
 def mmr_graph(df: pd.DataFrame, ax, mmr_range):
@@ -163,7 +168,7 @@ def mmr_graph(df: pd.DataFrame, ax, mmr_range):
     ax.set_title(tr("Cumulative MMR over last {0} games").format(mmr_range))
     # ax.set_xticks(range(1, 21))
 
-    return plt.gcf()
+    return ax.figure
 
 
 def placement_distribution_graph(df: pd.DataFrame, ax):
@@ -181,7 +186,7 @@ def placement_distribution_graph(df: pd.DataFrame, ax):
             len(placements), placements.mean(), top4, counts[0]))
     else:
         ax.set_title(tr("No games yet"))
-    return plt.gcf()
+    return ax.figure
 
 
 def rolling_placement_graph(df: pd.DataFrame, ax, window=25):
@@ -190,7 +195,7 @@ def rolling_placement_graph(df: pd.DataFrame, ax, window=25):
     placements = pd.to_numeric(df["Placement"], errors='coerce').dropna().astype(int).reset_index(drop=True)
     if len(placements) == 0:
         ax.set_title(tr("No games yet"))
-        return plt.gcf()
+        return ax.figure
     rolling = placements.rolling(window, min_periods=1).mean()
     games = range(1, len(placements) + 1)
     ax.scatter(games, placements, s=30, color='#dddddd', alpha=.8, label=tr("Placement"))
@@ -202,7 +207,7 @@ def rolling_placement_graph(df: pd.DataFrame, ax, window=25):
     ax.set_xlabel(tr("Games"))
     ax.set_ylabel(tr("Placement"))
     ax.legend(framealpha=1)
-    return plt.gcf()
+    return ax.figure
 
 
 def stats_graph(df: pd.DataFrame, graph_type: str, ax, mmr_range=25):

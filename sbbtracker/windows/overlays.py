@@ -274,7 +274,8 @@ class OverlayWindow(QMainWindow):
         self.comp_widget.move(0, max(0, self.sbb_rect.height() - self.comp_widget.height()))
 
     def set_rect(self, left, top, right, bottom, dpi):
-        self.dpi_scale = 1 / round(dpi / 96 - .24)  # round .75 and up to nearest int
+        # round .75 and up to nearest int; never below 1 (a DPI of 0, from a window that just closed, divided by zero)
+        self.dpi_scale = 1 / max(1, round(dpi / 96 - .24))
         if settings.get(settings.disable_scaling):
             # Windows 8 scaling is different and I don't want to deal with it
             self.dpi_scale = 1
@@ -437,6 +438,7 @@ class StreamerOverlayWindow(OverlayWindow):
 
 class OverlayBoardComp(BoardComp):
     scaled_treasures = {}  # pixmap cacheKey -> 90% scaled copy, shared by all overlay boards
+    MAX_SCALED_TREASURES = 128
     def __init__(self, parent):
         super().__init__(parent)
         self.xps = []
@@ -473,6 +475,10 @@ class OverlayBoardComp(BoardComp):
         key = pixmap.cacheKey()
         scaled_pixmap = self.scaled_treasures.get(key)
         if scaled_pixmap is None:
+            # The card art cache drops pixmaps it hasn't used lately, and one that is loaded again has a new
+            # cacheKey: without a limit, this dict kept a scaled copy for every key it had ever seen.
+            if len(self.scaled_treasures) >= self.MAX_SCALED_TREASURES:
+                self.scaled_treasures.clear()
             scaled_pixmap = self.scaled_treasures[key] = pixmap.scaled(pixmap.size() * .9)
         super().draw_treasure(painter, location, scaled_pixmap)
 
@@ -480,9 +486,14 @@ class OverlayBoardComp(BoardComp):
     def paintEvent(self, event):
         super().paintEvent(event)
         painter = QPainter(self)
-        painter.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
-        painter.scale(self.scale, self.scale)
-        self.draw_history(painter)
+        try:
+            painter.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
+            painter.scale(self.scale, self.scale)
+            self.draw_history(painter)
+        except Exception:
+            self.log_paint_error("the health and XP history")
+        finally:
+            painter.end()
 
 
 class SimStatWidget(QFrame):
@@ -754,8 +765,8 @@ class AdvSimulatorStats(MovableWidget):
             if i >= len(self.widgets):  # more stats than rows: the rest are dropped
                 break
             widget, name_label, stat_label = self.widgets[i]
-            name_label.setText(name)
-            stat_label.setText(stat)
+            name_label.setText(str(name))
+            stat_label.setText(str(stat))
             widget.setVisible(True)
         #     widget.adjustSize()
         self.background.adjustSize()

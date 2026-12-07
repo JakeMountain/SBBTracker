@@ -161,7 +161,13 @@ class PlayerStats:
             if set(stats_columns).issubset(df.columns):
                 shutil.move(temp_name, statsfile)
         except:
-            logging.exception("Couldn't save settings correctly")
+            logging.exception("Couldn't save stats correctly")
+        finally:
+            if os.path.exists(temp_name):  # not moved into place: don't leave a copy per game in the temp folder
+                try:
+                    os.remove(temp_name)
+                except OSError:
+                    pass
 
     def delete(self):
         self.df = pd.DataFrame(columns=stats_columns)
@@ -178,9 +184,13 @@ class PlayerStats:
         match_stats += padding
         return match_stats
 
+    def has_match(self, session_id: str) -> bool:
+        return session_id in self.df['SessionId'].values
+
     def update_stats(self, starting_hero: str, ending_hero: str, placement: str, mmr_change: str, session_id: str,
-                     timestamp: date = None, mode: str = UNKNOWN_MODE):
-        if session_id not in self.df['SessionId'].values and starting_hero and ending_hero and placement \
+                     timestamp: date = None, mode: str = UNKNOWN_MODE) -> bool:
+        """Add a finished match. Returns whether it was added (False for a match already in the history)."""
+        if not self.has_match(session_id) and starting_hero and ending_hero and placement \
                 and mmr_change and session_id:
             if timestamp is None:
                 timestamp = datetime.now()
@@ -192,8 +202,9 @@ class PlayerStats:
             self.df = normalize_types(pd.concat([self.df, row], ignore_index=True))
             session_games.add(session_id)
             self.save()
-        else:
-            logging.warning("Not adding existing match!")
+            return True
+        logging.warning("Not adding existing match!")
+        return False
 
     def generate_stats(self, sort_col: int, sort_asc: bool, df=None):
         """Per-hero rows (by starting hero, then by ending hero), each list headed by an "All Heroes" row.
@@ -304,6 +315,8 @@ class PlayerStats:
 
     def delete_entry(self, row, reverse=False):
         index = len(self.df.index) - row - 1 if reverse else row
+        if not 0 <= index < len(self.df.index):
+            return  # an empty row of the table: a negative index would delete a match from the other end
         self.df = self.df.drop(self.df.index[index])
 
     def import_matches(self, progress_handler=None):
