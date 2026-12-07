@@ -100,6 +100,28 @@ class HiddenGraphsTest(unittest.TestCase):
             graph.update_graph()
             self.assertEqual(draw.call_count, 2)
 
+    def test_hero_pick_histograms_wait_until_they_are_shown(self):
+        heroes = mw.HeroSelection(None)
+        self.addCleanup(heroes.close)
+        draws = []
+        for widget in heroes.heroes:
+            # (count what the widget plots: matplotlib also renders a canvas by itself when it first gets a size)
+            widget.histogram.ax.bar = lambda *args, widget=widget, **kwargs: draws.append(widget)
+        overlay = mock.MagicMock()
+        player_stats = make_stats(random_matches(60))
+        heroes.update_heroes(["SBB_HERO_GWEN", "SBB_HERO_MERLIN", "SBB_HERO_MORDRED", "SBB_HERO_MUERTE"],
+                             player_stats, overlay)
+        self.assertEqual(draws, [])  # another tab is open: nothing is rendered
+        self.assertEqual(overlay.update_hero_rates.call_count, 4)  # the overlay still gets its numbers
+        heroes.show()
+        app.processEvents()
+        self.assertEqual(len(draws), 4)
+        heroes.draw_when_shown()  # e.g. the window restored again: nothing new to draw
+        app.processEvents()
+        self.assertEqual(len(draws), 4)
+        heroes.update_heroes(["SBB_HERO_GWEN"], player_stats, overlay)
+        self.assertEqual(len(draws), 5)  # visible: drawn right away
+
     def test_live_graphs_draw_more_players_than_the_palette_has_colors(self):
         states = live_states(players=11)
         for draw in (graphs.live_health_graph, graphs.xp_graph):
@@ -122,6 +144,24 @@ class MainWindowTest(unittest.TestCase):
         indexes = [mw.SBBTracker.get_player_index(window, f"player{i}") for i in range(10)]
         self.assertEqual(indexes, [0, 1, 2, 3, 4, 5, 6, 7, None, None])
         self.assertEqual(mw.SBBTracker.get_player_index(window, "player3"), 3)
+
+    def test_match_history_sort_arrows_and_page_after_deletes(self):
+        player_stats = make_stats(random_matches(45))
+        player_stats.save = lambda: None
+        history = mw.MatchHistory(None, player_stats)
+        self.addCleanup(history.close)
+        history.sort_stats(1)
+        self.assertEqual(history.stats_table.horizontalHeaderItem(1).text(), "# Matches\u25b2")
+        history.sort_stats(1)
+        self.assertEqual(history.stats_table.horizontalHeaderItem(1).text(), "# Matches\u25bc")
+        history.page_up()
+        history.page_up()
+        self.assertEqual(history.page, 3)
+        for _ in range(5):
+            player_stats.delete_entry(0)
+        history.update_history_table()  # 40 matches left: the third page no longer exists
+        self.assertEqual(history.page, 2)
+        self.assertIn("2 of 2", history.page_indicator.text())
 
     def test_all_hero_challenge_tables_follow_their_lists(self):
         player_stats = make_stats(pd.DataFrame(columns=stats.stats_columns))

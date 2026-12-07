@@ -810,7 +810,8 @@ class SBBTracker(QMainWindow):
         super().changeEvent(event)
         if event.type() == QEvent.WindowStateChange and not self.isMinimized():
             # back from the taskbar: draw the graphs that were left alone while nobody could see them
-            for graph in (getattr(self, "live_graphs", None), getattr(self, "stats_graph", None)):
+            for graph in (getattr(self, "live_graphs", None), getattr(self, "stats_graph", None),
+                          getattr(self, "hero_selection", None)):
                 if graph is not None:
                     graph.draw_when_shown()
 
@@ -969,6 +970,8 @@ QTabBar::tab:right{
         self.update_history_table()
 
     def update_history_table(self):
+        # deleting matches can leave this page past the last one
+        self.page = max(1, min(self.page, self.player_stats.get_num_pages()))
         history = self.player_stats.get_page(self.page)
         update_table(self.match_history_table, history)
         start_num = (self.page - 1) * stats.stats_per_page + 1
@@ -998,11 +1001,11 @@ QTabBar::tab:right{
         self.parent.stats_graph.update_graph()
 
     def sort_stats(self, index: int):
-        # â–¼ â–²
+        # ▼ ▲
         self.sort_asc = (self.sort_col == index) and (not self.sort_asc)
         self.sort_col = index
-        headings = stats.headings.copy()
-        headings[index] = headings[index] + ("â–¼" if self.sort_asc else "â–²")
+        headings = [tr(heading) for heading in stats.headings]  # (untranslated, the columns went back to English)
+        headings[index] = headings[index] + ("▼" if self.sort_asc else "▲")
         self.stats_table.setHorizontalHeaderLabels(headings)
         self.update_stats_table()
 
@@ -1080,11 +1083,11 @@ class AroundTheWorld(QWidget):
 
     def sort_winner_table(self, index: int):
         self.winner_list, self.to_win_list = self.player_stats.generate_around_the_world_stats()
-        # â–¼ â–²
+        # ▼ ▲
         self.winner_table_sort_asc = (self.winner_table_sort_col == index) and (not self.winner_table_sort_asc)
         self.winner_table_sort_col = index
         headings = self.winner_table_headings.copy()
-        headings[index] = headings[index] + ("â–¼" if self.winner_table_sort_asc else "â–²")
+        headings[index] = headings[index] + ("▼" if self.winner_table_sort_asc else "▲")
         self.winner_table.setHorizontalHeaderLabels(headings)
 
         self.winner_list.sort(key = lambda x:x[self.winner_table_sort_col], reverse = self.winner_table_sort_asc)
@@ -1092,11 +1095,11 @@ class AroundTheWorld(QWidget):
         self.update_winner_table()
     
     def sort_to_win_table(self, index: int):
-        # â–¼ â–²
+        # ▼ ▲
         self.to_win_table_sort_asc = (self.to_win_table_sort_col == index) and (not self.to_win_table_sort_asc)
         self.to_win_table_sort_col = index
         headings = self.to_win_table_headings.copy()
-        headings[index] = headings[index] + ("â–¼" if self.to_win_table_sort_asc else "â–²")
+        headings[index] = headings[index] + ("▼" if self.to_win_table_sort_asc else "▲")
         self.to_win_table.setHorizontalHeaderLabels(headings)
 
         self.to_win_list.sort(key = lambda x:x[self.to_win_table_sort_col], reverse = self.to_win_table_sort_asc)
@@ -1272,6 +1275,10 @@ class HeroSelection(QWidget):
             overlay.update_hero_rates(i, placement, matches, win_status)
         overlay.update_data_url(hero_names)
 
+    def draw_when_shown(self):
+        for widget in self.heroes:
+            widget.histogram.draw_when_shown()
+
 
 class HeroStatsWidget(QWidget):
     def __init__(self, parent):
@@ -1316,6 +1323,8 @@ class HistogramWidget(QWidget):
     def __init__(self, parent):
         super().__init__(parent)
         self.figure = None
+        self.series = None
+        self.stale = False
         # constrained layout keeps the title and tick labels inside the small widget at any size
         self.canvas = FigureCanvasQTAgg(plt.Figure(figsize=(3, 2.5), constrained_layout=True))
         self.ax = self.canvas.figure.subplots()
@@ -1323,6 +1332,13 @@ class HistogramWidget(QWidget):
         layout.addWidget(self.canvas)
 
     def draw_hist(self, series):
+        self.series = series
+        if not self.isVisible() or self.window().isMinimized():
+            # Nobody can see it. Each of the four takes about 40 ms of the UI thread, for every hero pick (and
+            # for every game in the log when it is read from the start), so leave it until the tab is shown.
+            self.stale = True
+            return
+        self.stale = False
         self.ax.cla()
         counts = series[0]
         self.ax.bar(np.arange(1,9), counts, width=1)
@@ -1332,3 +1348,15 @@ class HistogramWidget(QWidget):
         self.ax.yaxis.set_major_locator(MaxNLocator(integer=True))
         self.ax.set_title(tr("Placements"))
         self.canvas.draw()
+
+    def draw_when_shown(self):
+        # after this event, once Qt has finished showing the widgets
+        QTimer.singleShot(0, self.draw_if_stale)
+
+    def draw_if_stale(self):
+        if self.stale and self.series is not None:
+            self.draw_hist(self.series)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.draw_when_shown()
