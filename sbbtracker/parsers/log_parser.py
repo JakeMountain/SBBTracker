@@ -86,11 +86,27 @@ JOB_HERODISCOVER = "HeroDiscover"
 
 
 def process_line_wrapper(line, ifs):
-    try:
-        return process_line(line, ifs)
-    except:
-        logger.error(f'ERROR processing line: {line}')
-        raise
+    return process_line(line, ifs)
+
+
+# A log format change can make every line of one kind unreadable, thousands of times a game. Log the first few of
+# each kind with their traceback, then only count them, so sbbtracker.log stays small and parsing stays fast.
+MAX_LOGGED_ERRORS = 5
+_error_counts = defaultdict(int)
+
+
+def log_error_limited(kind, message):
+    """logger.exception(message), but only for the first few errors of each kind. Call from an except block."""
+    _error_counts[kind] += 1
+    count = _error_counts[kind]
+    if count <= MAX_LOGGED_ERRORS:
+        logger.exception(message)
+        if count == MAX_LOGGED_ERRORS:
+            logger.error(f'Not logging any more errors like this one ({kind})')
+
+
+def log_skipped_line(line):
+    log_error_limited(line.split(' ', 1)[0], f'Skipped a log line: {line.strip()}')
 
 
 def readuntil(string, substr, clean=True):
@@ -111,7 +127,9 @@ def get_shortname(string):
     shortname = string[:10]
     currentplayer = string[10:13] == '<U>'
     cdr = string[13:]
-    logger.info(f'From line ||{string[:-1]}|| extracted shortname {shortname} currentplayer {currentplayer}')
+    # every card and player line comes through here: don't build the message unless it will be logged
+    if logger.isEnabledFor(logging.INFO):
+        logger.info(f'From line ||{string[:-1]}|| extracted shortname {shortname} currentplayer {currentplayer}')
     return shortname, currentplayer, cdr
 
 
@@ -132,7 +150,8 @@ def process_fullname(string):
             glg_id, _line = readuntil(_line, ' ')
             break
 
-    logger.info(f'From line ||{string.strip()}|| extracted displayname {displayname} glg_id {glg_id}')
+    if logger.isEnabledFor(logging.INFO):
+        logger.info(f'From line ||{string.strip()}|| extracted displayname {displayname} glg_id {glg_id}')
     return displayname, glg_id, _line
 
 
@@ -163,7 +182,7 @@ def process_line(line, ifs):
             if not ':' in data:
                 continue
 
-            k, v = data.split(':')
+            k, _, v = data.partition(':')
             v = v.strip()
             if k == 'Health':
                 health = v
@@ -209,7 +228,7 @@ def process_line(line, ifs):
             if not ':' in data:
                 continue
 
-            k, v = data.split(':')
+            k, _, v = data.partition(':')
             v = v.strip()
             if k == 'Round':
                 r = v
@@ -252,7 +271,7 @@ def process_line(line, ifs):
             if not ':' in data:
                 continue
 
-            k, v = data.split(':')
+            k, _, v = data.partition(':')
             v = v.strip()
             if k == 'Subtypes':
                 subtypes = list(map(str.lower, v.split(',')))
@@ -310,7 +329,7 @@ def parse(ifs):
             except Exception:
                 # Skip a line we can't read rather than let the exception end the parser thread (and with it,
                 # tracking) for the rest of the session.
-                logger.exception('Skipped a log line')
+                log_skipped_line(line)
                 continue
             if action is not None:
                 yield action
@@ -462,12 +481,13 @@ class SBBPygtail(Pygtail):
 
     def _get_next_line(self):
         fh = self._filehandle()
-        curr_offset = fh.tell()
         line = fh.readline()
         if not line:
             raise StopIteration
         if self._full_lines and not line.endswith(b'\n'):
-            fh.seek(curr_offset)  # a line the game is still writing: read it whole next time
+            # A line the game is still writing: read it whole next time. (Working the position out here, rather
+            # than asking for it before every line, saves a tell() system call per log line.)
+            fh.seek(fh.tell() - len(line))
             raise StopIteration
         self._since_update += 1
         if line.endswith(b'\r\n'):
@@ -530,9 +550,9 @@ class GameIds:
             self.index += 1
         return session_id if self.index == 0 else f"{session_id}-{self.index}"
 
-    def replay(self, data: bytes):
-        """Advance the state over log text that won't be parsed (everything before the start offset)."""
-        for match in self._event.finditer(data):
+    def replay(self, data: bytes, end: int = None):
+        """Advance the state over log text that won't be parsed (everything before the start offset `end`)."""
+        for match in self._event.finditer(data, 0, len(data) if end is None else end):
             self.new_game(match.group(1).decode('ascii'))
 
 
@@ -558,7 +578,24 @@ def current_game_start(log, data: bytes = None) -> int:
     return start
 
 
-def run(queue: Queue, log=logfile):
+def log_was_replaced(ifs, log, size) -> bool:
+    """
+    True when the saved offset belongs to a different file than the one now at `log`: the game starts a new
+    Player.log every time it launches. pygtail only copes with that when it can find the old file under a rotated
+    name; otherwise it keeps the old offset, which is past the end of the new log, and reads nothing until the new
+    log outgrows the old one. That left the tracker deaf after a game restart until "Reattach" was pressed.
+    """
+    if ifs._offset > size:
+        return True
+    try:
+        return bool(ifs._offset_file_inode) and ifs._offset_file_inode != os.stat(log).st_ino
+    except OSError:
+        return False
+
+
+def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
+    """Follow the game's log for as long as the tracker runs, putting an Update on `queue` for each thing that
+    happens. `offset_file` and `stop` (a threading.Event that ends the loop) are there for the tests."""
     inbrawl = False
     current_round = None
     lastupdated = dict()
@@ -569,109 +606,148 @@ def run(queue: Queue, log=logfile):
     first_pass = True
     game_ids = GameIds()
     seen_size = None
-    while True:
-        if not os.path.exists(log):
-            time.sleep(2)
-            continue
-        # A cheap size check first: build a tailer (which opens and seeks the log) only when the log has
-        # changed, or the offset file was deleted to re-read it. A new tailer per poll (rather than one held
-        # open) keeps the game free to rotate Player.log when it restarts.
+    log_gone = False
+    ifs = None
+    while stop is None or not stop.is_set():
+        # Nothing in here may end this thread: it is the only thing reading the game's log, and when it dies the
+        # tracker silently stops following the game until it is restarted.
         try:
-            size = os.path.getsize(log)
-        except OSError:
+            if not os.path.exists(log):
+                log_gone = True  # whatever appears next is a new log, even at the same size
+                seen_size = None
+                time.sleep(2)
+                continue
+            # A cheap size check first: build a tailer (which opens and seeks the log) only when the log has
+            # changed, or the offset file was deleted to re-read it. A new tailer per poll (rather than one held
+            # open) keeps the game free to rotate Player.log when it restarts.
+            try:
+                size = os.path.getsize(log)
+            except OSError:
+                time.sleep(1)
+                continue
+            if size == seen_size and os.path.exists(offset_file):
+                time.sleep(0.2)
+                continue
+            seen_size = size
+            ifs = None
+            try:
+                ifs = SBBPygtail(filename=str(log), offset_file=str(offset_file), every_n=1000, full_lines=True)
+            except ValueError:
+                # An offset file that was cut short (a crash, a full disk) can't be read, now or on any later try.
+                logger.warning("The saved log position is unreadable; reading the log from the start")
+            if ifs is None:
+                # Empty it, so the log is read from the start; finished games are deduplicated by game id. (Done
+                # out here, once pygtail's own handle to the file is gone.)
+                open(offset_file, "w").close()
+                seen_size = None
+                continue
+            if log_gone or log_was_replaced(ifs, log, size):
+                log_gone = False
+                ifs._offset = 0
+                ifs._rotated_logfile = None
+                ifs._written_offset = None  # the offset file names the old log: rewrite it whatever we read
+                inbrawl = False
+            if ifs._offset == 0:
+                # Reading a log from its start (a new log, or the offset file was deleted to reattach): number
+                # its games from the start too, or a re-read gives every game a new id and a duplicate history row.
+                game_ids = GameIds()
+            if first_pass:
+                first_pass = False
+                try:
+                    with open(log, 'rb') as f:
+                        data = f.read()
+                except OSError:
+                    data = b''
+                if ifs._offset > len(data):
+                    ifs._offset = 0  # the game started a fresh log
+                game_start = current_game_start(log, data)
+                if 0 <= game_start < ifs._offset:
+                    # Started (or restarted) mid-game: replay this game from its beginning so player,
+                    # hero and board state are complete. Finished games are deduplicated by game id.
+                    ifs._offset = game_start
+                game_ids.replay(data, ifs._offset)
+                del data
+            for action in parse(ifs):
+                try:
+                    if action.task == TASK_NEWGAME:
+                        action.session_id = game_ids.new_game(action.session_id)
+
+                    if action.task == TASK_NEWGAME:
+                        inbrawl = False
+                        current_round = None
+                        lastupdated = dict()
+                        last_hero_card = dict()
+                        last_player_info = dict()
+                        queue.put(Update(JOB_NEWGAME, action))
+                    elif action.task == TASK_ENDGAME:
+                        queue.put(Update(JOB_ENDGAME, action))
+                    else:
+                        if not inbrawl and getattr(action, 'zone', None) == 'Hero':
+                            last_hero_card[action.playerid] = action
+                        elif action.task == TASK_ADDPLAYER:
+                            last_player_info[action.playerid] = action
+
+                        if action.task == TASK_HERODISCOVER:
+                            queue.put(Update(JOB_HERODISCOVER, action))
+                        elif action.task == TASK_ENDPLAYERUPDATES:
+                            updating_players = False
+                        elif inbrawl and action.action_type in COSMETIC_EVENTS:
+                            pass
+                        elif action.task == TASK_ADDPLAYER and not updating_players:
+                            queue.put(Update(JOB_HEALTHUPDATE, action))
+                        elif not inbrawl and action.task == TASK_ADDPLAYER and updating_players:
+                            queue.put(Update(JOB_PLAYERINFO, action))
+                        elif not inbrawl and action.task == TASK_GATHERIDS:
+                            inbrawl = True
+                            brawldt = dict()
+                            character_slots = defaultdict(set)
+                            brawldt[action.player1] = list()
+                            brawldt[action.player2] = list()
+                            lastupdated[action.player1] = current_round
+                            lastupdated[action.player2] = current_round
+                        elif inbrawl and action.task == TASK_GETROUNDGATHER:
+                            board = brawldt.get(action.playerid)
+                            if board is None:
+                                # a card of a player who isn't in this fight (this used to end the thread)
+                                logger.debug(f'Card for {action.playerid}, who is not in this brawl')
+                            elif action.zone == 'Char':
+                                if action.slot not in character_slots[action.playerid]:
+                                    character_slots[action.playerid].add(action.slot)
+                                    board.append(action)
+                            else:
+                                board.append(action)
+                        elif inbrawl and action.task != TASK_GETROUNDGATHER:
+                            add_missing_heroes(brawldt, last_hero_card, last_player_info)
+                            queue.put(Update(JOB_BOARDINFO, brawldt))
+                            inbrawl = False
+                        elif action.task == TASK_GETROUND:
+                            queue.put(Update(JOB_ROUNDINFO, action))
+                            # The post-combat player snapshot follows the shop phase start. In ranked the
+                            # turn timer (ENDCOMBAT) fires before it, but against bots it fires after, so
+                            # re-arm player updates here too.
+                            updating_players = True
+                        elif action.task == TASK_ENDCOMBAT:
+                            queue.put(Update(JOB_ENDCOMBAT, action))
+                            updating_players = True
+                        elif action.task == TASK_MATCHMAKING:
+                            queue.put(Update(JOB_MATCHMAKING, action))
+                        elif not inbrawl and action.task == TASK_UPDATECARD:
+                            queue.put(Update(JOB_CARDUPDATE, action))
+                        else:
+                            pass
+
+                    prev_action = action
+                except Exception:
+                    # skip the one event; the lines after it are still read
+                    log_error_limited(f'handling {getattr(action, "task", None)}', 'Skipped a game event')
+            ifs = None  # closes the log
+        except Exception:
+            # e.g. the game replaced the log between two calls here. Look again from scratch in a moment.
+            log_error_limited('reading the log', "Couldn't read the game's log; trying again")
+            ifs = None  # don't keep the log open: the game couldn't rotate it
+            seen_size = None
             time.sleep(1)
             continue
-        if size == seen_size and os.path.exists(offsetfile):
-            time.sleep(0.2)
-            continue
-        seen_size = size
-        ifs = SBBPygtail(filename=str(log), offset_file=offsetfile, every_n=1000, full_lines=True)
-        if first_pass:
-            first_pass = False
-            try:
-                with open(log, 'rb') as f:
-                    data = f.read()
-            except OSError:
-                data = b''
-            if ifs._offset > len(data):
-                ifs._offset = 0  # the game started a fresh log
-            game_start = current_game_start(log, data)
-            if 0 <= game_start < ifs._offset:
-                # Started (or restarted) mid-game: replay this game from its beginning so player,
-                # hero and board state are complete. Finished games are deduplicated by game id.
-                ifs._offset = game_start
-            game_ids.replay(data[:ifs._offset])
-            del data
-        for action in parse(ifs):
-            if action.task == TASK_NEWGAME:
-                action.session_id = game_ids.new_game(action.session_id)
-
-            if action.task == TASK_NEWGAME:
-                inbrawl = False
-                current_round = None
-                lastupdated = dict()
-                last_hero_card = dict()
-                last_player_info = dict()
-                queue.put(Update(JOB_NEWGAME, action))
-            elif action.task == TASK_ENDGAME:
-                queue.put(Update(JOB_ENDGAME, action))
-            else:
-                if not inbrawl and getattr(action, 'zone', None) == 'Hero':
-                    last_hero_card[action.playerid] = action
-                elif action.task == TASK_ADDPLAYER:
-                    last_player_info[action.playerid] = action
-
-                if action.task == TASK_HERODISCOVER:
-                    queue.put(Update(JOB_HERODISCOVER, action))
-                elif action.task == TASK_ENDPLAYERUPDATES:
-                    updating_players = False
-                elif inbrawl and action.action_type in COSMETIC_EVENTS:
-                    pass
-                elif action.task == TASK_ADDPLAYER and not updating_players:
-                    queue.put(Update(JOB_HEALTHUPDATE, action))
-                elif not inbrawl and action.task == TASK_ADDPLAYER and updating_players:
-                    queue.put(Update(JOB_PLAYERINFO, action))
-                elif not inbrawl and action.task == TASK_GATHERIDS:
-                    inbrawl = True
-                    brawldt = dict()
-                    character_slots = defaultdict(set)
-                    brawldt[action.player1] = list()
-                    brawldt[action.player2] = list()
-                    lastupdated[action.player1] = current_round
-                    lastupdated[action.player2] = current_round
-                elif inbrawl and action.task == TASK_GETROUNDGATHER:
-                    if action.zone == 'Char':
-                        if action.slot not in character_slots[action.playerid]:
-                            character_slots[action.playerid].add(action.slot)
-                            brawldt[action.playerid].append(action)
-                    else:
-                        playerid = action.playerid
-                        try:
-                            brawldt[playerid].append(action)
-                        except KeyError:
-                            print(brawldt.keys(), playerid, action)
-                elif inbrawl and action.task != TASK_GETROUNDGATHER:
-                    add_missing_heroes(brawldt, last_hero_card, last_player_info)
-                    queue.put(Update(JOB_BOARDINFO, brawldt))
-                    inbrawl = False
-                elif action.task == TASK_GETROUND:
-                    queue.put(Update(JOB_ROUNDINFO, action))
-                    # The post-combat player snapshot follows the shop phase start. In ranked the
-                    # turn timer (ENDCOMBAT) fires before it, but against bots it fires after, so
-                    # re-arm player updates here too.
-                    updating_players = True
-                elif action.task == TASK_ENDCOMBAT:
-                    queue.put(Update(JOB_ENDCOMBAT, action))
-                    updating_players = True
-                elif action.task == TASK_MATCHMAKING:
-                    queue.put(Update(JOB_MATCHMAKING, action))
-                elif not inbrawl and action.task == TASK_UPDATECARD:
-                    queue.put(Update(JOB_CARDUPDATE, action))
-                else:
-                    pass
-
-            prev_action = action
-        del ifs  # closes the log
         time.sleep(0.05)
 
 
