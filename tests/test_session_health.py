@@ -130,6 +130,16 @@ class HiddenGraphsTest(unittest.TestCase):
             self.assertEqual(len(ax.get_lines()), 11)
             draw(states, ax, "a palette this version doesn't have")
 
+    def test_graph_style_needs_no_seaborn(self):
+        """seaborn was imported at start-up only to set these, and it loads all of scipy."""
+        import inspect
+        from sbbtracker import application
+        from sbbtracker.windows.constants import default_bg_color, graph_style
+        with mw.plt.rc_context(graph_style):  # every name and value is one matplotlib accepts
+            self.assertEqual(mw.plt.rcParams["axes.facecolor"], default_bg_color)
+            self.assertTrue(mw.plt.rcParams["axes.grid"])
+        self.assertNotIn("seaborn", inspect.getsource(application))
+
     def test_drawing_a_graph_does_not_open_a_pyplot_figure(self):
         before = mw.plt.get_fignums()
         ax = mw.plt.Figure().subplots()

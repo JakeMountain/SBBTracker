@@ -114,18 +114,12 @@ def main():
     import matplotlib
     matplotlib.use('QtAgg')
     import matplotlib.pyplot as plt
-    import seaborn as sns
     from qt_material import apply_stylesheet
     from sbbtracker import stats, settings
-    from sbbtracker.windows.constants import default_bg_color
+    from sbbtracker.windows.constants import graph_style
     from sbbtracker.windows.main_windows import SBBTracker
 
-    sns.set_style("darkgrid", {"axes.facecolor": default_bg_color})
-    plt.rcParams.update({'text.color': "white",
-                         'xtick.color': 'white',
-                         'ytick.color': 'white',
-                         'figure.facecolor': default_bg_color,
-                         'axes.labelcolor': "white"})
+    plt.rcParams.update(graph_style)
 
     app.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.RoundPreferFloor)
     apply_stylesheet(app, theme='dark_teal.xml')
