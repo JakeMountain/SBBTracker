@@ -539,12 +539,14 @@ def simulator_size():
 
 def simulator_style(alpha):
     """The odds panel's style sheet. The font sizes are in it, not set with setFont: the app's theme (qt_material)
-    sets a font size for every label, which overrides setFont, so the odds stayed small at any scale."""
+    sets a font size for every label, which overrides setFont, so the odds stayed small at any scale. They are in
+    pixels, like the panel: point sizes grow with Windows display scaling and the panel doesn't, so at 150% the
+    numbers no longer fit."""
     scale = settings.get(settings.simulator_scale) / 100
-    title, value = (11, 19) if stacked_odds() else (10, 14)
+    title, value = (15, 28) if stacked_odds() else (13, 20)
     return (f"* {{ background-color: rgba({default_bg_color_rgb}, {alpha}); }} "
-            f"QLabel#odds-title {{ font-size: {max(1, round(title * scale))}pt; }} "
-            f"QLabel#odds-value {{ font-size: {max(1, round(value * scale))}pt; font-weight: bold; }}")
+            f"QLabel#odds-title {{ font-size: {max(1, round(title * scale))}px; }} "
+            f"QLabel#odds-value {{ font-size: {max(1, round(value * scale))}px; font-weight: bold; }}")
 
 
 def keep_inside_parent(widget):

@@ -54,12 +54,12 @@ class OddsDisplayTest(unittest.TestCase):
 
     def test_scale_changes_the_size_and_the_numbers(self):
         self.apply("row", 100)
-        small_size, small_font = self.odds.size(), self.odds.win_label.font().pointSize()
+        small_size, small_font = self.odds.size(), self.odds.win_label.font().pixelSize()
         self.apply("row", 200)
         self.assertEqual(self.odds.size(), small_size * 2)
-        self.assertGreater(self.odds.win_label.font().pointSize(), small_font)
+        self.assertGreater(self.odds.win_label.font().pixelSize(), small_font)
         # the numbers are larger than their names
-        self.assertGreater(self.odds.win_label.font().pointSize(), self.odds.titles[0].font().pointSize())
+        self.assertGreater(self.odds.win_label.font().pixelSize(), self.odds.titles[0].font().pixelSize())
 
     def test_a_panel_that_grows_past_the_edge_is_moved_back_on_screen(self):
         self.apply("row", 100)
@@ -86,7 +86,7 @@ class OverlayOddsTest(unittest.TestCase):
             overlay.set_transparency()
             app.processEvents()
             overlay.simulation_stats.win_label.ensurePolished()
-            sizes[scale] = overlay.simulation_stats.win_label.font().pointSize()
+            sizes[scale] = overlay.simulation_stats.win_label.font().pixelSize()
         self.assertEqual(sizes[200], 2 * sizes[100])
         self.assertTrue(overlay.simulation_stats.win_label.font().bold())
 
