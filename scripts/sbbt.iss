@@ -4,7 +4,7 @@
 ; MyAppName names the install folder, shortcuts and startup entry; keep it. MyAppDisplayName is only shown.
 #define MyAppName "SBBTracker"
 #define MyAppDisplayName "SBBTracker: Revival Edition"
-#define MyAppVersion "4.18.0"
+#define MyAppVersion "4.19.0"
 #define MyAppPublisher "SBBTracker (community fork)"
 #define MyAppURL "https://github.com/JakeMountain/SBBTracker"
 #define MyAppExeName "SBBTracker.exe"

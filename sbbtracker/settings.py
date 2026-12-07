@@ -22,7 +22,7 @@ def load():
     return {}
 
 
-VERSION = 1
+VERSION = 2
 COMPS_SIZE_AT_100 = 0.8  # the board popup at "100%" is what 80% was before settings version 1
 
 
@@ -37,6 +37,10 @@ def migrate(loaded: dict) -> dict:
         # that default rather than a choice. The new default is half transparent.
         if loaded.get("boardcomp-transparency") == 0:
             loaded["boardcomp-transparency"] = 50
+    if loaded and loaded.get("settings-version", 0) < 2:
+        # Version 2 made the default 30%. 4.18 (version 1) stored its default of 50 for everyone: move that one.
+        if loaded.get("boardcomp-transparency") == 50:
+            loaded["boardcomp-transparency"] = 30
     loaded["settings-version"] = VERSION
     return loaded
 
@@ -74,7 +78,7 @@ share_game_logs = Setting("share-game-logs", False)
 share_logs_client_id = Setting("share-logs-client-id", "")
 asked_share_game_logs = Setting("asked-share-game-logs", False)
 # overlay
-boardcomp_transparency = Setting("boardcomp-transparency", 50)
+boardcomp_transparency = Setting("boardcomp-transparency", 30)
 simulator_transparency = Setting("simulator-transparency", 0)
 monitor = Setting("monitor", 0)
 enable_overlay = Setting("enable-overlay", True)
@@ -92,6 +96,7 @@ show_tracker_button = Setting("show-tracker-button", True)
 simulator_position = Setting("simulator-position", (0, 0))
 simulator_scale = Setting("simulator-scale", 100)
 simulator_layout = Setting("simulator-layout", "row")  # "row" or "stacked"
+odds_decimals = Setting("odds-decimals", False)  # 45.67% rather than 46%
 simulator_adv_position = Setting("simulator-adv-position", (0, 0))
 simulator_adv_scale = Setting("simulator-adv-scale", 100)
 turn_indicator_position = Setting("turn-indicator-position", (0, 0))

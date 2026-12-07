@@ -170,7 +170,7 @@ def process_line(line, ifs):
         playerid, current_player, _line = get_shortname(_line)
         displayname, glg_id, _line = process_fullname(_line)
         heroid = None
-        health = experience = place = level = None
+        health = experience = place = level = gold = None
         mmr = 0
         final_place = None
         while True:
@@ -190,6 +190,8 @@ def process_line(line, ifs):
                 experience = v
             elif k == 'Place':
                 place = v
+            elif k == 'Gold':
+                gold = v
             elif k == 'Level':
                 level = v
             elif k == 'Rank':  # This will only happen with ENTERRESULTSPHASE
@@ -203,7 +205,8 @@ def process_line(line, ifs):
         dt = {**dt,
               **{'displayname': displayname, 'displayname': displayname, 'playerid': playerid, 'experience': experience,
                  'health': health,
-                 'place': place, 'level': level, 'heroid': heroid, 'current_player': current_player, 'glg_id': glg_id}}
+                 'place': place, 'level': level, 'heroid': heroid, 'current_player': current_player, 'glg_id': glg_id,
+                 'gold': gold}}
         if event == EVENT_ENTERRESULTSPHASE:
             dt = {**dt, **{'mmr': mmr}}
 
@@ -365,6 +368,10 @@ class Action:
                 self.level = info['level']
                 self.current_player = info["current_player"]
                 self.glg_id = info.get("glg_id", "")
+                try:
+                    self.gold = int(info.get("gold"))  # breaks ties on place in the portrait order
+                except (TypeError, ValueError):
+                    self.gold = None
                 self.attrs = ['displayname', 'playerid', 'health', 'heroid', 'place', 'level', 'experience', 'glg_id']
 
                 if self.action_type == EVENT_ENTERRESULTSPHASE:

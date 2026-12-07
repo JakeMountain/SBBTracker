@@ -76,6 +76,13 @@ class SliderCombo(QWidget):
     def get_value(self):
         return int(self.editor.text()) if self.editor.text() else 0
 
+    def set_value(self, value):
+        """Show `value` without reporting a change."""
+        self.slider.blockSignals(True)
+        self.slider.setValue(value)
+        self.slider.blockSignals(False)
+        self.editor.setText(str(value))
+
 
 class HexColorEdit(QWidget):
     def __init__(self, default):
@@ -307,6 +314,9 @@ and Lunco
             self.simulator_layout_chooser.addItem(label, value)
         self.simulator_layout_chooser.setCurrentIndex(
             max(0, self.simulator_layout_chooser.findData(settings.get(settings.simulator_layout))))
+        odds_decimals_checkbox = SettingsCheckbox(settings.odds_decimals)
+        self.simulator_adv_scale_slider = SliderCombo(SIM_SCALE_MIN, SIM_SCALE_MAX,
+                                                      settings.get(settings.simulator_adv_scale))
         enable_comps = SettingsCheckbox(settings.enable_comps)
         enable_comps.setEnabled(enable_overlay_checkbox.isChecked())
 
@@ -321,7 +331,9 @@ and Lunco
         simulator_section.addRow(tr("Adjust simulator transparency"), self.simulator_transparency_slider)
         simulator_section.addRow(tr("Simulator scale"), self.simulator_scale_slider)
         simulator_section.addRow(tr("Simulator layout"), self.simulator_layout_chooser)
+        simulator_section.addRow(tr("Show decimals (45.67% rather than 46%)"), odds_decimals_checkbox)
         simulator_section.addRow(tr("Advanced Simulator Stats (EXPERIMENTAL)"), enable_adv_sim_stats_checkbox)
+        simulator_section.addRow(tr("Advanced Simulator Stats scale"), self.simulator_adv_scale_slider)
         overlay_layout.addWidget(simulator_section)
 
         # Comps
@@ -343,11 +355,12 @@ and Lunco
         turn_display_font.setValidator(QIntValidator(1, 100))
         turn_display_font.setText(str(settings.get(settings.turn_display_font_size)))
         turn_display_font.textChanged.connect(
-            lambda text: settings.set_(settings.turn_display_font_size, text) if text != '' else None)
+            lambda text: self.preview(settings.turn_display_font_size, int(text)) if text.isdigit() else None)
+        self.turn_display_font = turn_display_font
 
         self.turn_transparency = SliderCombo(0, 100, settings.get(settings.turn_display_transparency))
         turn_section.addRow(tr("Enable turn display"), enable_turn_display)
-        turn_section.addRow(tr("Turn font size (restart to resize)"), turn_display_font)
+        turn_section.addRow(tr("Turn font size"), turn_display_font)
         turn_section.addRow(tr("Turn transparency"), self.turn_transparency)
         overlay_layout.addWidget(turn_section)
 
@@ -407,7 +420,7 @@ and Lunco
         self.save_button = QPushButton(tr("Save"))
         self.save_button.clicked.connect(self.save)
         close_button = QPushButton(tr("Cancel"))
-        close_button.clicked.connect(self.hide)
+        close_button.clicked.connect(self.cancel)
         save_close_layout.addStretch()
         save_close_layout.addWidget(self.save_button)
         save_close_layout.addWidget(close_button)
@@ -418,13 +431,80 @@ and Lunco
         self.setCentralWidget(main_widget)
         self.setMinimumSize(600, 600)
 
+        # The overlay's look changes as these are moved, so it can be judged on the overlay itself; Cancel puts back
+        # what was there when the window opened.
+        self.before_preview = None
+        for setting, control, fix in self.live_sliders():
+            control.slider.valueChanged.connect(
+                lambda value, setting=setting, fix=fix: self.preview(setting, fix(value) if fix else value))
+        self.simulator_layout_chooser.currentIndexChanged.connect(
+            lambda _: self.preview(settings.simulator_layout, self.simulator_layout_chooser.currentData()))
+
+    def live_sliders(self):
+        def clamp(value):
+            return min(max(value, SIM_SCALE_MIN), SIM_SCALE_MAX)
+        return [(settings.boardcomp_transparency, self.comp_transparency_slider, None),
+                (settings.overlay_comps_scaling, self.overlay_comps_scaling, None),
+                (settings.simulator_transparency, self.simulator_transparency_slider, None),
+                (settings.simulator_scale, self.simulator_scale_slider, clamp),
+                (settings.simulator_adv_scale, self.simulator_adv_scale_slider, clamp),
+                (settings.turn_display_transparency, self.turn_transparency, None)]
+
+    def live_settings(self):
+        return [setting for setting, _, _ in self.live_sliders()] + [settings.simulator_layout,
+                                                                      settings.turn_display_font_size]
+
+    def showEvent(self, event):
+        # what Cancel goes back to, and the controls showing the settings as they are (after an earlier Cancel)
+        self.before_preview = {setting: settings.get(setting) for setting in self.live_settings()}
+        for setting, control, _ in self.live_sliders():
+            control.set_value(int(settings.get(setting)))
+        self.simulator_layout_chooser.blockSignals(True)
+        self.simulator_layout_chooser.setCurrentIndex(
+            max(0, self.simulator_layout_chooser.findData(settings.get(settings.simulator_layout))))
+        self.simulator_layout_chooser.blockSignals(False)
+        self.turn_display_font.blockSignals(True)
+        self.turn_display_font.setText(str(settings.get(settings.turn_display_font_size)))
+        self.turn_display_font.blockSignals(False)
+        super().showEvent(event)
+
+    def preview(self, setting, value):
+        settings.set_(setting, value)
+        self.apply_overlay_look()
+        if setting in (settings.boardcomp_transparency, settings.overlay_comps_scaling):
+            self.main_window.overlay.preview_comp()
+
+    def apply_overlay_look(self):
+        for overlay in (self.main_window.overlay, self.main_window.streamer_overlay):
+            overlay.update_comp_scaling()
+            overlay.set_transparency()
+
+    def cancel(self):
+        if self.before_preview is not None:
+            for setting, value in self.before_preview.items():
+                settings.set_(setting, value)
+            self.before_preview = None
+            self.apply_overlay_look()
+        self.hide()
+
+    def closeEvent(self, event):
+        self.cancel()  # the window's X is Cancel
+        super().closeEvent(event)
+
+    def hideEvent(self, event):
+        self.main_window.overlay.end_comp_preview()
+        super().hideEvent(event)
+
     def save(self):
+        self.before_preview = None  # kept: nothing for Cancel to put back
         settings.set_(settings.live_palette, self.graph_color_chooser.currentText())
         settings.set_(settings.boardcomp_transparency, self.comp_transparency_slider.get_value())
         settings.set_(settings.simulator_transparency, self.simulator_transparency_slider.get_value())
         settings.set_(settings.simulator_scale,
                       min(max(self.simulator_scale_slider.get_value(), SIM_SCALE_MIN), SIM_SCALE_MAX))
         settings.set_(settings.simulator_layout, self.simulator_layout_chooser.currentData())
+        settings.set_(settings.simulator_adv_scale,
+                      min(max(self.simulator_adv_scale_slider.get_value(), SIM_SCALE_MIN), SIM_SCALE_MAX))
         # 1 to 4 worker processes. (This was max(value, 4): saving the settings, for any reason, set it to 4.)
         settings.set_(settings.number_threads, min(max(self.num_threads_slider.get_value(), 1), 4))
         settings.set_(settings.number_simulations, min(max(self.num_sims_silder.get_value(), 100), 10000))

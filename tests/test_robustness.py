@@ -70,14 +70,30 @@ class PortraitOrderTest(unittest.TestCase):
         player_places = {i: 8 - i for i in range(8)}
         self.assertEqual(self.order(places, player_places), [7, 6, 5, 4, 3, 2, 1, 0])
 
-    def test_ties_keep_their_order_whatever_the_update_order(self):
-        """Players 2 and 5 are tied for 3rd. The two update paths used to reorder them differently, so the hover
-        for a portrait could show the other player's board."""
+    def test_ties_go_to_more_gold_then_seat(self):
+        """The game's order for players on the same health, as seen in screenshots (issue #1). Indices are seats:
+        the order players first appear in the log. Keeping the tracker's previous order instead showed one tied
+        player's board on the other's portrait."""
+        # 2026-12-07, round 8: Merlin (seat 5) and Jack's Giant (seat 6) both on 35 health and 9 gold
+        places = {5: 1, 6: 1, 0: 3, 4: 4, 7: 5, 1: 6, 3: 7, 2: 8}
+        gold = {5: 9, 6: 9, 0: 9, 4: 1, 7: 1, 1: 1, 3: 2, 2: 0}
+        self.assertEqual(self.order(list(range(8)), places, gold), [5, 6, 0, 4, 7, 1, 3, 2])
+        # whatever order the tracker had them in before
+        self.assertEqual(self.order([6, 5, 0, 4, 7, 1, 3, 2], places, gold), [5, 6, 0, 4, 7, 1, 3, 2])
+        # the same tie with more gold on the later seat: that player goes first
+        self.assertEqual(self.order(list(range(8)), places, {**gold, 6: 10})[:2], [6, 5])
+
+    def test_ties_dont_depend_on_the_update_order(self):
         base = {0: 1, 1: 2, 3: 4, 4: 5, 6: 6, 7: 7}
-        first = self.order([0, 1, 2, 5, 3, 4, 6, 7], {**base, 2: 3, 5: 3})
+        first = self.order(list(range(8)), {**base, 2: 3, 5: 3})
         again = self.order(first, {**base, 5: 3, 2: 3})
-        self.assertEqual(first, [0, 1, 2, 5, 3, 4, 6, 7])
         self.assertEqual(again, first)
+
+    def test_the_log_parser_reads_gold(self):
+        from sbbtracker.parsers.log_parser import Action, process_line
+        line = ("[ActionAddPlayer] Jack's Gia<x>==' Jack's Giant'==bot-6 Health:35 Gold:9 XP:1 "
+                "NextLevelXP:3 Level:4 Place:1 Wins:3 Treasures:0 TeamAlign:None JacksGiant<123>")
+        self.assertEqual(Action(process_line(line, None)).gold, 9)
 
     def test_always_a_permutation(self):
         import random

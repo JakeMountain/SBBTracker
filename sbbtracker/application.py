@@ -95,7 +95,14 @@ def main():
     from PySide6.QtWidgets import QApplication, QMessageBox, QSplashScreen
     from sbbtracker import paths
 
+    # Follow Windows' display scaling exactly, like other apps. This was RoundPreferFloor, which rounds 150% down
+    # to 1x: on a 150% monitor the tracker was two thirds the size of everything else. (The overlay sizes itself
+    # to the game instead: see overlays.overlay_size_scale.)
+    QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication(sys.argv)
+    from sbbtracker.utils.qt_utils import ScreenFollower
+    screen_follower = ScreenFollower(app)
+    app.installEventFilter(screen_follower)
 
     instance_lock = QLockFile(str(paths.sbbtracker_folder.joinpath("sbbtracker.lock")))
     instance_lock.setStaleLockTime(0)
@@ -118,7 +125,6 @@ def main():
     from sbbtracker import stats, settings
     from sbbtracker.windows.main_windows import SBBTracker
 
-    app.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.RoundPreferFloor)
     apply_stylesheet(app, theme='dark_teal.xml')
     stylesheet = app.styleSheet()
     stylesheet = stylesheet.replace("""QTabBar::tab {

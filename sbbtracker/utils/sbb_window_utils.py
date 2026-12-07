@@ -56,12 +56,22 @@ def get_sbb_rect():
 
 
 def get_sbb_scale():
+    """The display scale (dpi) of the monitor the game is on: Qt scales the overlay by the monitor's. (The game
+    window's own dpi is 96 wherever it is if the game doesn't declare itself DPI aware.)"""
     window = get_sbb_window()
-    user32 = windll.user32
-    if hasattr(user32, 'GetDpiForWindow'):
-        return user32.GetDpiForWindow(window) if window != 0 else 96
-    else:
+    if window == 0:
         return 96
+    try:
+        from ctypes import byref, c_uint, c_void_p
+        windll.user32.MonitorFromWindow.restype = c_void_p  # a handle: as the default int it could be cut short
+        monitor = c_void_p(windll.user32.MonitorFromWindow(c_void_p(window), 2))  # 2: the nearest monitor
+        dpi_x, dpi_y = c_uint(), c_uint()
+        if windll.shcore.GetDpiForMonitor(monitor, 0, byref(dpi_x), byref(dpi_y)) == 0:  # 0: effective dpi
+            return dpi_x.value
+    except Exception:
+        pass
+    user32 = windll.user32
+    return user32.GetDpiForWindow(window) if hasattr(user32, 'GetDpiForWindow') else 96
 
 
 class SBBWindowCheckThread(QThread):

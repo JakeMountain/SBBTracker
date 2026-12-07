@@ -24,10 +24,14 @@ from sbbtracker.windows.constants import default_bg_color, default_bg_color_rgb
 
 
 def get_hover_size(resolution: (int, int)):
-    x, y = resolution
-    width = hover_size[0] * x / base_size[0]
-    height = hover_size[1] * y / base_size[1]
-    return width, height
+    """
+    A portrait's hover area: as wide as the portraits are apart, so the areas meet without overlapping, and as tall
+    as the portrait strip. The strip scales with the game's height (measured on a 2272x1209 game: portraits 112px
+    apart, 1136 - 447 = 689 the first one's left edge). The width was 100/1920 of the game's width: wider than
+    the spacing in any window wider than 16:9, and the areas overlapped into the next portrait.
+    """
+    spacing = hover_size[1] * resolution[1] / base_size[1]
+    return spacing, spacing
 
 # Hero pick screen of the revived client, measured on a 1706x889 window: the four hero cards are
 # 0.322 * height apart, and their middle sits 0.037 * height right of the window's center.
@@ -56,40 +60,47 @@ hover_distance = 38
 base_size = (1920, 1080)
 
 
-def order_places(places: list, player_places: dict) -> list:
+def order_places(places: list, player_places: dict, player_gold: dict = None) -> list:
     """
-    Portrait order, left to right, as player indices. `player_places` maps player index -> leaderboard place.
-    Players sharing a place (tied on health) keep their current relative order, so a hover doesn't flip between
-    two boards depending on which update arrived last; players with no place yet take the remaining slots.
+    Portrait order, left to right, as player indices. `player_places` maps player index -> leaderboard place,
+    `player_gold` player index -> gold. The game breaks a tie on place (players on the same health) with more gold
+    first, then by seat: the order players first appear in the log, which is how the tracker numbers them. That fits
+    every tie seen in screenshots so far (issue #1). Keeping the tracker's own previous order showed the wrong
+    board for one of two tied players. Players with no place yet take the remaining slots.
     """
-    previous = {index: position for position, index in enumerate(places)}
-    known = sorted(player_places, key=lambda index: (player_places[index], previous.get(index, len(places) + index)))
+    player_gold = player_gold or {}
+    known = sorted(player_places, key=lambda index: (player_places[index], -player_gold.get(index, 0), index))
     rest = [index for index in places if index not in player_places]
     return (known + rest)[:len(places)]
 
 
-def move_point_by_scale(x, y, scale):
-    monitor_at_point = QGuiApplication.screenAt(QPoint(x, y))
-    primary = QGuiApplication.primaryScreen()
-    new_x, new_y = x * scale, y * scale
-    if primary != monitor_at_point and primary and monitor_at_point:
-        dimensions = monitor_at_point.size()
-        if not (0 < x < dimensions.width()):
-            if x < 0:
-                new_x = x + dimensions.width()
-            elif x > dimensions.width():
-                new_x = x - dimensions.width()
-            scaled_x = new_x * scale
-            new_x = x - scaled_x
-        if not (0 < y < dimensions.height()):
-            if y < 0:
-                new_y = y + dimensions.height()
-            elif y > dimensions.height():
-                new_y = y - dimensions.height()
-            scaled_y = new_y * scale
-            new_y = y - scaled_y
+# The overlay's own sizes (the odds, the board popup, the stats panels, saved positions) are for a game this many
+# pixels tall: the sizes were tuned on a windowed game of 1693x856.
+GAME_HEIGHT_AT_100 = 856
 
-    return new_x, new_y
+
+def overlay_size_scale(game_height):
+    """
+    Overlay sizes -> Qt's coordinates, for a game `game_height` tall in Qt's coordinates. The overlay grows and
+    shrinks with the game's window, like the game's own pictures and text, so it looks the same on any monitor, at
+    any display scaling and any window size. (It used to be a fixed number of screen pixels: on a larger game window
+    the odds looked small.)
+    """
+    return game_height / GAME_HEIGHT_AT_100 if game_height > 0 else 1
+
+
+def screen_to_qt(x, y, dpi):
+    """
+    A point in screen pixels -> Qt's coordinates. Qt keeps each monitor's top-left corner where Windows has it and
+    divides the distance from that corner by the monitor's scale.
+    """
+    scale = 96 / dpi
+    try:
+        from win32api import GetMonitorInfo, MonitorFromPoint
+        origin_x, origin_y = GetMonitorInfo(MonitorFromPoint((x, y), 2))["Monitor"][:2]  # 2: the nearest monitor
+    except Exception:
+        origin_x, origin_y = 0, 0
+    return round(origin_x + (x - origin_x) * scale), round(origin_y + (y - origin_y) * scale)
 
 
 class OverlayWindow(QMainWindow):
@@ -119,7 +130,8 @@ class OverlayWindow(QMainWindow):
         self.scale_factor = 1
         self.num_players = 8
         self.sbb_rect = QRect(0, 0, 1920, 1080)
-        self.dpi_scale = 1
+        self.dpi_scale = 1  # screen pixels -> Qt's coordinates
+        self.px_scale = 1  # the overlay's own sizes -> Qt's coordinates: follows the game's size (overlay_size_scale)
         self.hover_regions = [
             HoverRegion(main_widget, *map(operator.mul, hover_size, (self.scale_factor, self.scale_factor))) for _ in
             range(0, 8)]
@@ -144,6 +156,7 @@ class OverlayWindow(QMainWindow):
         self.comp_widget = OverlayCompWidget(self)
         self.places = list(range(0, 8))
         self.player_places = {}  # player index -> leaderboard place; the one source for self.places
+        self.player_gold = {}  # player index -> gold, which breaks ties on place
         self.base_comp_size = QSize(1020, 665)
         self.comp_widget.setVisible(False)
         self.set_transparency()
@@ -227,29 +240,32 @@ class OverlayWindow(QMainWindow):
         if self.stream_overlay:
             self.stream_overlay.update_round(round_num)
 
-    def update_player(self, index, health, xp, round_num, place):
+    def update_player(self, index, health, xp, round_num, place, gold=None):
         comp = self.comp_widget.get_comp(index)
         comp.current_round = round_num
         comp.update_history(xp, health)
-        self.set_place(index, place, propagate=False)
+        self.set_place(index, place, gold, propagate=False)
         #  fixes bug where hovering over the hero at the end of combat gets the overlay stuck
         self.comp_widget.setVisible(False)
         if round_num == 0:
             self.hide_hero_rates()
         if self.stream_overlay:
-            self.stream_overlay.update_player(index, health, xp, round_num, place)
+            self.stream_overlay.update_player(index, health, xp, round_num, place, gold)
 
-    def set_place(self, index, place, propagate=True):
+    def set_place(self, index, place, gold=None, propagate=True):
         try:
             self.player_places[index] = int(place)
         except (TypeError, ValueError):
             return
-        self.places[:] = order_places(self.places, self.player_places)
+        if gold is not None:  # (a health update has no gold: the last known stands)
+            self.player_gold[index] = int(gold)
+        self.places[:] = order_places(self.places, self.player_places, self.player_gold)
         if propagate and self.stream_overlay is not None:
-            self.stream_overlay.set_place(index, place)
+            self.stream_overlay.set_place(index, place, gold)
 
     def reset_places(self):
         self.player_places.clear()
+        self.player_gold.clear()
         self.places[:] = list(range(0, 8))
         if self.stream_overlay is not None:
             self.stream_overlay.reset_places()
@@ -261,11 +277,23 @@ class OverlayWindow(QMainWindow):
             self.stream_overlay.update_comp(index, player, round_number)
 
     def update_comp_scaling(self):
-        scale = settings.get(settings.overlay_comps_scaling) / 100 * settings.COMPS_SIZE_AT_100
+        scale = settings.get(settings.overlay_comps_scaling) / 100 * settings.COMPS_SIZE_AT_100 * self.px_scale
         self.comp_widget.set_scale(scale)
         self.comp_widget.setFixedSize(self.base_comp_size * scale)
         self.comp_widget.updateGeometry()
         self.place_comp_widget()
+
+    def preview_comp(self):
+        """Show the board popup while its size or transparency is being changed in the settings."""
+        if not self.comp_widget.isVisible():
+            self.comp_widget.change_widget(self.places[0])
+            self.comp_widget.setVisible(True)
+            self.previewing_comp = True
+
+    def end_comp_preview(self):
+        if getattr(self, "previewing_comp", False):
+            self.comp_widget.setVisible(False)
+            self.previewing_comp = False
 
     def place_comp_widget(self):
         # The board popup sits at the bottom-left of the overlay. It's a child widget, so this is in the overlay's
@@ -274,21 +302,24 @@ class OverlayWindow(QMainWindow):
         self.comp_widget.move(0, max(0, self.sbb_rect.height() - self.comp_widget.height()))
 
     def set_rect(self, left, top, right, bottom, dpi):
-        # round .75 and up to nearest int; never below 1 (a DPI of 0, from a window that just closed, divided by zero)
-        self.dpi_scale = 1 / max(1, round(dpi / 96 - .24))
+        """Cover the game's window: its corners in screen pixels, and the scale (dpi) of the monitor it's on."""
+        dpi = dpi if dpi and dpi > 0 else 96  # 0 from a window that just closed
         if settings.get(settings.disable_scaling):
             # Windows 8 scaling is different and I don't want to deal with it
             self.dpi_scale = 1
-        left_edge = left
-        top_edge = top
-        right_edge = right - left
-        bottom_edge = bottom - top
-        if self.dpi_scale != 1:
-            left_edge, top_edge = move_point_by_scale(left, top, self.dpi_scale)
-            right_edge *= self.dpi_scale
-            bottom_edge *= self.dpi_scale
+            left_edge, top_edge = left, top
+        else:
+            self.dpi_scale = 96 / dpi
+            left_edge, top_edge = screen_to_qt(left, top, dpi)
 
-        self.sbb_rect = QRect(left_edge, top_edge, right_edge, bottom_edge)
+        self.sbb_rect = QRect(left_edge, top_edge, round((right - left) * self.dpi_scale),
+                              round((bottom - top) * self.dpi_scale))
+        if self.sbb_rect.height() > 0:  # (not while the game is closed: keep the sizes for when it's back)
+            px_scale = overlay_size_scale(self.sbb_rect.height())
+            if abs(px_scale - self.px_scale) > 1e-3:  # the game's window changed size: so do the overlay's parts
+                self.px_scale = px_scale
+                self.set_transparency()
+                self.update_comp_scaling()
         sbb_is_visible = QGuiApplication.screenAt(self.sbb_rect.topLeft()) is not None or QGuiApplication.screenAt(
             self.sbb_rect.bottomRight()) is not None
         if sbb_is_visible:
@@ -305,13 +336,10 @@ class OverlayWindow(QMainWindow):
             def widget_pos(setting, rel_y):
                 saved = settings.settings_dict.get(setting.key)
                 if saved and tuple(saved) != (0, 0):
-                    pos = QPoint(*saved)
+                    pos = QPoint(*saved) * self.px_scale  # saved at GAME_HEIGHT_AT_100 (MovableWidget)
                 else:
-                    pos = QPoint(int(self.sbb_rect.width() * 0.005 / self.dpi_scale),
-                                 int(self.sbb_rect.height() * rel_y / self.dpi_scale))
-                if not self.centralWidget().geometry().contains(pos * self.dpi_scale):
-                    pos = QPoint(0, 0)
-                return pos * self.dpi_scale
+                    pos = QPoint(int(self.sbb_rect.width() * 0.005), int(self.sbb_rect.height() * rel_y))
+                return pos if self.centralWidget().geometry().contains(pos) else QPoint(0, 0)
 
             self.turn_display.move(widget_pos(settings.turn_indicator_position, 0.55))
             self.simulation_stats.move(widget_pos(settings.simulator_position, 0.62))
@@ -328,15 +356,17 @@ class OverlayWindow(QMainWindow):
                 self.stream_overlay.set_rect(left, top, right, bottom, dpi)
 
     def update_hovers(self):
+        size = self.sbb_rect.size().toTuple()
+        height = round(get_hover_size(size)[1])
         for i in range(len(self.hover_regions)):
             hover = self.hover_regions[i]
-            calced_loc = self.portrait_location((self.sbb_rect.size() / self.dpi_scale).toTuple(), i)
-            loc = QPoint(calced_loc[0] * self.dpi_scale,
-                         calced_loc[1] * self.dpi_scale)
-            hover.move(loc)
-            new_size = QSize(*get_hover_size(self.sbb_rect.size().toTuple()))
-            hover.resize(new_size)
-            hover.background.setFixedSize(new_size)
+            # (in Qt's coordinates throughout: this took the center in screen pixels and the spacing in Qt's, so
+            # at 200% the portraits' hover areas were half as far apart as the portraits)
+            # each area ends where the next begins: no gaps and no overlap, whatever the rounding
+            left = round(self.portrait_location(size, i)[0])
+            right = round(self.portrait_location(size, i + 1)[0])
+            hover.setGeometry(left, 0, right - left, height)
+            hover.background.setFixedSize(right - left, height)
             hover.position = i
         self.update()
 
@@ -355,13 +385,17 @@ class OverlayWindow(QMainWindow):
         for widget in self.comp_widget.comps:
             widget.setStyleSheet(style)
 
+        sim_alpha = self.get_alpha(settings.simulator_transparency)
         self.simulation_stats.set_stacked(stacked_odds())
-        self.simulation_stats.resize(*simulator_size())
-        self.simulation_stats.setStyleSheet(simulator_style(self.get_alpha(settings.simulator_transparency)))
+        self.simulation_stats.resize(*simulator_size(self.px_scale))
+        self.simulation_stats.setStyleSheet(simulator_style(sim_alpha, self.px_scale))
         keep_inside_parent(self.simulation_stats)
+        self.adv_simulation_stats.apply_style(sim_alpha, self.px_scale)
+        keep_inside_parent(self.adv_simulation_stats)
 
         alpha = self.get_alpha(settings.turn_display_transparency)
-        style = f"background-color: rgba({default_bg_color_rgb}, {alpha}); font-size: {settings.get(settings.turn_display_font_size)}px"
+        font_size = max(1, round(int(settings.get(settings.turn_display_font_size)) * self.px_scale))  # (was saved as text)
+        style = f"background-color: rgba({default_bg_color_rgb}, {alpha}); font-size: {font_size}px"
         self.turn_display.setStyleSheet(style)
 
     def get_alpha(self, setting):
@@ -530,19 +564,33 @@ def stacked_odds():
     return settings.get(settings.simulator_layout) == "stacked"
 
 
-def simulator_size():
-    """The odds panel's size at the chosen scale: a row of five, or a column of five."""
-    scale = settings.get(settings.simulator_scale) / 100
+def percent_text(value):
+    """
+    A chance as the overlay shows it: a whole percent unless the decimals setting is on. A fight that can go either
+    way never shows as 0% or 100%.
+    """
+    if settings.get(settings.odds_decimals):
+        return f"{value}%"
+    if 0 < value < 1:
+        return "<1%"
+    if 99 < value < 100:
+        return ">99%"
+    return f"{round(value)}%"
+
+
+def simulator_size(px_scale=1):
+    """The odds panel's size at the chosen scale: a row of five, or a column of five. `px_scale`: for the game's
+    size (OverlayWindow.px_scale)."""
+    scale = settings.get(settings.simulator_scale) / 100 * px_scale
     width, height = (200, 288) if stacked_odds() else (450, 90)
     return round(width * scale), round(height * scale)
 
 
-def simulator_style(alpha):
+def simulator_style(alpha, px_scale=1):
     """The odds panel's style sheet. The font sizes are in it, not set with setFont: the app's theme (qt_material)
     sets a font size for every label, which overrides setFont, so the odds stayed small at any scale. They are in
-    pixels, like the panel: point sizes grow with Windows display scaling and the panel doesn't, so at 150% the
-    numbers no longer fit."""
-    scale = settings.get(settings.simulator_scale) / 100
+    pixels, like the panel: point sizes grow with Windows display scaling and the panel doesn't."""
+    scale = settings.get(settings.simulator_scale) / 100 * px_scale
     title, value = (15, 28) if stacked_odds() else (13, 20)
     return (f"* {{ background-color: rgba({default_bg_color_rgb}, {alpha}); }} "
             f"QLabel#odds-title {{ font-size: {max(1, round(title * scale))}px; }} "
@@ -580,7 +628,9 @@ class MovableWidget(QWidget):
 
     def mouseReleaseEvent(self, event):
         if self.setting and getattr(self, "_mousePressed", False):
-            settings.set_(self.setting, self.pos().toTuple())
+            # at GAME_HEIGHT_AT_100, so the spot in the game holds when its window changes size or monitor
+            px_scale = getattr(self.window(), "px_scale", 1) or 1
+            settings.set_(self.setting, (round(self.x() / px_scale), round(self.y() / px_scale)))
         self._mousePressed = False
 
 
@@ -736,9 +786,9 @@ class SimulatorStats(MovableWidget):
 
     def update_chances(self, win, tie, loss, win_dmg, loss_dmg, round_num, adv_stats):
         self.win_dmg = str(win_dmg)
-        self.win = str(win) + "%"
-        self.loss = str(loss) + "%"
-        self.tie = str(tie) + "%"
+        self.win = percent_text(win)
+        self.loss = percent_text(loss)
+        self.tie = percent_text(tie)
         self.loss_dmg = str(loss_dmg)
         if self.displayable:
             self.update_labels()
@@ -803,11 +853,16 @@ class AdvSimulatorStats(MovableWidget):
         # Setup Title
         title_label = QLabel('Advanced Simulator Stats', self)
         title_label.setAttribute(Qt.WA_TranslucentBackground)
+        title_label.setObjectName("adv-title")
         self.layout.addWidget(AdvSimulatorStatWidget(self.background, title_label))
+        self.labels = [title_label]
 
         for i in range(7):
             name_label = QLabel('-')
             stat_label = QLabel('-')
+            name_label.setObjectName("adv-name")
+            stat_label.setObjectName("adv-value")
+            self.labels += [name_label, stat_label]
             widget = AdvSimulatorStatWidget(self.background, name_label, stat_label)
             widget.setVisible(False)
             self.widgets[i] = (widget, name_label, stat_label)
@@ -821,6 +876,23 @@ class AdvSimulatorStats(MovableWidget):
         self.adjustSize()
         self.update_labels()
 
+    def apply_style(self, alpha, px_scale=1):
+        """Background and font sizes at the panel's size setting. Font sizes in the style sheet, in pixels: the
+        theme's 13px for every label overrode anything else, so the panel was small and couldn't be made larger."""
+        scale = settings.get(settings.simulator_adv_scale) / 100 * px_scale
+        self.background.setObjectName("adv-background")
+        self.setStyleSheet(
+            f"QFrame#adv-background {{ background-color: rgba({default_bg_color_rgb}, {alpha}); }} "
+            f"QLabel#adv-title {{ font-size: {max(1, round(18 * scale))}px; font-weight: bold; }} "
+            f"QLabel#adv-name {{ font-size: {max(1, round(17 * scale))}px; }} "
+            f"QLabel#adv-value {{ font-size: {max(1, round(17 * scale))}px; font-weight: bold; }}")
+        margin = round(8 * scale)
+        for widget, _, _ in self.widgets.values():
+            widget.layout().setSpacing(round(40 * scale))
+            widget.layout().setContentsMargins(margin, round(2 * scale), margin, round(2 * scale))
+        for label in self.labels:
+            label.ensurePolished()
+        self.update_labels()
 
     def reset_chances(self):
         for widget, _, _ in self.widgets.values():
@@ -832,6 +904,8 @@ class AdvSimulatorStats(MovableWidget):
         self.adv_stats = adv_stats or self.adv_stats
 
     def update_labels(self):
+        for label in self.labels:
+            label.ensurePolished()  # sizes below come from the fonts: apply the style sheet's first
         for i, (name, stat) in enumerate(self.adv_stats.items()):
             if i >= len(self.widgets):  # more stats than rows: the rest are dropped
                 break
@@ -842,6 +916,7 @@ class AdvSimulatorStats(MovableWidget):
         #     widget.adjustSize()
         self.background.adjustSize()
         self.adjustSize()
+        keep_inside_parent(self)  # it grows with its stats' names: it ran off the game's right edge
 
 
 class TurnDisplay(MovableWidget):
@@ -912,9 +987,11 @@ class HoverRegion(QWidget):
     def __init__(self, parent, width, height):
         super().__init__(parent)
         self.background = QWidget(self)
-        self.background.setMinimumSize(width, height)
+        self.background.resize(width, height)
         self.setStyleSheet("background-color: rgba(0, 0, 0, 1);")
-        self.setMinimumSize(width, height)
+        # (not a minimum size: it was 100x100, which kept the areas from shrinking to the portraits on a smaller
+        # game or a scaled monitor, and each one then covered part of the next portrait)
+        self.resize(width, height)
         self.setVisible(False)
         self.position = 0
 
@@ -983,7 +1060,8 @@ class WinrateWidget(QFrame):
     def resizeEvent(self, event):
         w = event.size().width()
         for  label in [self.matches_label, self.placement_label, self.win_status_label]:
-            label.setStyleSheet(f"QLabel#WinLabel{{font-size:{12 * w / 300}pt }}")
+            # pixels (the box is a share of the game's height): points also grew with Windows' display scaling
+            label.setStyleSheet(f"QLabel#WinLabel{{font-size:{max(1, round(16 * w / 300))}px }}")
 
     def update_info(self, placement, matches, win_status = None):
         self.placement_label.setText(tr("Avg Place")+ f": {placement}")

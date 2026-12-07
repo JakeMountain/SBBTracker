@@ -22,10 +22,11 @@ from sbbtracker import graphs, log_sharing, paths, plotting, settings, stats, up
 from sbbtracker.branding import APP_TITLE
 from sbbtracker.languages import tr
 from sbbtracker.utils import hotkey
-from sbbtracker.utils.qt_utils import open_url
+from sbbtracker.utils.qt_utils import keep_on_screen, open_url
 from sbbtracker.utils.sbb_logic_utils import round_to_xp
 from sbbtracker.windows.constants import default_bg_color, primary_color
-from sbbtracker.windows.overlays import BoardComp, OverlayWindow, StreamableMatchDisplay, StreamerOverlayWindow
+from sbbtracker.windows.overlays import BoardComp, OverlayWindow, StreamableMatchDisplay, StreamerOverlayWindow, \
+    percent_text
 from sbbtracker.windows.settings_window import SettingsWindow
 from sbbtracker.windows.shop_display import ShopDisplay
 
@@ -186,9 +187,9 @@ class SimulationThread(QThread):
                 summary = summarize_simulation(simulation_stats.results, playerid, healths)
                 adv_stats = {}
                 if "lethal-win-percent" in summary:
-                    adv_stats[tr("Lethal for you")] = f"{summary['lethal-win-percent']}%"
+                    adv_stats[tr("Lethal for you")] = percent_text(summary['lethal-win-percent'])
                 if "lethal-loss-percent" in summary:
-                    adv_stats[tr("Lethal against you")] = f"{summary['lethal-loss-percent']}%"
+                    adv_stats[tr("Lethal against you")] = percent_text(summary['lethal-loss-percent'])
                 adv_stats.update(simulation_stats.adv_stats.get(playerid) or {})
                 if self.comp_queue.empty():  # otherwise a newer board is waiting and these odds are stale
                     self.summary_ready.emit(round_number, summary)
@@ -357,6 +358,8 @@ class SBBTracker(QMainWindow):
 
         self.setWindowTitle(APP_TITLE)
         self.comps = [BoardComp(self) for _ in range(0, 8)]
+        for comp in self.comps:
+            comp.fit_to_size = True  # grows and shrinks with the window
         self.round_indicator = QLabel(tr("Waiting for match to start..."))
         self.round_indicator.setFont(round_font)
         self.player_stats = stats.PlayerStats()
@@ -469,7 +472,9 @@ class SBBTracker(QMainWindow):
         main_layout.addWidget(main_tabs)
 
         self.setCentralWidget(main_widget)
-        self.setMinimumSize(QSize(1200, 820))
+        # (was 1200 x 820, to fit the board drawn at a fixed size; it now scales with the window. At 150% display
+        # scaling that minimum filled most of a 1440p screen)
+        self.setMinimumSize(QSize(960, 600))  # (narrower and the main tabs scroll out of sight)
         self.setBaseSize(QSize(1400, 900))
         self.manual_check = None
         self.update_install = None
@@ -508,6 +513,8 @@ class SBBTracker(QMainWindow):
         geometry = settings.get(settings.main_window_geometry)
         if geometry:
             self.restoreGeometry(QByteArray.fromBase64(geometry.encode("ascii")))
+            # (a place saved by 4.18 or older on a 150% monitor is half again larger now, past the monitor's edges)
+            keep_on_screen(self)
 
         self.sbb_watcher_thread.start()
         self.log_updates.start()
@@ -580,7 +587,8 @@ class SBBTracker(QMainWindow):
         comp = self.get_comp(index)
         comp.player = player
         comp.current_round = round_number
-        self.overlay.update_player(index, player.health, f"{player.level}.{player.experience}", round_number, player.place)
+        self.overlay.update_player(index, player.health, f"{player.level}.{player.experience}", round_number, player.place,
+                                   getattr(player, "gold", None))
         self.update()
 
     def update_comp(self, state, round_number):

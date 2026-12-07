@@ -18,6 +18,10 @@ xp_loc = (-30, 280)
 hero_health_loc = (190, 280)
 hero_quest_loc = (230, 134)
 display_font_family = "Impact" if paths.os_name == "Windows" else "Ubuntu Bold"
+# Everything a board draws fits in this, at scale 1 (measured: a full board with seven golden characters, three
+# treasures, a spell and a hero with a quest reaches 1280 x 655)
+BOARD_SIZE = QSize(1290, 665)
+MAX_FIT_SCALE = 2  # past this the card art (165 x 220) gets blurry
 
 
 # Painting runs on every repaint of 24 board widgets (8 in the main window, 8 per overlay): decode each image
@@ -78,6 +82,7 @@ class BoardComp(QWidget):
         self.current_round = 0
         self.player = None
         self.scale = 1
+        self.fit_to_size = False  # True: scale the board to fit the widget (the main window's tabs)
 
         self.number_display_font = cached_font(30, QFont.Black)
 
@@ -211,14 +216,24 @@ class BoardComp(QWidget):
             self.draw_xp(painter)
             self.draw_health(painter)
 
+    def fit_scale(self):
+        """The scale at which the whole board fits the widget."""
+        return max(0.01, min(self.width() / BOARD_SIZE.width(), self.height() / BOARD_SIZE.height(), MAX_FIT_SCALE))
+
     def paintEvent(self, event):
         painter = QPainter(self)
         # ended explicitly: a traceback that is still referenced (one being logged) keeps this frame, and with it
         # the painter, alive after the paint event, and Qt can't finish with a widget that is still being painted
         try:
             painter.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing | QPainter.SmoothPixmapTransform)
-            painter.scale(self.scale, self.scale)
-            painter.eraseRect(QRect(0, 0, 1350, 820))
+            if self.fit_to_size:
+                painter.eraseRect(self.rect())
+                scale = self.fit_scale()
+                painter.translate((self.width() - BOARD_SIZE.width() * scale) / 2, 0)  # centered across
+                painter.scale(scale, scale)
+            else:
+                painter.scale(self.scale, self.scale)
+                painter.eraseRect(QRect(0, 0, 1350, 820))
             # One card the tracker can't draw (a slot or counter that isn't a number) must not blank the rest of the
             # board: an exception that escapes here stops the paint, and comes back on every repaint.
             try:
