@@ -533,7 +533,7 @@ def stacked_odds():
 def simulator_size():
     """The odds panel's size at the chosen scale: a row of five, or a column of five."""
     scale = settings.get(settings.simulator_scale) / 100
-    width, height = (250, 360) if stacked_odds() else (450, 90)
+    width, height = (200, 288) if stacked_odds() else (450, 90)
     return round(width * scale), round(height * scale)
 
 
@@ -541,7 +541,7 @@ def simulator_style(alpha):
     """The odds panel's style sheet. The font sizes are in it, not set with setFont: the app's theme (qt_material)
     sets a font size for every label, which overrides setFont, so the odds stayed small at any scale."""
     scale = settings.get(settings.simulator_scale) / 100
-    title, value = (13, 24) if stacked_odds() else (10, 17)
+    title, value = (11, 19) if stacked_odds() else (10, 14)
     return (f"* {{ background-color: rgba({default_bg_color_rgb}, {alpha}); }} "
             f"QLabel#odds-title {{ font-size: {max(1, round(title * scale))}pt; }} "
             f"QLabel#odds-value {{ font-size: {max(1, round(value * scale))}pt; font-weight: bold; }}")
