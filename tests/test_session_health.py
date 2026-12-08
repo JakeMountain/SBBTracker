@@ -500,14 +500,43 @@ class UpdaterTest(unittest.TestCase):
             self.assertEqual(updater.check_updates(), (True, ""))
 
     def test_beta_updates_take_the_newest_release_of_any_kind(self):
-        releases = [{"tag_name": "v4.20.0"}, {"tag_name": "v4.22.0-beta.1", "prerelease": True},
-                    {"tag_name": "v4.21.0"}, {"tag_name": "v9.0.0", "draft": True}]
+        assets = [{"name": updater.INSTALLER}]
+        releases = [{"tag_name": "v4.20.0", "assets": assets},
+                    {"tag_name": "v4.22.0-beta.1", "prerelease": True, "assets": assets},
+                    {"tag_name": "v4.21.0", "assets": assets}, {"tag_name": "v9.0.0", "draft": True, "assets": assets}]
         with mock.patch.object(updater.requests, "get") as get:
             get.return_value.json.return_value = releases
             self.assertEqual(updater.latest_release(beta=True)["tag_name"], "v4.22.0-beta.1")
             self.assertEqual(get.call_args.args[0], updater.releases_url)
             updater.latest_release(beta=False)
             self.assertEqual(get.call_args.args[0], updater.latest_release_url)
+
+    def test_a_pep440_prerelease_is_offered_to_beta_users_only(self):
+        assets = [{"name": updater.INSTALLER}]
+        full = {"tag_name": "v4.21.0", "assets": assets}
+        beta = {"tag_name": "v4.22.0b1", "prerelease": True, "assets": assets}
+
+        def get(url, **kwargs):
+            response = mock.Mock()
+            response.json.return_value = [beta, full] if url == updater.releases_url else full
+            return response
+        with mock.patch.object(updater.requests, "get", side_effect=get), \
+                mock.patch.object(updater, "__version__", "4.21.0"):
+            with mock.patch.object(updater, "beta_updates", return_value=True):
+                self.assertTrue(updater.check_for_update()[0])
+                self.assertEqual(updater.latest_release()["tag_name"], "v4.22.0b1")
+            with mock.patch.object(updater, "beta_updates", return_value=False):
+                self.assertFalse(updater.check_for_update()[0])
+                self.assertEqual(updater.latest_release()["tag_name"], "v4.21.0")
+
+    def test_the_card_art_release_is_never_offered_as_an_update(self):
+        art = {"tag_name": "card-art-1", "prerelease": True, "assets": [{"name": "cards-1.zip"}]}
+        app = {"tag_name": "v4.21.0", "assets": [{"name": updater.INSTALLER}]}
+        self.assertEqual(updater.newest([art, app])["tag_name"], "v4.21.0")
+        # even if its tag parsed as a high version, it has no installer
+        self.assertEqual(updater.newest([dict(art, tag_name="v99.0.0"), app])["tag_name"], "v4.21.0")
+        # and a release whose installer isn't attached yet is not offered either
+        self.assertEqual(updater.newest([dict(app, tag_name="v5.0.0", assets=[]), app])["tag_name"], "v4.21.0")
 
     def test_download_passes_a_timeout_and_reports_progress(self):
         import io
