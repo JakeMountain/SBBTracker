@@ -40,6 +40,24 @@ Bug reports and pull requests are welcome at https://github.com/JakeMountain/SBB
   odds, say so in the PR, with `tools/sim_accuracy.py`'s Brier score before and after if you have logs. Simulator
   changes go to [the simulator fork](https://github.com/JakeMountain/SBBBattleSim) first (open the PR
   with `--repo JakeMountain/SBBBattleSim`, or `gh` targets the archived original), then bump the submodule here.
+- **Finding simulator bugs:** `tools/fight_replay.py` replays every fight in a log through the simulator, steering
+  its random choices (who attacks first on a tie, attack targets, random targets, summons and spells) to what the log
+  shows, and reports where each fight first goes differently:
+
+  ```powershell
+  .\venv\Scripts\python tools\fight_replay.py "$env:USERPROFILE\AppData\LocalLow\Good Luck Games\Storybook Brawl\Player-prev.log" --json out.json
+  .\venv\Scripts\python tools\fight_replay.py <log> --fight 9     # one fight in full
+  ```
+
+  A fight is cut into steps: step 0 is everything before the first attack, step N the Nth attack and what follows
+  it. For each step it compares who attacked whom, the characters summoned (or transformed), the ones that died,
+  and every character's attack and health at the end of the step; then the winner and damage. It lists each fight
+  as clean or diverged (step, what differs, the cards involved, and the cards the log shows acting on them then), and
+  a table of the cards most often at a first divergence. Start with the most common: replay one of its fights with
+  `--fight`, read the log around the line it gives, fix the card in the simulator and replay again. Damage that
+  differs only in how it's dealt (a stat change instead of damage) is noted, not counted, and "left to chance" counts
+  the random choices it couldn't match to the log. What's compared is described in `sbbtracker/fight_replay.py`,
+  and the log events it reads in [docs/data-sources.md](docs/data-sources.md#the-fight-play-by-play).
 - **Bug reports and logs:** use the [issue forms](https://github.com/JakeMountain/SBBTracker/issues/new/choose).
   Attach `%APPDATA%\SBBTracker\sbbtracker.log` and, if relevant, the game's `Player.log`.
   **Delete the `Session Ticket:` line from `Player.log` before sharing it** (it is a login token), and

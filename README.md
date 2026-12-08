@@ -91,6 +91,8 @@ tracker's tests point `APPDATA` at a temporary folder, so they never touch your 
   log.
 - **Simulator checks:**
   - `tools/sim_accuracy.py` scores the simulator's odds against real fights in any logs you give it;
+  - `tools/fight_replay.py` replays real fights step by step and shows where the simulator first does something
+    else, and which cards were involved;
   - `tools/simcheck/check.py` and `cmp.py` confirm a change didn't alter any fight it shouldn't have;
   - `tools/simcheck/stat_cmp.py` compares two simulator versions statistically.
 
