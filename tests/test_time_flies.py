@@ -121,6 +121,25 @@ class SimulatorTest(unittest.TestCase):
         fight(me, enemy)
         self.assertEqual(len(time_flies_summons(me)), 2)
 
+    def test_summons_stat_shows_for_time_flies_in_hand(self):
+        # Issue #13: full board, two Black Cats and a Time Flies in hand showed "summons expected 2"
+        from sbbbattlesim.stats import calculate_adv_stats
+        enemy = player([char(position=1, attack=50, health=50)])
+        enemy.id = 'e'
+        me = player([char(position=1)], hand=[char(TIME_FLIES, attack=2, health=2)])
+        fight(me, enemy)
+        self.assertEqual(calculate_adv_stats(me).get('average_number_of_summons'), 1)
+
+    def test_summons_average_is_not_floored(self):
+        from sbbbattlesim.stats import registry
+        self.assertEqual(registry.stats['average_number_of_summons'].merge([2, 3, 3]), 2.7)
+
+    def test_transform_is_not_a_summon(self):
+        from sbbbattlesim.characters import registry
+        p = player([char(position=1)])
+        p.transform(1, registry['SBB_CHARACTER_CAT'].new(player=p, position=1, golden=False))
+        self.assertEqual([r for r in p.combat_records if r.reason == ActionReason.SUMMON], [])
+
     def test_no_hand_no_summon(self):
         enemy = player([char(position=1, attack=50, health=50)])
         enemy.id = 'e'
