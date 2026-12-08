@@ -1,10 +1,10 @@
 # The app's runtime dependencies (Python 3.12). Build tools: requirements-build.txt; everything: requirements-dev.txt.
-Pillow==11.3.0
+Pillow==13.0.0
 pygtail==0.14.0
 pandas==2.2.3
 matplotlib==3.10.9
 numpy==2.2.6
-requests==2.32.5
+requests==2.34.2
 packaging==26.4
 PySide6==6.8.3
 qt-material==2.17
