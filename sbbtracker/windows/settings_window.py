@@ -306,7 +306,7 @@ and Lunco
         enable_overlay_checkbox.stateChanged.connect(lambda state: enable_sim_checkbox.setEnabled(bool(state)))
 
         self.num_sims_silder = SliderCombo(100, 10000, settings.get(settings.number_simulations, 1000))
-        self.num_threads_slider = SliderCombo(1, 4, settings.get(settings.number_threads))
+        self.num_threads_slider = SliderCombo(1, settings.max_threads(), settings.get(settings.number_threads))
         self.simulator_transparency_slider = SliderCombo(0, 100, settings.get(settings.simulator_transparency))
         self.simulator_scale_slider = SliderCombo(SIM_SCALE_MIN, SIM_SCALE_MAX, settings.get(settings.simulator_scale))
         self.simulator_layout_chooser = QComboBox()
@@ -506,7 +506,7 @@ and Lunco
         settings.set_(settings.simulator_adv_scale,
                       min(max(self.simulator_adv_scale_slider.get_value(), SIM_SCALE_MIN), SIM_SCALE_MAX))
         # 1 to 4 worker processes. (This was max(value, 4): saving the settings, for any reason, set it to 4.)
-        settings.set_(settings.number_threads, min(max(self.num_threads_slider.get_value(), 1), 4))
+        settings.set_(settings.number_threads, min(max(self.num_threads_slider.get_value(), 1), settings.max_threads()))
         settings.set_(settings.number_simulations, min(max(self.num_sims_silder.get_value(), 100), 10000))
         settings.set_(settings.stream_overlay_color, self.stream_overlay_color.editor.text())
         settings.set_(settings.overlay_comps_scaling, self.overlay_comps_scaling.get_value())

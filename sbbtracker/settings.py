@@ -22,8 +22,18 @@ def load():
     return {}
 
 
-VERSION = 2
+VERSION = 3
 COMPS_SIZE_AT_100 = 0.8  # the board popup at "100%" is what 80% was before settings version 1
+
+
+def default_threads():
+    """Simulator processes: half the logical CPUs, up to 8. Measured on 20: 3 workers took 2.95 s for a late-game
+    board, 9 took 1.56 s, and 12 barely more (1.50 s)."""
+    return min(8, max(1, (os.cpu_count() or 2) // 2))
+
+
+def max_threads():
+    return max(4, os.cpu_count() or 4)
 
 
 def migrate(loaded: dict) -> dict:
@@ -41,6 +51,11 @@ def migrate(loaded: dict) -> dict:
         # Version 2 made the default 30%. 4.18 (version 1) stored its default of 50 for everyone: move that one.
         if loaded.get("boardcomp-transparency") == 50:
             loaded["boardcomp-transparency"] = 30
+    if loaded and loaded.get("settings-version", 0) < 3:
+        # Version 3 sizes the simulator to the machine. The old default was 3 (the most allowed was 4), and reading
+        # a setting stores its default, so a saved 3 is nearly always that default.
+        if loaded.get("number-threads") == 3:
+            loaded["number-threads"] = default_threads()
     loaded["settings-version"] = VERSION
     return loaded
 
@@ -101,7 +116,7 @@ simulator_adv_position = Setting("simulator-adv-position", (0, 0))
 simulator_adv_scale = Setting("simulator-adv-scale", 100)
 turn_indicator_position = Setting("turn-indicator-position", (0, 0))
 number_simulations = Setting("number-simulations", 1000)
-number_threads = Setting("number-threads", 3)
+number_threads = Setting("number-threads", default_threads())
 turn_display_font_size = Setting("turn-display-font-size", 25)
 turn_display_transparency = Setting("turn_display_transparency", 0)
 # streaming
