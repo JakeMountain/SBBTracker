@@ -1,8 +1,8 @@
 # Spec: fight replay and fight sharing
 
-Status: draft for review, 2026-12-08. The replay engine (`sbbtracker/fight_replay.py`) is on main. The per-game
-fight log and the report text are being built on the `fight-replay-viewer` branch. Nothing in this spec's UI exists
-yet.
+Status: approved 2026-12-08, with all four recommendations below. The engine (per-step detail, per-game fight
+logs, report text, anonymized fight export) is on main (#35). The window is next, then `.sbbfight` files, then
+links and the web viewer.
 
 ## Goal
 
@@ -18,9 +18,9 @@ Who it's for:
 
 The same window serves both. The comparison parts stay out of the way until they're needed.
 
-## Decisions for the maintainer
+## Decisions (all approved as recommended)
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 |---|---|---|
 | D1 | How do other players see a shared fight? | Phase 1: a **file** (`.sbbfight`), opened in the tracker. Phase 2: a **link** to a web page that plays it in any browser, with no tracker needed. Links are what people actually paste in Discord, so phase 2 is the real feature; phase 1 makes the format first and gives testers something to use. |
 | D2 | Can the web viewer show card art? | It needs the art hosted on the sharing site (the same images as the `card-art-1` build asset, about 28 MB). That makes the game's art more visible than inside our installer. Recommend yes, on the existing Cloudflare site, removable if asked. |
