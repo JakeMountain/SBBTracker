@@ -511,6 +511,24 @@ class UpdaterTest(unittest.TestCase):
             updater.latest_release(beta=False)
             self.assertEqual(get.call_args.args[0], updater.latest_release_url)
 
+    def test_a_pep440_prerelease_is_offered_to_beta_users_only(self):
+        assets = [{"name": updater.INSTALLER}]
+        full = {"tag_name": "v4.21.0", "assets": assets}
+        beta = {"tag_name": "v4.22.0b1", "prerelease": True, "assets": assets}
+
+        def get(url, **kwargs):
+            response = mock.Mock()
+            response.json.return_value = [beta, full] if url == updater.releases_url else full
+            return response
+        with mock.patch.object(updater.requests, "get", side_effect=get), \
+                mock.patch.object(updater, "__version__", "4.21.0"):
+            with mock.patch.object(updater, "beta_updates", return_value=True):
+                self.assertTrue(updater.check_for_update()[0])
+                self.assertEqual(updater.latest_release()["tag_name"], "v4.22.0b1")
+            with mock.patch.object(updater, "beta_updates", return_value=False):
+                self.assertFalse(updater.check_for_update()[0])
+                self.assertEqual(updater.latest_release()["tag_name"], "v4.21.0")
+
     def test_the_card_art_release_is_never_offered_as_an_update(self):
         art = {"tag_name": "card-art-1", "prerelease": True, "assets": [{"name": "cards-1.zip"}]}
         app = {"tag_name": "v4.21.0", "assets": [{"name": updater.INSTALLER}]}

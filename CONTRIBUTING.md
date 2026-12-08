@@ -7,6 +7,12 @@ Bug reports and pull requests are welcome at https://github.com/JakeMountain/SBB
 - **Releasing:** push a `v<version>` tag (`./scripts/release.sh patch`); CI builds the installer and portable zip and
   creates a **draft** GitHub release. The maintainer writes the notes and publishes it; nothing reaches users until
   then. Details in the README.
+- **Branching:** trunk-based. Pull requests go to `main`, and releases are tags on `main`; there are no long-lived
+  release branches. Only when an old release needs a fix while `main` has moved on: branch `release/X.Y` from tag
+  `vX.Y.Z`, fix there (cherry-pick from `main` where possible), bump to X.Y.Z+1, and tag it on that branch. The tag
+  workflow builds it the same way (it doesn't care which branch the tag is on).
+- **Pre-releases:** a version with a PEP 440 pre-release suffix in `sbbtracker/version.py` (`4.22.0b1`, `4.22.0rc1`; tag
+  `v4.22.0b1`) makes the draft a GitHub **pre-release**, so only users with "Get beta updates" on are offered it.
 - **Card art:** the game's card images aren't in git. The build downloads a pinned zip from the `card-art-N`
   GitHub release (`scripts/card-art.json` holds its URL and SHA-256; `scripts/fetch-card-art.ps1` fetches and verifies
   it). That release is a build input, never an app release: it is a pre-release and not marked latest, and the updater

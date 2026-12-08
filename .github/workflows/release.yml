@@ -32,20 +32,11 @@ jobs:
       PYTHONHASHSEED: "0"
     outputs:
       version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: true
-
-      - name: Version
-        id: version
-        shell: pwsh
-        run: |
-          $version = (Select-String -Path "sbbtracker\version.py" -Pattern '"([^"]+)"').Matches[0].Groups[1].Value
-          echo "version=$version" >> $env:GITHUB_OUTPUT
-          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$version") {
-            throw "Tag $env:GITHUB_REF_NAME doesn't match sbbtracker/version.py ($version). Bump the version first (bumpversion), then tag."
-          }
 
       - uses: actions/setup-python@v5
         with:
@@ -56,6 +47,20 @@ jobs:
         run: |
           python -m pip install -r requirements.txt
           python -m pip install --no-deps ./sbbtracker/SBBBattleSim
+
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path "sbbtracker\version.py" -Pattern '"([^"]+)"').Matches[0].Groups[1].Value
+          # a PEP 440 pre-release (4.22.0b1, 4.22.0rc1) is published as a GitHub pre-release: only beta-update users get it
+          $pre = python -c "import sys; from packaging.version import parse; print(parse(sys.argv[1]).is_prerelease)" $version
+          if ($LASTEXITCODE -ne 0) { throw "version.py's version ($version) isn't a valid version" }
+          echo "version=$version" >> $env:GITHUB_OUTPUT
+          echo "prerelease=$($pre.ToLower())" >> $env:GITHUB_OUTPUT
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME doesn't match sbbtracker/version.py ($version). Bump the version first (bumpversion), then tag."
+          }
 
       - name: Tracker tests
         run: python -m unittest discover -s tests -t .
@@ -103,7 +108,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
         run: |
-          gh release create "$TAG" SBBTracker_installer.exe "SBBTracker-$TAG-portable.zip" \
+          flags=""
+          if [ "$PRERELEASE" = "true" ]; then flags="--prerelease"; fi
+          gh release create "$TAG" SBBTracker_installer.exe "SBBTracker-$TAG-portable.zip" $flags \
             --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$TAG" \
             --notes "Draft built by CI. Write the release notes, then publish."
