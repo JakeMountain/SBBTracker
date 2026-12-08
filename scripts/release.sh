@@ -20,7 +20,8 @@ fi
 # the tracker's tests use the installed simulator: install the submodule's first
 venv/Scripts/python -m pip install --no-deps ./sbbtracker/SBBBattleSim
 ./scripts/test.sh
-git switch -c release-bump origin/main
+git fetch origin main
+git switch -C release-bump origin/main  # (-C: last release's local branch may still be here)
 venv/Scripts/bumpversion "$1"
 git push -u origin release-bump
 gh pr create --base main --head release-bump --title "Release $(git log -1 --format=%s)" --body "Version bump. After merging, run ./scripts/release.sh tag."
