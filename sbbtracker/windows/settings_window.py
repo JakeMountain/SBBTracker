@@ -539,8 +539,7 @@ and Lunco
             self.main_window.show_overlay()
         if settings.get(settings.streaming_mode):
             self.main_window.streamer_overlay.show()
-            self.main_window.streamer_overlay.centralWidget().setStyleSheet(
-                f"QWidget#overlay {{background-color: {settings.get(settings.stream_overlay_color)}}}")
+            self.main_window.streamer_overlay.apply_background()
             self.main_window.streamer_overlay.turn_display.setVisible(settings.get(settings.enable_turn_display))
         else:
             self.main_window.streamer_overlay.hide()
