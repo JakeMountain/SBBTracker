@@ -1,6 +1,6 @@
 # Build SBBTracker for Windows: PyInstaller app -> staged folder -> installer + portable zip.
 # Run from anywhere:  .\scripts\build-windows.ps1
-# Needs: requirements + pyinstaller installed (in .\venv if there is one, else the python on PATH, as in CI),
+# Needs: requirements-build.txt installed (in .\venv if there is one, else the python on PATH, as in CI),
 # .\cards (card art: scripts\fetch-card-art.ps1), Inno Setup 6. The version comes from sbbtracker\version.py.
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent

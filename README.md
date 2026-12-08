@@ -61,15 +61,19 @@ That is a login token for your account. The log also contains player names and a
 Logs from ordinary games are welcome too, even with no bug: they are used to check the battle simulator's
 accuracy (use the "Simulator accuracy / share a game log" form).
 
-## Running from source (Windows, Python 3.10)
+## Running from source (Windows, Python 3.12)
 ```powershell
 git clone --recurse-submodules https://github.com/JakeMountain/SBBTracker.git
 cd SBBTracker
-py -3.10 -m venv venv
-.\venv\Scripts\python -m pip install -r requirements.txt
-.\venv\Scripts\python -m pip install .\sbbtracker\SBBBattleSim
+py -3.12 -m venv venv
+.\venv\Scripts\python -m pip install -r requirements-dev.txt
+.\venv\Scripts\python -m pip install --no-deps .\sbbtracker\SBBBattleSim
 .\run.ps1
 ```
+`requirements.txt` is the app's runtime dependencies, `requirements-build.txt` adds what building the installer needs
+(PyInstaller) and `requirements-dev.txt` adds the test and release tools; the last one covers everything. (Only
+`tools/resize_card_art.py` needs `opencv-python` as well.)
+
 Card art is not in the repo. Run `.\scripts\fetch-card-art.ps1`: it downloads the art the build uses
 (pinned in `scripts\card-art.json`, checked against its SHA-256) into `cards\`. (Or copy the `cards` folder from an
 installed copy, `%LOCALAPPDATA%\Programs\SBBTracker\cards`.) Without it, boards show
@@ -111,7 +115,7 @@ To try a build on volunteers first, mark the release a **pre-release**: only use
 General → "Get beta updates" are offered it. Publishing a full release updates every user: the in-app updater looks for an asset named exactly
 `SBBTracker_installer.exe` on the latest GitHub release, and checks it against the SHA-256 that GitHub publishes.
 
-To build locally (a smoke test), you need the venv above, the card art (`.\scripts\fetch-card-art.ps1`) and Inno Setup 6
+To build locally (a smoke test), you need the venv above (`requirements-build.txt` is enough), the card art (`.\scripts\fetch-card-art.ps1`) and Inno Setup 6
 (`winget install JRSoftware.InnoSetup --scope user`), then `.\scripts\build-windows.ps1`. It writes `dist\SBBTracker_installer.exe` and
 `dist\SBBTracker-v<version>-portable.zip`. Run `dist\release\SBBTracker\bin\SBBTracker.exe` to try it; don't use
 `dist\SBBTracker\SBBTracker.exe`, which has no `assets` folder beside it. The workflow can also be run by hand

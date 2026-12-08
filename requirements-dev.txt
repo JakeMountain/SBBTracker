@@ -1,0 +1,5 @@
+# Everything for working on SBBTracker: the app, the build, the tests and the release script.
+-r requirements-build.txt
+pytest==9.2.0  # the simulator's tests (scripts/test.sh)
+bump-my-version==1.8.7  # scripts/release.sh
+# tools/resize_card_art.py also needs opencv-python (`pip install opencv-python`); the app and the tests don't.

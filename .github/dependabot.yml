@@ -8,5 +8,12 @@ updates:
     groups:
       actions:
         patterns: ["*"]
-  # Python packages: added once the dependency refresh (plan step P11) lands, so it doesn't open PRs against the
-  # 2021 pins that refresh replaces. Security alerts are on either way.
+  # Python packages: one monthly PR for all three requirements files (requirements-dev.txt includes the others).
+  # Everything is pinned with ==, so each bump is reviewed and tested by CI before it reaches a release.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      python:
+        patterns: ["*"]
