@@ -209,7 +209,7 @@ class RetryTest(FollowTestCase):
     """A pass over the log that fails is tried again. The retry must not read games twice under new ids."""
 
     def test_position_that_cannot_be_saved_does_not_repeat_or_renumber_games(self):
-        with mock.patch.object(log_parser.Pygtail, "_update_offset_file", side_effect=PermissionError("in use")):
+        with mock.patch.object(log_parser.Pygtail, "update_offset_file", side_effect=PermissionError("in use")):
             follower = self.follow(game("aaaa"))
             first = follower.read()
             follower.append(game("aaaa"))

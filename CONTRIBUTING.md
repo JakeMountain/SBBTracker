@@ -2,7 +2,7 @@
 
 Bug reports and pull requests are welcome at https://github.com/JakeMountain/SBBTracker.
 
-- **Setup and running from source:** see [Running from source](README.md#running-from-source-windows-python-310) in the README.
+- **Setup and running from source:** see [Running from source](README.md#running-from-source-windows-python-312) in the README.
 - **Building the installer:** see [Building a release](README.md#building-a-release).
 - **Repository rules:** `main` can't be pushed to directly: changes go through a pull request whose `tests` check
   passes, and `main` can't be force-pushed or deleted. Only repo admins can create `v*` tags. Merge with a merge

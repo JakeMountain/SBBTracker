@@ -11,7 +11,7 @@ on:
       - .github/workflows/release.yml
       - scripts/**
       - SBBTracker.spec
-      - requirements.txt
+      - requirements*.txt
       - sbbtracker/version.py
       - .python-version
   workflow_dispatch:
@@ -45,7 +45,7 @@ jobs:
 
       - name: Install
         run: |
-          python -m pip install -r requirements.txt
+          python -m pip install -r requirements-dev.txt
           python -m pip install --no-deps ./sbbtracker/SBBBattleSim
 
       - name: Version
@@ -59,7 +59,7 @@ jobs:
           echo "version=$version" >> $env:GITHUB_OUTPUT
           echo "prerelease=$($pre.ToLower())" >> $env:GITHUB_OUTPUT
           if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$version") {
-            throw "Tag $env:GITHUB_REF_NAME doesn't match sbbtracker/version.py ($version). Bump the version first (bumpversion), then tag."
+            throw "Tag $env:GITHUB_REF_NAME doesn't match sbbtracker/version.py ($version). Bump the version first (bump-my-version), then tag."
           }
 
       - name: Tracker tests

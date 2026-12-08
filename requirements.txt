@@ -1,24 +1,13 @@
-# The app
-Pillow==8.3.2
-pygtail==0.11.1
-pandas~=1.3.3
-matplotlib~=3.5.0
-numpy~=1.21.2
-requests~=2.26.0
-packaging==21.3
-PySide6~=6.2.1
-qt-material~=2.8.13
-pywin32==302
-construct~=2.10.67
+# The app's runtime dependencies (Python 3.12). Build tools: requirements-build.txt; everything: requirements-dev.txt.
+Pillow==11.3.0
+pygtail==0.14.0
+pandas==2.2.3
+matplotlib==3.10.9
+numpy==2.2.6
+requests==2.32.5
+packaging==26.4
+PySide6==6.8.3
+qt-material==2.17
+pywin32==312
+construct==2.10.70
 # sbbbattlesim: install from the submodule: pip install --no-deps ./sbbtracker/SBBBattleSim
-
-# Building and releasing
-pyinstaller~=4.7
-pyinstaller-hooks-contrib==2021.5  # newer hooks are incompatible with pyinstaller 4.7
-setuptools~=57.0.0
-bumpversion~=0.6.0
-
-# Tests
-pytest  # the simulator's tests (scripts/test.sh)
-
-# (tools/resize_card_art.py also needs opencv-python, which the app doesn't use)
