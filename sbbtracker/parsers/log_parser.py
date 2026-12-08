@@ -71,6 +71,8 @@ TASK_ENDCOMBAT = "TaskEndCombat"
 TASK_MATCHMAKING = "TaskMatchmaking"
 TASK_HERODISCOVER = "TaskHeroDiscover"
 TASK_ENDPLAYERUPDATES = "TaskEndPlayerUpdates"
+TASK_MOVECARD = "TaskMoveCard"
+TASK_REMOVECARD = "TaskRemoveCard"
 
 JOB_PLAYERINFO = "PlayerInfo"
 JOB_PLAYERINFODONE = "PlayerInfoDone"
@@ -248,7 +250,8 @@ def process_line(line, ifs):
         subtypes = None
 
         content_data, _line = readuntil(_line, ' ')
-        content_id = content_data.split('<')[0]
+        content_id, _, card_uid = content_data.partition('<')
+        card_uid = card_uid.rstrip('>')
 
         playerid, currentplayer, _line = get_shortname(_line)
 
@@ -287,7 +290,20 @@ def process_line(line, ifs):
 
         dt = {**dt, **{'is_golden': is_golden, 'counter': counter, 'content_id': content_id, 'playerid': playerid,
                        'zone': zone, 'slot': slot, 'cardattack': cardattack, 'cardhealth': cardhealth,
-                       'subtypes': subtypes, 'cost': cost}}
+                       'subtypes': subtypes, 'cost': cost, 'card_uid': card_uid}}
+        return dt
+
+    elif event == EVENT_MOVECARD:
+        # Name<uid> --> Zone[slot]
+        match = re.search(r'<([^>]*)>\s*-->\s*(\w+)\[(\d+)\]', _line)
+        if match:
+            dt = {**dt, 'card_uid': match.group(1), 'zone': match.group(2), 'slot': match.group(3)}
+        return dt
+
+    elif event == EVENT_REMOVECARD:
+        match = re.search(r'<([^>]*)>', _line)
+        if match:
+            dt = {**dt, 'card_uid': match.group(1)}
         return dt
 
     elif event == EVENT_PRESENTHERODISCOVER:
@@ -407,8 +423,16 @@ class Action:
                 self.counter = cardinfo['counter']
 
                 self.content_id = info['content_id']
+                self.card_uid = info.get('card_uid')
                 self.attrs = ['cardattack', 'cardhealth', 'is_golden', 'slot', 'zone', 'cost', 'subtypes', 'counter',
                               'content_id']
+
+            elif self.action_type in (EVENT_MOVECARD, EVENT_REMOVECARD) and info.get('card_uid'):
+                self.task = TASK_MOVECARD if self.action_type == EVENT_MOVECARD else TASK_REMOVECARD
+                self.card_uid = info['card_uid']
+                self.zone = info.get('zone')
+                self.slot = info.get('slot')
+                self.attrs = ['card_uid', 'zone', 'slot']
 
             elif self.action_type in [EVENT_BRAWLCOMPLETE, EVENT_SUMMONCHARACTER, EVENT_ATTACK, EVENT_DEALDAMAGE]:
                 self.task = TASK_ENDROUNDGATHER
@@ -562,6 +586,56 @@ def add_missing_heroes(brawldt, last_hero_card, last_player_info):
         board.append(hero)
 
 
+class HandTracker:
+    """
+    The cards in each player's hand. The fight boards the game logs never include a hand, but a
+    character there can still join the fight (Time Flies is summoned from hand when one of your
+    characters dies), so the simulator needs it. Only the local player's hand is ever logged.
+    Cards are followed by their id, so slot shifts and the post-fight re-creation don't duplicate them.
+    """
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.cards = defaultdict(dict)  # playerid -> card uid -> latest Hand-zone card action
+
+    def _discard(self, uid):
+        for cards in self.cards.values():
+            cards.pop(uid, None)
+
+    def observe(self, action):
+        uid = getattr(action, 'card_uid', None)
+        if not uid or uid == '00000000':
+            return
+        if action.task in (TASK_GETROUNDGATHER, TASK_UPDATECARD):
+            if action.zone == 'Hand':
+                self._discard(uid)
+                self.cards[action.playerid][uid] = action
+            else:
+                self._discard(uid)
+        elif action.task == TASK_MOVECARD:
+            if action.zone != 'Hand':
+                self._discard(uid)
+            else:
+                for cards in self.cards.values():
+                    if uid in cards:
+                        cards[uid] = copy.copy(cards[uid])
+                        cards[uid].slot = action.slot
+        elif action.task == TASK_REMOVECARD:
+            self._discard(uid)
+
+    def add_to(self, brawldt):
+        """Add each fighter's hand to their board, unless the game already sent it."""
+        for playerid, board in brawldt.items():
+            if any(card.zone == 'Hand' for card in board):
+                continue
+            for card in sorted(self.cards.get(playerid, {}).values(), key=lambda card: int(card.slot or 0)):
+                card = copy.copy(card)
+                card.task = TASK_GETROUNDGATHER
+                board.append(card)
+
+
 class GameIds:
     """
     Gives every game its own id. The revived client keeps one SessionId for a whole client launch,
@@ -635,6 +709,7 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
     updating_players = True
     last_hero_card = dict()
     last_player_info = dict()
+    hands = HandTracker()
     first_pass = True
     game_ids = GameIds()
     seen_size = None
@@ -719,6 +794,7 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
                         # points until its first fight.
                         updating_players = True
                         current_round = None
+                        hands.reset()
                         lastupdated = dict()
                         last_hero_card = dict()
                         last_player_info = dict()
@@ -726,6 +802,8 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
                     elif action.task == TASK_ENDGAME:
                         queue.put(Update(JOB_ENDGAME, action))
                     else:
+                        if not inbrawl:
+                            hands.observe(action)
                         if not inbrawl and getattr(action, 'zone', None) == 'Hero':
                             last_hero_card[action.playerid] = action
                         elif action.task == TASK_ADDPLAYER:
@@ -762,6 +840,7 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
                                 board.append(action)
                         elif inbrawl and action.task != TASK_GETROUNDGATHER:
                             add_missing_heroes(brawldt, last_hero_card, last_player_info)
+                            hands.add_to(brawldt)
                             queue.put(Update(JOB_BOARDINFO, brawldt))
                             inbrawl = False
                         elif action.task == TASK_GETROUND:
