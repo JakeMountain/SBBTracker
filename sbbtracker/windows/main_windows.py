@@ -23,6 +23,7 @@ from sbbtracker.utils.sbb_logic_utils import round_to_xp
 from sbbtracker.windows.constants import default_bg_color, primary_color
 from sbbtracker.windows.overlays import BoardComp, OverlayWindow, StreamableMatchDisplay, StreamerOverlayWindow, \
     percent_text
+from sbbtracker.windows.overlay_state import OverlayState
 from sbbtracker.windows.settings_window import SettingsWindow
 from sbbtracker.windows.shop_display import ShopDisplay
 
@@ -463,13 +464,14 @@ class SBBTracker(QMainWindow):
         if settings.get(settings.show_id_window):
             self.shop_display.show()
 
-        self.overlay = OverlayWindow(self)
-        self.streamer_overlay = StreamerOverlayWindow(self)
+        # What the overlays show lives here; both windows subscribe to it (windows/overlay_state.py)
+        self.overlay_state = OverlayState()
+        self.overlay = OverlayWindow(self, self.overlay_state)
+        self.streamer_overlay = StreamerOverlayWindow(self, self.overlay_state)
         if paths.os_name == "Windows":
             self.overlay_hotkey = hotkey.HotkeyThread(*hotkey.OVERLAY_HOTKEY)
             self.overlay_hotkey.pressed.connect(self.overlay.toggle_hidden)
             self.overlay_hotkey.start()
-        self.overlay.stream_overlay = self.streamer_overlay
         settings.get(settings.enable_overlay)
         self.show_overlay()
         if settings.get(settings.streaming_mode):
@@ -587,19 +589,17 @@ class SBBTracker(QMainWindow):
 
         self.board_queue = Queue()
         self.simulation = SimulationThread(self.board_queue)
-        self.simulation.end_simulation.connect(self.overlay.simulation_stats.update_chances)
-        self.simulation.end_simulation.connect(self.streamer_overlay.simulation_stats.update_chances)
-        self.simulation.end_simulation.connect(self.overlay.adv_simulation_stats.update_chances)
-        self.simulation.end_simulation.connect(self.streamer_overlay.adv_simulation_stats.update_chances)
+        self.simulation.end_simulation.connect(self.overlay_state.update_chances)
         self.simulation.summary_ready.connect(self.end_simulation)
         self.simulation.hindsight_ready.connect(self.end_hindsight)
-        self.simulation.error_simulation.connect(self.overlay.simulation_stats.show_error)
-        self.simulation.error_simulation.connect(self.streamer_overlay.simulation_stats.show_error)
+        self.simulation.error_simulation.connect(self.overlay_state.show_sim_error)
         self.simulation.error_simulation.connect(self.simulation_error)
 
         self.sbb_watcher_thread = SBBWindowCheckThread()
         self.sbb_watcher_thread.changed_foreground.connect(self.overlay.visible_in_bg)
+        # (where the game is: each window follows it its own way; the streamer overlay only while streaming)
         self.sbb_watcher_thread.changed_rect.connect(self.overlay.set_rect)
+        self.sbb_watcher_thread.changed_rect.connect(self.streamer_overlay.set_rect)
 
         self.resize(1300, 800)
         geometry = settings.get(settings.main_window_geometry)
@@ -627,11 +627,7 @@ class SBBTracker(QMainWindow):
         self.player_ids.clear()
         self.sim_results.clear()
         self.shop_display.clear()
-        self.overlay.reset_places()
-        self.overlay.enable_hovers()
-        self.overlay.hide_hero_rates()
-        self.overlay.turn_display.setVisible(settings.get(settings.enable_turn_display))
-        self.streamer_overlay.turn_display.setVisible(settings.get(settings.enable_turn_display))
+        self.overlay_state.new_game(settings.get(settings.enable_turn_display))
         for index in range(0, 8):
             self.comp_tabs.tabBar().setTabTextColor(index, "white")
             comp = self.comps[index]
@@ -640,20 +636,10 @@ class SBBTracker(QMainWindow):
             comp.current_round = 0
             comp.last_seen = None
 
-        for overlay in [self.overlay, self.streamer_overlay]:
-            overlay.comp_widget.reset()
-            overlay.simulation_stats.reset_chances()
-            overlay.adv_simulation_stats.reset_chances()
-
     def end_combat(self, end_of_game):
-        self.overlay.simulation_stats.update_labels()
-        self.overlay.adv_simulation_stats.update_labels()
-        self.streamer_overlay.simulation_stats.update_labels()
-        self.streamer_overlay.adv_simulation_stats.update_labels()
+        self.overlay_state.show_chances()
         if end_of_game:
-            self.overlay.hide_hero_rates()
-            self.overlay.disable_hovers()
-            self.overlay.turn_display.setVisible(False)
+            self.overlay_state.end_game()
 
     def get_comp(self, index: int):
         return self.comps[index]
@@ -661,8 +647,8 @@ class SBBTracker(QMainWindow):
     def update_round_num(self, round_number):
         self.round_indicator.setText(f"Turn {round_number} ({round_to_xp(round_number)})")
         self.round_indicator.update()
-        self.overlay.update_round(round_number)
-        self.overlay.hide_hero_rates()
+        self.overlay_state.set_round(round_number)
+        self.overlay_state.hide_hero_rates()
 
     def update_player(self, player, round_number):
         if player.current_player:
@@ -679,8 +665,8 @@ class SBBTracker(QMainWindow):
         comp = self.get_comp(index)
         comp.player = player
         comp.current_round = round_number
-        self.overlay.update_player(index, player.health, f"{player.level}.{player.experience}", round_number, player.place,
-                                   getattr(player, "gold", None), getattr(player, "heroid", None))
+        self.overlay_state.update_player(index, player.health, f"{player.level}.{player.experience}", round_number,
+                                         player.place, getattr(player, "gold", None), getattr(player, "heroid", None))
         self.update()
 
     def update_comp(self, state, round_number):
@@ -694,14 +680,10 @@ class SBBTracker(QMainWindow):
             # here, because the log and simulator threads read it at the same time)
             comp.composition = board
             comp.last_seen = round_number
-            self.overlay.update_comp(index, board, round_number)
-            self.streamer_overlay.update_comp(index, board, round_number)
+            self.overlay_state.update_comp(index, board, round_number)
             self.update()
 
-        self.overlay.simulation_stats.reset_chances()
-        self.overlay.adv_simulation_stats.reset_chances()
-        self.streamer_overlay.simulation_stats.reset_chances()
-        self.streamer_overlay.adv_simulation_stats.reset_chances()
+        self.overlay_state.reset_chances()
 
         self.most_recent_combat = state
         if settings.get(settings.enable_sim):
@@ -766,10 +748,10 @@ class SBBTracker(QMainWindow):
         self.refresh_stats_views()
 
     def update_health(self, player):
-        # the same ordering rule as player updates (Overlay.set_place): one rule, so ties can't flip the hover
+        # the same ordering rule as player updates (OverlayState.set_place): one rule, so ties can't flip the hover
         index = self.get_player_index(player.playerid)
         if index is not None:
-            self.overlay.set_place(index, player.place)
+            self.overlay_state.set_place(index, player.place)
 
     def end_simulation(self, round_num, summary):
         self.sim_results[round_num] = summary
@@ -787,8 +769,7 @@ class SBBTracker(QMainWindow):
         lines = {tr("Revealed in their hand"): revealed,
                  tr("Win with it"): f"{percent_text(before['win-percent'])} > {percent_text(summary['win-percent'])}"
                  if 'win-percent' in before else percent_text(summary['win-percent'])}
-        for overlay in (self.overlay, self.streamer_overlay):
-            overlay.adv_simulation_stats.add_lines(lines)
+        self.overlay_state.add_adv_lines(lines)
 
     def simulation_error(self, error, round_num):
         self.sim_results[round_num] = {"error": error}
@@ -806,7 +787,7 @@ class SBBTracker(QMainWindow):
             self.streamable_scores.hide()
 
     def update_hero_discover(self, hero_ids):
-        self.hero_selection.update_heroes(hero_ids, self.player_stats, self.overlay)
+        self.hero_selection.update_heroes(hero_ids, self.player_stats, self.overlay_state)
         if settings.get(settings.auto_switch_to_hero_select):
             self.main_tabs.setCurrentIndex(1)
 
@@ -1406,7 +1387,7 @@ class HeroSelection(QWidget):
         for widget in self.heroes:
             layout.addWidget(widget)
 
-    def update_heroes(self, hero_ids, player_stats: stats.PlayerStats, overlay):
+    def update_heroes(self, hero_ids, player_stats: stats.PlayerStats, overlay_state):
         hero_names = []
         win_list, to_win_list = player_stats.generate_around_the_world_stats()  # once, not once per hero
         for i in range(0, min(4, len(hero_ids))):
@@ -1425,7 +1406,7 @@ class HeroSelection(QWidget):
                         win_status = f"{record[1]} attempts"
 
             self.heroes[i].update_hero(placement, matches, histogram, hero_id, win_status)
-            overlay.update_hero_rates(i, placement, matches, win_status)
+            overlay_state.update_hero_rates(i, placement, matches, win_status)
 
     def draw_when_shown(self):
         for widget in self.heroes:

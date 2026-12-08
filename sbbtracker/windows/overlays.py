@@ -20,6 +20,7 @@ from sbbtracker.utils.sbb_window_utils import get_sbb_rect
 from sbbtracker.utils.sbb_logic_utils import round_to_xp
 from sbbtracker.windows.board_comps import BoardComp
 from sbbtracker.windows.constants import default_bg_color_rgb
+from sbbtracker.windows.overlay_state import OverlayState, order_places  # noqa: F401  (order_places: re-exported)
 
 
 def get_hover_size(resolution: (int, int)):
@@ -55,20 +56,6 @@ hover_distance = 38
 base_size = (1920, 1080)
 
 
-def order_places(places: list, player_places: dict, player_gold: dict = None) -> list:
-    """
-    Portrait order, left to right, as player indices. `player_places` maps player index -> leaderboard place,
-    `player_gold` player index -> gold. The game breaks a tie on place (players on the same health) with more gold
-    first, then by seat: the order players first appear in the log, which is how the tracker numbers them. That fits
-    every tie seen in screenshots so far (issue #1). Keeping the tracker's own previous order showed the wrong
-    board for one of two tied players. Players with no place yet take the remaining slots.
-    """
-    player_gold = player_gold or {}
-    known = sorted(player_places, key=lambda index: (player_places[index], -player_gold.get(index, 0), index))
-    rest = [index for index in places if index not in player_places]
-    return (known + rest)[:len(places)]
-
-
 # The overlay's own sizes (the odds, the board popup, the stats panels, saved positions) are for a game this many
 # pixels tall: the sizes were tuned on a windowed game of 1693x856.
 GAME_HEIGHT_AT_100 = 856
@@ -102,8 +89,11 @@ class OverlayWindow(QMainWindow):
     simluation_update = Signal(str, str, str, str, str)
     portrait_order_read = Signal(int, list)  # (the standings' generation, player indices left to right)
 
-    def __init__(self, main_window):
+    def __init__(self, main_window, state: OverlayState = None):
+        """`state`: what the overlays show, shared with the other overlay window (the main window owns it). A window
+        made without one has a state of its own."""
         super().__init__()
+        self.state = state if state is not None else OverlayState()
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.SubWindow)
         self.setWindowTitle("SBBTrackerOverlay")
@@ -120,7 +110,6 @@ class OverlayWindow(QMainWindow):
         self.show_comps = settings.get(settings.enable_comps)
         self.in_brawl = False
         self.main_window = main_window
-        self.stream_overlay = None
         self.visible = True
         self.hidden_by_hotkey = False
         self.scale_factor = 1
@@ -143,17 +132,12 @@ class OverlayWindow(QMainWindow):
         self.show_hide = True
 
         self.comp_widget = OverlayCompWidget(self)
-        self.places = list(range(0, 8))
-        self.player_places = {}  # player index -> leaderboard place; the one source for self.places
-        self.player_gold = {}  # player index -> gold, which breaks ties on place
         # The order read off the game's portrait strip (portrait_order.py) settles ties on place that the log
-        # can't. It is read again on the first hover after the standings change.
-        self.player_heroes = {}  # player index -> hero name in the log
-        self.portrait_generation = 0  # bumped whenever the standings change
+        # can't. It is read again on the first hover after the standings change, and goes into the shared state.
         self.portrait_read_generation = -1  # the standings the last read was for
         self.hovered_slot = -1
         self.portrait_reader = PortraitReader()
-        self.portrait_order_read.connect(self.apply_portrait_order)
+        self.portrait_order_read.connect(self.state.apply_portrait_order)
         self.base_comp_size = QSize(1020, 665)
         self.comp_widget.setVisible(False)
         self.set_transparency()
@@ -170,10 +154,61 @@ class OverlayWindow(QMainWindow):
         self.setCentralWidget(main_widget)
 
         self.disable_hovers()
+        self.connect_state()
+        self.sync_from_state()
+
+    def connect_state(self):
+        """Show what the shared state shows, from now on. (sync_from_state: what it holds already.)"""
+        state = self.state
+        state.round_changed.connect(self.update_round)
+        state.player_updated.connect(self.update_player)
+        state.comp_updated.connect(self.update_comp)
+        state.hover_changed.connect(self.show_hide_comp)
+        state.portrait_order_applied.connect(self.refresh_hovered_comp)
+        state.brawl_changed.connect(self.set_brawl)
+        state.turn_display_changed.connect(self.turn_display.setVisible)
+        state.hero_rates_changed.connect(self.update_hero_rates)
+        state.hero_rates_hidden.connect(self.hide_hero_rates)
+        state.game_reset.connect(self.comp_widget.reset)
+        state.chances_updated.connect(self.update_chances)
+        state.chances_reset.connect(self.reset_chances)
+        state.chances_shown.connect(self.show_chances)
+        state.sim_error.connect(self.show_sim_error)
+        state.adv_lines_added.connect(self.add_adv_lines)
+        self.attach_portrait_reading()
+
+    def attach_portrait_reading(self):
+        """Only the in-game overlay has the game's portraits to read (and warm up the reader for)."""
+        self.state.hero_seen.connect(self.warm_up_portraits)
+        self.state.game_reset.connect(forget_art)  # the last game's heroes
+        for index, hero in self.state.player_heroes.items():
+            self.warm_up_portraits(index, hero)
+
+    def warm_up_portraits(self, index, hero):
+        self.portrait_reader.warm_up({index: hero})
+
+    def sync_from_state(self):
+        """Draw the state as it is now: this window may be made, or shown, after things have happened."""
+        state = self.state
+        if state.round_num is not None:
+            self.update_round(state.round_num)
+        for index, entries in state.history.items():
+            for health, xp, round_num in entries:
+                self.record_player(index, health, xp, round_num)
+        for index, (board, round_num) in state.comps.items():
+            self.update_comp(index, board, round_num)
+        for index, (placement, matches, win_status) in state.hero_rates.items():
+            self.update_hero_rates(index, placement, matches, win_status)
+        self.turn_display.setVisible(state.turn_display_visible)
+        self.set_brawl(state.in_brawl)
+        events = {"chances": self.update_chances, "error": self.show_sim_error, "shown": self.show_chances,
+                  "lines": self.add_adv_lines}
+        for name, args in state.sim_events:
+            events[name](*args)
 
     def init_hover_thread(self):
         self.hover_thread = MouseDetectionPoller(self.hover_regions, self)
-        self.hover_thread.hover_update.connect(self.show_hide_comp)
+        self.hover_thread.hover_update.connect(self.state.set_hover)
 
     def show_hide_main_window(self):
         if self.show_hide:
@@ -205,6 +240,12 @@ class OverlayWindow(QMainWindow):
             self.disable_hovers()
         self.update_hover_polling()
 
+    def set_brawl(self, in_brawl: bool):
+        if in_brawl:
+            self.enable_hovers()
+        else:
+            self.disable_hovers()
+
     def disable_hovers(self):
         self.in_brawl = False
         self.comp_widget.setVisible(False)
@@ -229,90 +270,63 @@ class OverlayWindow(QMainWindow):
             self.hovered_slot = index if show_or_hide else -1
             if show_or_hide:
                 self.read_portrait_order()
-            true_index = self.places[index]
+            true_index = self.state.places[index]
             widget.change_widget(true_index)
             self.update()
-            if self.stream_overlay is not None:
-                self.stream_overlay.show_hide_comp(index, show_or_hide)
 
     def update_round(self, round_num):
         self.turn_display.update_label(f"Turn {round_num} ({round_to_xp(round_num)})")
-        if self.stream_overlay:
-            self.stream_overlay.update_round(round_num)
 
-    def update_player(self, index, health, xp, round_num, place, gold=None, hero=None):
-        if hero and self.player_heroes.get(index) != hero:
-            self.player_heroes[index] = hero
-            if not isinstance(self, StreamerOverlayWindow):
-                self.portrait_reader.warm_up({index: hero})
+    def update_player(self, index, health, xp, round_num):
+        self.record_player(index, health, xp, round_num)
+        #  fixes bug where hovering over the hero at the end of combat gets the overlay stuck
+        self.comp_widget.setVisible(False)
+
+    def record_player(self, index, health, xp, round_num):
         comp = self.comp_widget.get_comp(index)
         comp.current_round = round_num
         comp.update_history(xp, health)
-        self.set_place(index, place, gold, propagate=False)
-        #  fixes bug where hovering over the hero at the end of combat gets the overlay stuck
-        self.comp_widget.setVisible(False)
-        if round_num == 0:
-            self.hide_hero_rates()
-        if self.stream_overlay:
-            self.stream_overlay.update_player(index, health, xp, round_num, place, gold, hero)
-
-    def set_place(self, index, place, gold=None, propagate=True):
-        try:
-            self.player_places[index] = int(place)
-        except (TypeError, ValueError):
-            return
-        if gold is not None:  # (a health update has no gold: the last known stands)
-            self.player_gold[index] = int(gold)
-        self.places[:] = order_places(self.places, self.player_places, self.player_gold)
-        self.portrait_generation += 1
-        if propagate and self.stream_overlay is not None:
-            self.stream_overlay.set_place(index, place, gold)
-
-    def reset_places(self):
-        self.player_places.clear()
-        self.player_gold.clear()
-        self.player_heroes.clear()
-        self.portrait_generation += 1
-        forget_art()  # the last game's heroes
-        self.places[:] = list(range(0, 8))
-        if self.stream_overlay is not None:
-            self.stream_overlay.reset_places()
 
     def read_portrait_order(self):
-        """Read the portrait order off the game's window, once per change of the standings, in the background."""
-        if isinstance(self, StreamerOverlayWindow):
-            return  # (the main overlay reads it and passes it on)
-        generation = self.portrait_generation
-        if generation == self.portrait_read_generation or len(self.player_heroes) < 2:
+        """Read the portrait order off the game's window, once per change of the standings, in the background. The
+        order read goes into the shared state, so the other overlay window has it too."""
+        generation = self.state.portrait_generation
+        if generation == self.portrait_read_generation or len(self.state.player_heroes) < 2:
             return
         left, top, right, bottom, _ = get_sbb_rect()
         if right <= left:
             return
-        if self.portrait_reader.request((left, top, right, bottom), self.player_heroes,
+        if self.portrait_reader.request((left, top, right, bottom), self.state.player_heroes,
                                         lambda order: self.portrait_order_read.emit(generation, order)):
             self.portrait_read_generation = generation
 
-    def apply_portrait_order(self, generation, order):
-        if generation != self.portrait_generation:
-            return  # the standings changed while reading: the next hover reads again
-        # slots the reading wasn't sure of (None) keep the order the log gives, among the players left
-        rest = iter([index for index in self.places if index not in order])
-        read = [index if index is not None else next(rest, None) for index in order]
-        read += [index for index in rest]
-        if None in read or sorted(read) != sorted(self.places):
-            return
-        self.places[:] = read
-        if self.stream_overlay is not None:
-            self.stream_overlay.places[:] = self.places
+    def refresh_hovered_comp(self):
+        """The portrait order changed: the board shown for the hovered portrait may be another player's now."""
         if self.hovered_slot > -1 and self.comp_widget.isVisible():
-            self.comp_widget.change_widget(self.places[self.hovered_slot])
+            self.comp_widget.change_widget(self.state.places[self.hovered_slot])
             self.update()
 
     def update_comp(self, index, player, round_number):
         self.comp_widget.update_comp(index, player, round_number)
         self.update()
-        if self.stream_overlay is not None:
-            self.stream_overlay.update_comp(index, player, round_number)
+
+    def update_chances(self, win, tie, loss, win_dmg, loss_dmg, round_num, adv_stats):
+        self.simulation_stats.update_chances(win, tie, loss, win_dmg, loss_dmg, round_num, adv_stats)
+        self.adv_simulation_stats.update_chances(win, tie, loss, win_dmg, loss_dmg, round_num, adv_stats)
+
+    def reset_chances(self):
+        self.simulation_stats.reset_chances()
+        self.adv_simulation_stats.reset_chances()
+
+    def show_chances(self):
+        self.simulation_stats.update_labels()
+        self.adv_simulation_stats.update_labels()
+
+    def show_sim_error(self, msg, round_num):
+        self.simulation_stats.show_error(msg, round_num)
+
+    def add_adv_lines(self, lines):
+        self.adv_simulation_stats.add_lines(lines)
 
     def update_comp_scaling(self):
         scale = settings.get(settings.overlay_comps_scaling) / 100 * settings.COMPS_SIZE_AT_100 * self.px_scale
@@ -324,7 +338,7 @@ class OverlayWindow(QMainWindow):
     def preview_comp(self):
         """Show the board popup while its size or transparency is being changed in the settings."""
         if not self.comp_widget.isVisible():
-            self.comp_widget.change_widget(self.places[0])
+            self.comp_widget.change_widget(self.state.places[0])
             self.comp_widget.setVisible(True)
             self.previewing_comp = True
 
@@ -340,7 +354,8 @@ class OverlayWindow(QMainWindow):
         self.comp_widget.move(0, max(0, self.sbb_rect.height() - self.comp_widget.height()))
 
     def set_rect(self, left, top, right, bottom, dpi):
-        """Cover the game's window: its corners in screen pixels, and the scale (dpi) of the monitor it's on."""
+        """Cover the game's window: its corners in screen pixels, and the scale (dpi) of the monitor it's on. True if
+        the window is on a screen (and was moved onto it)."""
         dpi = dpi if dpi and dpi > 0 else 96  # 0 from a window that just closed
         if settings.get(settings.disable_scaling):
             # Windows 8 scaling is different and I don't want to deal with it
@@ -389,8 +404,7 @@ class OverlayWindow(QMainWindow):
             for i, widget in enumerate(self.hero_rates):
                 widget.setFixedSize(*get_hero_discover_size(self.sbb_rect.size().toTuple()))
                 widget.move(*get_hero_discover_location(self.sbb_rect.size().toTuple(), i))
-            if settings.get(settings.streaming_mode) and self.stream_overlay is not None:
-                self.stream_overlay.set_rect(left, top, right, bottom, dpi)
+        return sbb_is_visible
 
     def update_hovers(self):
         size = self.sbb_rect.size().toTuple()
@@ -444,57 +458,62 @@ class OverlayWindow(QMainWindow):
         else:
             self.setWindowFlags(Qt.SubWindow)
 
-    def update_hero_rates(self, index, placement, matches, win_status = None):
-        if settings.get(settings.enable_hero_stats):
-            self.hero_rates[index].update_info(placement, matches, win_status)
-            self.hero_rates[index].setVisible(True)
-            if self.stream_overlay is not None:
-                self.stream_overlay.update_hero_rates(index, placement, matches, win_status)
+    def update_hero_rates(self, index, placement, matches, win_status=None):
+        self.hero_rates[index].update_info(placement, matches, win_status)
+        self.hero_rates[index].setVisible(True)
 
     def hide_hero_rates(self):
         for rate in self.hero_rates:
             rate.setVisible(False)
-        if self.stream_overlay is not None:
-            self.stream_overlay.hide_hero_rates()
         self.update()
 
 
 class StreamerOverlayWindow(OverlayWindow):
-    def __init__(self, main_window):
-        super().__init__(main_window)
+    """The copy of the overlay for stream capture: the same state on a solid background, behind the other windows."""
+    def __init__(self, main_window, state: OverlayState = None):
+        super().__init__(main_window, state)
         self.setAttribute(Qt.WA_TranslucentBackground, False)
         self.setWindowFlags(self.windowFlags() &
                             ~Qt.WindowStaysOnTopHint & ~Qt.SubWindow
                             | Qt.WindowStaysOnBottomHint)
-        self.centralWidget().setStyleSheet(
-            f"QWidget#overlay {{background-color: {settings.get(settings.stream_overlay_color)} ;}}")
+        self.apply_background()
         self.show_button.hide()
         self.setFixedSize(*settings.get(settings.streamer_overlay_size))
-        self.disable_hovers()
 
-        # TODO: understand why is this needed to have board comps work
-        self.comp_widget = OverlayCompWidget(self)
-        self.hero_rates = []
-        for i in range(0, 4):
-            widget = WinrateWidget(self)
-            widget.setFixedSize(100, 100)
-            widget.setVisible(False)
-            self.hero_rates.append(widget)
+        # The board popup and the hero stats are children of the window, made before its central widget, which here
+        # has a solid background and would cover them: bring them above it (as the in-game overlay's transparent
+        # central widget lets them show through underneath).
+        self.comp_widget.raise_()
+        for widget in self.hero_rates:
+            widget.raise_()
 
-        self.set_transparency()
-        self.update_comp_scaling()
+    def apply_background(self):
+        """The solid color the stream is keyed on (Settings)."""
+        color = settings.get(settings.stream_background_color)
+        self.centralWidget().setStyleSheet(f"QWidget#overlay {{background-color: {color} ;}}")
 
     def get_alpha(self, setting):
         return 1
 
     def set_rect(self, left, top, right, bottom, dpi):
-        super().set_rect(left, top, right, bottom, dpi)
-        settings.set_(settings.streamer_overlay_size, self.sbb_rect.size().toTuple())
+        """Follows the game's window too, but only while streaming; the size is saved for the next start."""
+        if not settings.get(settings.streaming_mode):
+            return False
+        covered = super().set_rect(left, top, right, bottom, dpi)
+        if covered:
+            settings.set_(settings.streamer_overlay_size, self.sbb_rect.size().toTuple())
+        return covered
 
     def update_hovers(self):
         pass
 
     def init_hover_thread(self):
+        pass
+
+    def attach_portrait_reading(self):
+        pass  # (the in-game overlay reads the portraits and puts the order into the shared state)
+
+    def read_portrait_order(self):
         pass
 
 class OverlayBoardComp(BoardComp):
