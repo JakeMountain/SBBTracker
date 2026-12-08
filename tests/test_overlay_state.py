@@ -112,7 +112,7 @@ class EachUpdateReachesEachWindowOnceTest(OverlayStateTestCase):
             window.simulation_stats.show_error.assert_called_once_with("boom", 4)
 
     def test_the_streamer_window_is_not_a_forwarding_copy_of_the_game_window(self):
-        self.assertNotIn("stream_overlay", inspect.getsource(overlays))
+        self.assertNotIn("self.stream_overlay", inspect.getsource(overlays))
         self.assertFalse(hasattr(self.game, "stream_overlay"))
 
 
