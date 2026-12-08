@@ -228,6 +228,7 @@ and Lunco
         general_layout.addRow(tr("Don't save group lobbies"), matchmaking_only_checkbox)
         general_layout.addRow(tr("Graph color palette"), self.graph_color_chooser)
         general_layout.addRow(tr("Auto Switch to Hero Select"), auto_switch_hero_select_checkbox)
+        general_layout.addRow(tr("Get beta updates (test versions)"), SettingsCheckbox(settings.beta_updates))
         general_layout.addRow(check_for_updates_button)
 
         data_layout = QFormLayout(data_tab)
@@ -251,8 +252,8 @@ and Lunco
         sharing_section = SettingSection(tr("Sharing logs with the developer"))
         share_checkbox = SettingsCheckbox(settings.share_game_logs)
         sharing_section.addRow(tr("Share my game logs after each game"), share_checkbox)
-        sharing_note = QLabel(tr("Helps fix bugs and tune the simulator. Your game session ticket is removed first; "
-                                 "logs include the names of players in your lobby.") +
+        sharing_note = QLabel(tr("Helps fix bugs and tune the simulator. Your game session ticket is removed first, "
+                                 "and player names and account ids are replaced with stand-ins.") +
                               f' <a href="{log_sharing.PRIVACY_URL}">' + tr("Details") + "</a><br>" +
                               tr("Your sharing id (quote it to have your data deleted)") + ": " + log_sharing.client_id())
         sharing_note.setWordWrap(True)

@@ -1,5 +1,4 @@
 import copy
-import sys
 import gzip
 import json
 import os
@@ -8,6 +7,7 @@ import time
 from collections import Counter, defaultdict
 from enum import Enum
 from os.path import exists
+from pathlib import Path
 from queue import Queue
 
 from pygtail import Pygtail
@@ -86,6 +86,7 @@ JOB_MATCHMAKING = "StateMatchmaking"
 JOB_CARDUPDATE = "CardUpdate"
 JOB_HERODISCOVER = "HeroDiscover"
 JOB_HINDSIGHT = "Hindsight"  # (fight boards with what the fight revealed of a hand, revealed counts)
+JOB_FIGHTRESULT = "FightResult"  # an ActionBrawlComplete: who won the fight just shown (every fight has one)
 
 
 def process_line_wrapper(line, ifs):
@@ -158,6 +159,15 @@ def process_fullname(string):
     return displayname, glg_id, _line
 
 
+_BRAWL_RESULT = re.compile(r'(.{10})<([Ux?])> --> (\S+) --> (.{10})<([Ux?])>')
+_LEVEL = re.compile(r'\bLevel:(\d+)')
+
+
+def _level(text):
+    match = _LEVEL.search(text)
+    return int(match.group(1)) if match else None
+
+
 def process_line(line, ifs):
     dt = {}
 
@@ -206,10 +216,10 @@ def process_line(line, ifs):
             place = final_place
 
         dt = {**dt,
-              **{'displayname': displayname, 'displayname': displayname, 'playerid': playerid, 'experience': experience,
+              **{'displayname': displayname, 'playerid': playerid, 'experience': experience,
                  'health': health,
                  'place': place, 'level': level, 'heroid': heroid, 'current_player': current_player, 'glg_id': glg_id,
-                 'gold': gold}}
+                 'gold': gold, 'placement_logged': final_place is not None}}
         if event == EVENT_ENTERRESULTSPHASE:
             dt = {**dt, **{'mmr': mmr}}
 
@@ -217,15 +227,27 @@ def process_line(line, ifs):
     elif event == EVENT_ENTERBRAWLPHASE:
         player1id, _, _line = get_shortname(_line)
         _, _, _line = process_fullname(_line)
-        junk, _line = readuntil(_line, '--> ')
+        player1_stats, _line = readuntil(_line, '--> ')
         player2id, _, _line = get_shortname(_line)
-        dt = {**dt, **{'player1id': player1id, 'player2id': player2id}}
+        # Each fighter's level at the start of the fight: the simulator needs it (a hero's level is its damage)
+        levels = [_level(player1_stats), _level(_line)]
+        dt = {**dt, **{'player1id': player1id, 'player2id': player2id, 'levels': levels}}
+        return dt
+    elif event == EVENT_BRAWLCOMPLETE:
+        # Winner<x> --> damage --> Loser<U>, or a draw: "          <?> --> Draw:0 -->           <?>"
+        match = _BRAWL_RESULT.match(_line)
+        if match:
+            winner, winner_marker, damage, loser, loser_marker = match.groups()
+            draw = damage.startswith('Draw')
+            dt = {**dt, 'draw': draw, 'winner': None if draw else winner, 'loser': None if draw else loser,
+                  'damage': 0 if draw else int(damage), 'won': winner_marker == 'U', 'lost': loser_marker == 'U'}
         return dt
     elif event == EVENT_ENTERSHOPPHASE:
         _, _, _line = get_shortname(_line)
         _, _, _line = process_fullname(_line)
         _, _line = readuntil(_line, '--> ')
         _, _, _line = get_shortname(_line)
+        r = None  # (no Round: field must not be a NameError: the line is skipped below instead)
         while True:
             _line = _line.lstrip(' ')
             data, _line = readuntil(_line, ' ')
@@ -249,6 +271,7 @@ def process_line(line, ifs):
         cardattack = None
         cardhealth = None
         subtypes = None
+        cost = '0'  # (every card line has a Cost: so far; one without must not be a NameError)
 
         content_data, _line = readuntil(_line, ' ')
         content_id, _, card_uid = content_data.partition('<')
@@ -339,7 +362,10 @@ def parse(ifs):
     for line in ifs:
         if 'REQUEST MATCHMAKER FOR' in line:
             game_mode = "SBB99" if "100P" in line else "Normal"
-            yield Action(info=game_mode, game_state=GameState.MATCHMAKING)
+            action = Action(info=game_mode, game_state=GameState.MATCHMAKING)
+            action.queue = line.split('REQUEST MATCHMAKER FOR', 1)[1].strip()  # e.g. 8P_RANKED_Atlantis
+            action.attrs.append('queue')
+            yield action
         elif line.startswith('[RECV]'):
             _, line = readuntil(line, ' ')
             _, line = readuntil(line, ' ')
@@ -394,7 +420,9 @@ class Action:
                 if self.action_type == EVENT_ENTERRESULTSPHASE:
                     self.task = TASK_ENDGAME
                     self.mmr = info['mmr']
-                    self.attrs.append('mmr')
+                    # whether the server said the final place (Placement:), rather than it being the standings'
+                    self.placement_logged = info.get('placement_logged', False)
+                    self.attrs += ['mmr', 'placement_logged']
 
             elif self.action_type == EVENT_PRESENTHERODISCOVER:
                 # TODO broken on glg side
@@ -407,7 +435,9 @@ class Action:
                 self.task = TASK_GATHERIDS
                 self.player1 = info['player1id']
                 self.player2 = info['player2id']
-                self.attrs = ['player1', 'player2']
+                levels = info.get('levels') or (None, None)
+                self.levels = {self.player1: levels[0], self.player2: levels[1]}
+                self.attrs = ['player1', 'player2', 'levels']
 
             elif self.action_type in [EVENT_CREATECARD, EVENT_UPDATECARD]:
                 self.task = TASK_GETROUNDGATHER if self.action_type == EVENT_CREATECARD else TASK_UPDATECARD
@@ -438,6 +468,11 @@ class Action:
             elif self.action_type in [EVENT_BRAWLCOMPLETE, EVENT_SUMMONCHARACTER, EVENT_ATTACK, EVENT_DEALDAMAGE]:
                 self.task = TASK_ENDROUNDGATHER
                 self.attrs = []
+                if self.action_type == EVENT_BRAWLCOMPLETE and 'draw' in info:
+                    # the fight's result: player ids of the winner and loser (None for a draw), from your side
+                    for key in ('draw', 'winner', 'loser', 'damage', 'won', 'lost'):
+                        setattr(self, key, info[key])
+                    self.attrs = ['draw', 'winner', 'loser', 'damage', 'won', 'lost']
 
             elif self.action_type == EVENT_ENTERSHOPPHASE:
                 self.task = TASK_GETROUND
@@ -799,20 +834,156 @@ def log_was_replaced(ifs, log, size) -> bool:
         return False
 
 
+class LogState:
+    """
+    What the log has said so far about the game being read, and the Updates each action produces. No files, threads
+    or Qt: run() feeds it the actions it tails from the log, and replay() a whole saved log, so the same rules apply
+    to both and can be tested without either.
+    """
+
+    def __init__(self):
+        self.game_ids = GameIds()
+        self.hands = HandTracker()
+        self.reveals = RevealedHands()
+        self.new_game()
+
+    def new_game(self):
+        self.inbrawl = False
+        # A game that was left during the shop phase ends with player updates switched off, and the next game's
+        # players were then taken for health updates: no heroes, names or graph points until its first fight.
+        self.updating_players = True
+        self.hands.reset()
+        self.reveals.reset()
+        self.last_hero_card = {}
+        self.last_player_info = {}
+        self.brawldt = None
+        self.brawl_levels = {}
+        self.character_slots = None
+
+    def handle(self, action) -> list:
+        """The Updates for one action from parse()."""
+        out = []
+        try:
+            self._handle(action, out)
+        except Exception:
+            # skip the one event; the lines after it are still read
+            log_error_limited(f'handling {getattr(action, "task", None)}', 'Skipped a game event')
+        return out
+
+    def _handle(self, action, out):
+        if action.task == TASK_NEWGAME:
+            action.session_id = self.game_ids.new_game(action.session_id)
+            self.new_game()
+            out.append(Update(JOB_NEWGAME, action))
+            return
+        if action.task == TASK_ENDGAME:
+            out.append(Update(JOB_ENDGAME, action))
+            return
+
+        if not self.inbrawl:
+            self.hands.observe(action)
+            ended = self.reveals.observe(action)
+            if ended is not None:
+                out.append(Update(JOB_HINDSIGHT, ended))
+        if not self.inbrawl and getattr(action, 'zone', None) == 'Hero':
+            self.last_hero_card[action.playerid] = action
+        elif action.task == TASK_ADDPLAYER:
+            self.last_player_info[action.playerid] = action
+
+        if action.task == TASK_HERODISCOVER:
+            out.append(Update(JOB_HERODISCOVER, action))
+        elif action.task == TASK_ENDPLAYERUPDATES:
+            self.updating_players = False
+        elif self.inbrawl and action.action_type in COSMETIC_EVENTS:
+            pass
+        elif action.task == TASK_ADDPLAYER and not self.updating_players:
+            out.append(Update(JOB_HEALTHUPDATE, action))
+        elif not self.inbrawl and action.task == TASK_ADDPLAYER and self.updating_players:
+            out.append(Update(JOB_PLAYERINFO, action))
+        elif not self.inbrawl and action.task == TASK_GATHERIDS:
+            self.inbrawl = True
+            self.brawldt = {action.player1: [], action.player2: []}
+            self.brawl_levels = dict(getattr(action, 'levels', {}))
+            self.character_slots = defaultdict(set)
+        elif self.inbrawl and action.task == TASK_GETROUNDGATHER:
+            board = self.brawldt.get(action.playerid)
+            if board is None:
+                # a card of a player who isn't in this fight (this used to end the thread)
+                logger.debug(f'Card for {action.playerid}, who is not in this brawl')
+            elif action.zone == 'Char':
+                if action.slot not in self.character_slots[action.playerid]:
+                    self.character_slots[action.playerid].add(action.slot)
+                    board.append(action)
+            else:
+                board.append(action)
+        elif self.inbrawl and action.task != TASK_GETROUNDGATHER:
+            out.append(Update(JOB_BOARDINFO, self.finish_boards()))
+            self.inbrawl = False
+        elif action.task == TASK_GETROUND:
+            out.append(Update(JOB_ROUNDINFO, action))
+            # The post-combat player snapshot follows the shop phase start. In ranked the turn timer (ENDCOMBAT)
+            # fires before it, but against bots it fires after, so re-arm player updates here too.
+            self.updating_players = True
+        elif action.task == TASK_ENDCOMBAT:
+            out.append(Update(JOB_ENDCOMBAT, action))
+            self.updating_players = True
+        elif action.task == TASK_MATCHMAKING:
+            out.append(Update(JOB_MATCHMAKING, action))
+        elif not self.inbrawl and action.task == TASK_UPDATECARD:
+            out.append(Update(JOB_CARDUPDATE, action))
+
+        if getattr(action, 'action_type', None) == EVENT_BRAWLCOMPLETE and hasattr(action, 'draw'):
+            out.append(Update(JOB_FIGHTRESULT, action))
+
+    def finish_boards(self):
+        """The fight's two boards, complete. They are not changed after this: three threads read them."""
+        brawldt = self.brawldt
+        add_missing_heroes(brawldt, self.last_hero_card, self.last_player_info)
+        set_hero_levels(brawldt, self.brawl_levels, self.last_player_info)
+        self.hands.add_to(brawldt)
+        self.reveals.start_fight(brawldt)
+        for playerid, board in brawldt.items():
+            if not any(card.zone == 'Hero' for card in board):
+                # (every board has a hero: one without was cut short, e.g. by an event the parser doesn't know)
+                log_error_limited('a board without a hero', f'The board of {playerid!r} has no hero')
+        self.brawldt = None
+        return brawldt
+
+
+def set_hero_levels(brawldt, levels: dict, last_player_info: dict):
+    """Each hero card's level: the simulator adds it to the damage a win deals. From the fight's own start line, or
+    the player's latest update. (The main window used to write it onto the board while other threads read it.)"""
+    for playerid, board in brawldt.items():
+        level = levels.get(playerid)
+        if level is None:
+            info = last_player_info.get(playerid)
+            try:
+                level = int(info.level) if info is not None else 0
+            except (TypeError, ValueError):
+                level = 0
+        for card in board:
+            if card.zone == 'Hero':
+                card.level = level
+
+
+def replay(log, start: int = 0) -> list:
+    """Every Update a saved log gives, read from byte `start` (a whole log by default). For tests and tools: the
+    tracker itself follows the log with run()."""
+    data = Path(log).read_bytes()
+    state = LogState()
+    state.game_ids.replay(data, start)
+    lines = data[start:].replace(b'\r\n', b'\n').decode('utf-8', errors='replace').splitlines(keepends=True)
+    updates = []
+    for action in parse(iter(lines)):
+        updates.extend(state.handle(action))
+    return updates
+
+
 def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
     """Follow the game's log for as long as the tracker runs, putting an Update on `queue` for each thing that
     happens. `offset_file` and `stop` (a threading.Event that ends the loop) are there for the tests."""
-    inbrawl = False
-    current_round = None
-    lastupdated = dict()
-    prev_action = None
-    updating_players = True
-    last_hero_card = dict()
-    last_player_info = dict()
-    hands = HandTracker()
-    reveals = RevealedHands()
+    state = LogState()
     first_pass = True
-    game_ids = GameIds()
     seen_size = None
     log_gone = False
     ifs = None
@@ -856,7 +1027,7 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
                 ifs._offset = 0
                 ifs._rotated_logfile = None
                 ifs._written_offset = None  # the offset file names the old log: rewrite it whatever we read
-                inbrawl = False
+                state.inbrawl = False
                 unsaved_offset = None
             elif unsaved_offset is not None and ifs._offset < unsaved_offset <= size:
                 # The last pass couldn't save its position: carry on from where it stopped, not from the older
@@ -866,7 +1037,7 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
             if ifs._offset == 0:
                 # Reading a log from its start (a new log, or the offset file was deleted to reattach): number
                 # its games from the start too, or a re-read gives every game a new id and a duplicate history row.
-                game_ids = GameIds()
+                state.game_ids = GameIds()
             if first_pass:
                 first_pass = False
                 try:
@@ -881,94 +1052,11 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
                     # Started (or restarted) mid-game: replay this game from its beginning so player,
                     # hero and board state are complete. Finished games are deduplicated by game id.
                     ifs._offset = game_start
-                game_ids.replay(data, ifs._offset)
+                state.game_ids.replay(data, ifs._offset)
                 del data
             for action in parse(ifs):
-                try:
-                    if action.task == TASK_NEWGAME:
-                        action.session_id = game_ids.new_game(action.session_id)
-
-                    if action.task == TASK_NEWGAME:
-                        inbrawl = False
-                        # A game that was left during the shop phase ends with player updates switched off, and
-                        # the next game's players were then taken for health updates: no heroes, names or graph
-                        # points until its first fight.
-                        updating_players = True
-                        current_round = None
-                        hands.reset()
-                        reveals.reset()
-                        lastupdated = dict()
-                        last_hero_card = dict()
-                        last_player_info = dict()
-                        queue.put(Update(JOB_NEWGAME, action))
-                    elif action.task == TASK_ENDGAME:
-                        queue.put(Update(JOB_ENDGAME, action))
-                    else:
-                        if not inbrawl:
-                            hands.observe(action)
-                            ended = reveals.observe(action)
-                            if ended is not None:
-                                queue.put(Update(JOB_HINDSIGHT, ended))
-                        if not inbrawl and getattr(action, 'zone', None) == 'Hero':
-                            last_hero_card[action.playerid] = action
-                        elif action.task == TASK_ADDPLAYER:
-                            last_player_info[action.playerid] = action
-
-                        if action.task == TASK_HERODISCOVER:
-                            queue.put(Update(JOB_HERODISCOVER, action))
-                        elif action.task == TASK_ENDPLAYERUPDATES:
-                            updating_players = False
-                        elif inbrawl and action.action_type in COSMETIC_EVENTS:
-                            pass
-                        elif action.task == TASK_ADDPLAYER and not updating_players:
-                            queue.put(Update(JOB_HEALTHUPDATE, action))
-                        elif not inbrawl and action.task == TASK_ADDPLAYER and updating_players:
-                            queue.put(Update(JOB_PLAYERINFO, action))
-                        elif not inbrawl and action.task == TASK_GATHERIDS:
-                            inbrawl = True
-                            brawldt = dict()
-                            character_slots = defaultdict(set)
-                            brawldt[action.player1] = list()
-                            brawldt[action.player2] = list()
-                            lastupdated[action.player1] = current_round
-                            lastupdated[action.player2] = current_round
-                        elif inbrawl and action.task == TASK_GETROUNDGATHER:
-                            board = brawldt.get(action.playerid)
-                            if board is None:
-                                # a card of a player who isn't in this fight (this used to end the thread)
-                                logger.debug(f'Card for {action.playerid}, who is not in this brawl')
-                            elif action.zone == 'Char':
-                                if action.slot not in character_slots[action.playerid]:
-                                    character_slots[action.playerid].add(action.slot)
-                                    board.append(action)
-                            else:
-                                board.append(action)
-                        elif inbrawl and action.task != TASK_GETROUNDGATHER:
-                            add_missing_heroes(brawldt, last_hero_card, last_player_info)
-                            hands.add_to(brawldt)
-                            reveals.start_fight(brawldt)
-                            queue.put(Update(JOB_BOARDINFO, brawldt))
-                            inbrawl = False
-                        elif action.task == TASK_GETROUND:
-                            queue.put(Update(JOB_ROUNDINFO, action))
-                            # The post-combat player snapshot follows the shop phase start. In ranked the
-                            # turn timer (ENDCOMBAT) fires before it, but against bots it fires after, so
-                            # re-arm player updates here too.
-                            updating_players = True
-                        elif action.task == TASK_ENDCOMBAT:
-                            queue.put(Update(JOB_ENDCOMBAT, action))
-                            updating_players = True
-                        elif action.task == TASK_MATCHMAKING:
-                            queue.put(Update(JOB_MATCHMAKING, action))
-                        elif not inbrawl and action.task == TASK_UPDATECARD:
-                            queue.put(Update(JOB_CARDUPDATE, action))
-                        else:
-                            pass
-
-                    prev_action = action
-                except Exception:
-                    # skip the one event; the lines after it are still read
-                    log_error_limited(f'handling {getattr(action, "task", None)}', 'Skipped a game event')
+                for update in state.handle(action):
+                    queue.put(update)
             unsaved_offset = ifs.unsaved_offset
             ifs.close()
             ifs = None
@@ -982,7 +1070,7 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
             unsaved_offset = None
             # The retry starts again from the saved position, behind what was just read. Number the games from
             # the log again (as at start-up), or the game being read gets a second id and a second history row.
-            game_ids = GameIds()
+            state.game_ids = GameIds()
             first_pass = True
             time.sleep(1)
             continue

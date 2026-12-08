@@ -20,7 +20,8 @@ Prefer no installer? Download the `-portable.zip` from the release, unzip it any
 
 ## Features
 * **In-game overlay**: hover an opponent's portrait to see the last board you fought,
-  and a win / tie / loss simulation of your next fight (drag the panels anywhere)
+  and a win / tie / loss simulation of your next fight, with lethal odds (drag the panels anywhere;
+  **Ctrl+Alt+H** hides it)
 * Hero pick stats (your average placement per hero) right on the hero selection screen
 * Last-seen boards for every opponent, with card art
 * Live health and XP graphs for the whole lobby
@@ -38,7 +39,15 @@ Prefer no installer? Download the `-portable.zip` from the release, unzip it any
   Settings → Overlay. The overlay and simulator can be turned off there.
 * **Started the tracker in the middle of a game**: it re-reads the current game automatically.
 * Your stats live in `%APPDATA%\SBBTracker`.
+* **Games played while the tracker was closed** aren't recorded. The game keeps only the current and previous
+  launch's log.
 * Anything else: [open an issue](https://github.com/JakeMountain/SBBTracker/issues/new/choose).
+
+## How it works, and what it reads
+The tracker reads the game's text log, follows the game's window, and takes a small screenshot of the hero
+portraits to work out their order. It doesn't touch the game's memory or network traffic. Sharing your game logs is
+opt-in (Settings → Data, [privacy notice](https://sbbtracker-logs.pages.dev/)). For the details, including
+exactly what the log contains, see [docs/data-sources.md](docs/data-sources.md).
 
 ## Reporting bugs and sharing logs
 Use the [issue forms](https://github.com/JakeMountain/SBBTracker/issues/new/choose). Two files help most:
@@ -62,8 +71,27 @@ py -3.10 -m venv venv
 .\run.ps1
 ```
 Card art is not in the repo. Copy the `cards` folder from an installed copy
-(`%LOCALAPPDATA%\Programs\SBBTracker\cards`) into the repo root; without it, boards show
-blank cards with correct stats.
+(`%LOCALAPPDATA%\Programs\SBBTracker\cards`) into the repo root. Without it, boards show
+blank cards with the right stats, and the portrait order can't be read off the screen.
+
+The simulator is installed as a normal (non-editable) package, so after changing anything under
+`sbbtracker\SBBBattleSim`, reinstall it: `.\venv\Scripts\python -m pip install --no-deps .\sbbtracker\SBBBattleSim`.
+
+## Tests
+```powershell
+.\venv\Scripts\python -m unittest discover -s tests -t .            # the tracker
+.\venv\Scripts\python -m pytest sbbtracker\SBBBattleSim\tests -q -p no:cacheprovider --rootdir sbbtracker\SBBBattleSim   # the simulator
+```
+or `./scripts/test.sh` in Git Bash, which runs both. GitHub Actions runs the same on every pull request. The
+tracker's tests point `APPDATA` at a temporary folder, so they never touch your real stats.
+
+- **Logs in tests:** `tests/fixtures/logs` holds anonymized game logs, made with `tools/make_fixture_log.py`, with
+  their expected parse next to them. One more test replays your own `Player.log` when it exists. Never commit a raw
+  log.
+- **Simulator checks:**
+  - `tools/sim_accuracy.py` scores the simulator's odds against real fights in any logs you give it;
+  - `tools/simcheck/check.py` and `cmp.py` confirm a change didn't alter any fight it shouldn't have;
+  - `tools/simcheck/stat_cmp.py` compares two simulator versions statistically.
 
 ## Building a release
 Needs the venv above, the `cards` folder, and Inno Setup 6
@@ -72,15 +100,22 @@ Needs the venv above, the `cards` folder, and Inno Setup 6
 .\scripts\build-windows.ps1
 ```
 This writes `dist\SBBTracker_installer.exe` and `dist\SBBTracker-v<version>-portable.zip`.
-Bump the version in `sbbtracker/version.py`, `.bumpversion.cfg` and `scripts/sbbt.iss` first. The in-app updater looks for an
-asset named exactly `SBBTracker_installer.exe` on the latest GitHub release.
+Bump the version in `sbbtracker/version.py`, `.bumpversion.cfg` and `scripts/sbbt.iss` first (`bumpversion patch`
+does all three), or run `./scripts/release.sh patch` in Git Bash, which tests, bumps and builds, and stops at the
+first failure. To smoke-test the build, run `dist\release\SBBTracker\bin\SBBTracker.exe`. Don't use
+`dist\SBBTracker\SBBTracker.exe`: it has no `assets` folder beside it.
+
+To try a build on volunteers first, publish it as a GitHub **pre-release**: only users who turned on Settings →
+General → "Get beta updates" are offered it. Publishing a full release updates every user: the in-app updater looks for an asset named exactly
+`SBBTracker_installer.exe` on the latest GitHub release, and checks it against the SHA-256 that GitHub publishes.
 
 ## Contributing
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits
 - **raschy (Andrew Rasch)** wrote the original SBBTracker, and its other contributors built most of what is here.
-  The battle simulator is [SBBBattleSim](https://github.com/SBBTracker/SBBBattleSim).
+  The battle simulator is [SBBBattleSim](https://github.com/SBBTracker/SBBBattleSim), maintained here as
+  [a fork](https://github.com/JakeMountain/SBBBattleSim).
 - **[Hearthstone Deck Tracker](https://github.com/HearthSim/Hearthstone-Deck-Tracker)** (HearthSim) inspired a
   lot of this fork: the first-run walkthrough, lethal odds in the simulator (after Bob's Buddy), hiding the
   overlay with a hotkey, locking the overlay in place, checksum-checked updates and game-mode stats filters. No

@@ -1,0 +1,62 @@
+"""
+A fight's boards, as the log parser gathers them, turned into the simulator's input. This is the only place the
+tracker's parsed cards meet the simulator: the simulator takes plain dicts (documented in its README) and knows
+nothing about the parser. No Qt, so it can be tested on its own.
+
+    {player id: {"characters": [{"id": "SBB_CHARACTER_MEDUSA", "attack": 4, "health": 4, "golden": False,
+                                 "cost": 4, "position": 1-7, "tribes": ["evil", "monster"], "quest_counter": 0}],
+                 "treasures": ["SBB_TREASURE_..."], "hero": "SBB_HERO_...", "spells": ["SBB_SPELL_..."],
+                 "level": 2, "hand": [<characters, as above>],
+                 "mihri_buff": n   (King Lion only)}}
+
+Ids are always the card database's SBB_ ids, never the log's card names. matches/*.json saves this, with
+"board-format": 2 on the match (older matches saved log names, level 0 and no tribes).
+"""
+from sbbtracker.utils import asset_utils
+
+
+def _golden(card) -> bool:
+    return card.is_golden if isinstance(card.is_golden, bool) else str(card.is_golden).lower() == "true"
+
+
+def _character(card) -> dict:
+    return {
+        'id': card.content_id.replace('GOLDEN_', ''),
+        'attack': int(card.cardattack) if card.cardattack else 0,
+        'health': int(card.cardhealth) if card.cardhealth else 0,
+        'golden': _golden(card),
+        'cost': int(card.cost),
+        'position': int(card.slot) + 1,  # the log's slots are 0-6, the simulator's positions 1-7
+        'tribes': [subtype.lower() for subtype in card.subtypes] if card.subtypes else [],
+        'quest_counter': int(card.counter) if card.counter else 0,
+    }
+
+
+def from_boards(boards: dict) -> dict:
+    """The simulator's input for boards whose content ids are already SBB_ ids (see to_sim_input)."""
+    sim_data = {}
+    for player, cards in boards.items():
+        player_data = {'characters': [], 'treasures': [], 'hero': None, 'spells': [], 'level': 0, 'hand': []}
+        hero_counter = 0
+        for card in cards:
+            if card.zone == 'Char':
+                player_data['characters'].append(_character(card))
+            elif card.zone == 'Treasure':
+                player_data['treasures'].append(card.content_id)
+            elif card.zone == 'Hero':
+                player_data['hero'] = card.content_id
+                hero_counter = card.counter
+                player_data['level'] = int(card.level) if getattr(card, 'level', None) else 0
+            elif card.zone == 'Spell' or (card.zone == 'NONE' and '_SPELL_' in card.content_id):
+                player_data['spells'].append(card.content_id)
+            elif card.zone == 'Hand':
+                player_data['hand'].append(_character(card))
+        if player_data['hero'] == 'SBB_HERO_KINGLION':
+            player_data['mihri_buff'] = int(hero_counter) if hero_counter and int(hero_counter) > 0 else 0
+        sim_data[player] = player_data
+    return sim_data
+
+
+def to_sim_input(boards: dict) -> dict:
+    """The simulator's input for a fight's boards as the log parser gives them. The boards aren't changed."""
+    return from_boards(asset_utils.replace_template_ids(boards))

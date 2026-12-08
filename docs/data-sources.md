@@ -1,0 +1,262 @@
+# Where the tracker's data comes from
+
+Everything SBBTracker knows comes from one of four places:
+
+1. **The game's text log** (`Player.log`). This is the main source.
+2. **The screen and Windows itself**: where the game's window is, whether it's in front, where the mouse is, and
+   a screenshot of the hero portraits.
+3. **Data and art we ship**: the card database, card art, UI art and the battle simulator's card rules.
+4. **What the tracker saved earlier**: match history, settings and the position it had read the log up to.
+
+The game has no API, and the tracker doesn't read its memory or network traffic.
+
+This page records what each source does and doesn't give us. It was checked against logs from client
+**0.74.16** (`BuildId:0.74.16|Atlantis`, `CardDatabaseVersion:cardFile_1667806682820_set1only`) in December 2026.
+The game's server can change any of this without warning.
+
+| Source | Gives | Read by | Reliability |
+|---|---|---|---|
+| `Player.log` | Game start, lobby, every player's health, gold, XP and place, your shop and hand, both boards at every fight, the fight play by play, results | `parsers/log_parser.py` | Good. Only covers the current and previous game launch |
+| `record_*.txt` | A binary record of each game, kept indefinitely | `parsers/record_parser.py` (import is **broken**) | Unknown format, partly decoded |
+| Window and DPI (Win32) | The game window's client rect, monitor DPI, whether it's in front | `utils/sbb_window_utils.py` | Good. Polled every 0.5 s |
+| Screen capture | The order of the hero portraits at the top of the screen | `utils/portrait_order.py` | Good when the heroes have art. It's the only source for tie order |
+| Mouse position | Which portrait is hovered | `windows/overlays.py` (`MouseDetectionPoller`) | Good. Polled every 100 ms while hovers are on |
+| `assets/CardFile.txt` | Card names, ids, tier, base stats, tribes, keywords, whether a card is in the pool | `utils/asset_utils.py` | Frozen at the original tracker's last update (Dec 2022) |
+| `cards/*.png` | Card art | `asset_utils.get_card_path` | Not in git; copied from an install |
+| `sbbbattlesim` card classes | How each card behaves in a fight | the simulator | Hand-written. Cards without a class fight as plain stats |
+
+---
+
+## 1. The game log: `Player.log`
+
+**Where:** `%USERPROFILE%\AppData\LocalLow\Good Luck Games\Storybook Brawl\Player.log`. On Linux under Proton it is
+under `~/.steam/steam/steamapps/compatdata/1367020/pfx/drive_c/users/steamuser/AppData/LocalLow/...`
+(`paths.sbb_root`).
+
+**Lifetime:** Unity's standard player log. Each time the game launches, the old log is moved to
+`Player-prev.log` and a new `Player.log` starts. So at most two launches of history are ever on disk. One launch
+can hold many games: a 25 MB log held 5 ranked games. A finished game the tracker never read (because it wasn't
+running) is lost after two more launches.
+
+**How it's read:** `log_parser.run` follows the file like `tail -f`, using pygtail. The byte offset it has read
+up to is kept in `%APPDATA%\SBBTracker\logfile.offset`. When the tracker starts in the middle of a game, it
+re-reads that game from its start: the `REQUEST MATCHMAKER` line if there is one after the previous game ended,
+otherwise its `ActionConnectionInfo` line (`current_game_start`). Deleting the offset file ("Reattach") re-reads the whole
+log. Finished games are deduplicated by game id.
+
+### Line format
+
+Most of the log is Unity and UI noise: `touchPos:`, `TARGETING:`, `[GameplayCardView.Grab]`,
+`[GameServer.Tick]`, memory reports. That is about 95% of the lines: one 5-game log had 15,672 event lines out of
+302,590. The game's own events are the lines that
+start with `[RECV] @0 [ActionName] …`. They are the messages the client got from the server. Every line seen so
+far has `@0`.
+
+A **player reference** is the first 10 characters of the player's name, then `<U>` (you) or `<x>` (anyone else).
+A name shorter than 10 characters is padded with spaces, so references like `The Field <x>` happen. This 13-character
+token is the only player key in most events, and the tracker uses the 10-character part as the player id
+everywhere (`playerid`). Two players whose names share the first 10 characters would collide. That hasn't been
+seen yet.
+
+A full player block, as in `ActionAddPlayer`, `ActionEnterShopPhase`, `ActionEnterBrawlPhase` and
+`ActionEnterResultsPhase`:
+
+```
+Mountain23<U>=='Mountain2360'==D24E…2B82 Health:40 Gold:2 XP:0 NextLevelXP:3 Level:2 Place:2 Wins:0 Treasures:0 TeamAlign:None TheFates<2bd163ae>
+└ reference ┘   └ full name ┘  └ 32-hex account id ┘                                                                   └ hero<card uid> ┘
+```
+
+The 32-hex value is a stable id for the player's account (`glg_id` in the code). Bots in practice games have ids
+of the form `bot-N`, which is how practice games are detected.
+
+A **card reference** is `Name<uid>`. Name is the card's English name with spaces removed (`Hermes'Sandals`,
+`Skip,theTimeSkipper`), and the uid is 8 hex characters, unique within the game. A card keeps its uid while it
+moves between zones, but the fight copies of cards get new uids. The name is the **only link** between the log and
+the card database, art and simulator (see section 3).
+
+A **card line** (`ActionCreateCard` / `ActionUpdateCard`):
+
+```
+BabyDragon<692d5cde> Mountain23<U>:Shop[2] 3/2 Cost:2 Flags:+M
+DarkwoodCreeper<14abdf7d> Goatado429<x>:Char[5] 22/21 Subtypes:Treant,Good Cost:3 Flags:+G
+BravePrincess<779bfea4> BlackSoap5<x>:Char[0] 20/0(-10) Subtypes:Good,Royal,Monster
+```
+
+- **Zone and slot:** `Shop`, `Hand`, `Char` (board slots 0-6: 0-3 front, 4-6 back), `Treasure` (0-2), `Spell`, `Hero`,
+  and `NONE`.
+- **Stats:** attack/health. During a fight, health can carry the damage taken, as in `20/0(-10)`. The parser
+  can't read that, but it only happens in mid-fight updates, which the tracker ignores.
+- **`Cost:`** is the card's cost.
+- **`Subtypes:`** (tribes) appear **only when they differ from the card's printed tribes**, for example a unit made
+  a Monster. Otherwise the tracker takes the tribes from `CardFile.txt`.
+- **`Counter:`** is the quest counter.
+- **`Flags:`** is a set of letters and digits. `G` is golden. Also seen: `M`, `L`, `T`, and digits `2`/`3`.
+  Their meanings aren't confirmed. They show up on shop and hand cards (`M` is on nearly every shop card), and the
+  tracker ignores them.
+
+### Events, and what the tracker does with them
+
+Counts are from one 5-game, 25 MB log.
+
+| Event | Count | What it carries | Used for |
+|---|---|---|---|
+| `REQUEST MATCHMAKER FOR 8P_RANKED_Atlantis` (not a RECV line) | 1/game | The queue: `8P_RANKED_…` or `100P…` (SBB99). There is none for group lobbies | Game mode. SBB99 when the queue holds `100P`, otherwise Ranked; Practice when any player is `bot-N`; Group when there is no matchmaker line. The queue itself is saved with the match (`queue`) |
+| `ActionConnectionInfo` | 1/game | `SessionId`, `BuildId` (client version and server name), `ServerIP`, `CardDatabaseVersion` | Game start. Match id = SessionId plus `-N` for later games in the same launch (`GameIds`), because the revived server **reuses one SessionId for every game in a launch** |
+| `ActionEnterIntroPhase` | 1/game | nothing | — |
+| `ActionPresentHeroDiscover` | 1/game | The hero choices: `TheFates<uid>`, `Evella<uid>`, … | Hero pick stats on the hero selection screen |
+| `ActionAddPlayer` | about 8 per round | The full player block for every player: health, gold, XP, level, place, wins, treasure count, alignment, current hero | Health and XP graphs, leaderboard place (portrait order), names, heroes, gold (tie-break) |
+| `ActionEnterShopPhase` | 1/round | Your player block, your next opponent, `Round:N` | Round number |
+| `ActionEnterBrawlPhase` | 1/round | Both fighters' full blocks | Start of a fight: the next `CreateCard` lines are the two boards. Each fighter's `Level:` here is the hero level the simulator uses |
+| `ActionCreateCard` | many | A card appearing. At fight start, every card of both boards (characters, treasures, the spell cast that turn, the opponent's hero) | **Fight boards** for the board view and the simulator. In the shop phase, your shop and hand |
+| `ActionUpdateCard` | many | A card's new stats, zone or slot | Your shop (debug window); your hand (Time Flies) |
+| `ActionMoveCard` | | `Name<uid> --> Zone[slot]` | Your hand |
+| `ActionRemoveCard` | | `Name<uid>` | Your hand |
+| `ActionAttack` | per attack | `Attacker<uid> --> Melee!0 --> Defender<uid>` (`Ranged!0` for ranged) | Not read |
+| `ActionDealDamage` | per hit | `Source<uid> --> N --> Target<uid>`. Damage from a treasure is credited to its owner's hero | Not read |
+| `ActionDeath` | per death | `Name<uid>` | Not read |
+| `ActionCastSpell` | | `Spell<uid> --> Target<uid>` or `NONE<00000000>` | Not read |
+| `ActionTransformCard` | | `Name<uid>` | Not read |
+| `ActionBrawlComplete` | 1/fight, the last one included | `Winner<x> --> damage --> Loser<U>`, or `<?> --> Draw:0 --> <?>` | The fight's result (`JOB_FIGHTRESULT`), saved with the fight since 4.21; also revealed-hand bookkeeping |
+| `ActionEnterResultsPhase` | 1/game | Your final block plus `Placement:`, `Rank:` (MMR change), `Dust:`, `Crowns:`, `WinOfDay:`, and your **final board** in `{…}` | End of game: placement and MMR |
+| `ActionModifyGold` | | `Mountain23<U> $-2` | Marks the end of the post-fight player updates |
+| `ActionUpdateTurnTimer` | | `Enabled:True Sec:36 TimeStamp:…` | Re-arms player updates |
+| `ActionModifyXP`, `ActionModifyLevel`, `ActionModifyNextLevelXP` | | Per-player XP and level changes | Ignored. The player blocks carry the totals |
+| `ActionPresentDiscover` | | Treasure or card choices, shown as `UNKNOWN<uid>` | Ignored. They are hidden in the log |
+| `ActionRoll`, `ActionUpdateLocked`, `ActionPlayFX`, `ActionPlayVO`, `ActionEmote`, `ActionUpdateEmotes`, `ActionShopkeeperText` | | Cosmetic | Not read |
+
+**How a fight board is gathered:** after `ActionEnterBrawlPhase`, every `ActionCreateCard` is added to one of the two
+boards. The first event of any other kind ends the board, except `ShopkeeperText`, `PlayVO`, `Emote` and
+`UpdateEmotes`, which are skipped (`COSMETIC_EVENTS`). In practice the event that ends it is usually `PlayFX` (about
+half of all fights), `Attack` or `BrawlComplete`. This is a denylist: a new cosmetic event that the server
+sends mid-board would cut every board short. Since 4.21 a board without a hero is logged as an error in
+`sbbtracker.log`, which is how that would show up.
+
+`ActionSummonCharacter`, `ActionSlayTrigger` and `ActionDeathTrigger` are named in the parser, but none appeared
+in 0.74.16 logs. Summons arrive as `ActionCreateCard` during the fight.
+
+### What the log does *not* give
+
+- **Opponents' hands and shops.** Opponents' cards appear only on their fight boards. The tracker infers part of a
+  hand from what a fight reveals, for example a Time Flies summoned from the hand (`RevealedHands`).
+- **Your own hand on the fight board.** The fight boards never include a hand. `HandTracker` follows your hand
+  through the shop phase and adds it.
+- **Your own hero at fight start.** The revived client re-creates every card at fight start except the local
+  player's hero, so `add_missing_heroes` fills it in.
+- **The order of tied players in the portrait strip.** Players on the same health share a `Place`, and the
+  game's tie order isn't logged. Gold, then seat, fits most ties but not all. The tracker reads the order off the
+  screen (section 2).
+- **Treasure choices.** They are hidden (`UNKNOWN`).
+- **Hero skins.** These are logged under the skin's name (`DragonSculptor` for Geppetto). `asset_utils.skin_mapping`
+  maps the known ones by hand.
+
+### Sensitive data in the log
+
+- `Session Ticket: <hex>`, once per game. This is the login token, and it has the same value as the
+  `SessionId`. Log sharing replaces both with `s` plus a SHA-256 prefix.
+- `Login Success: PlayFabID: <16 hex>`, once per launch. This is a permanent account id. Log sharing replaces it the
+  same way. Releases up to 4.20.0 didn't, but it only reached the server through "Send logs", since a game's own
+  slice of the log starts after it.
+- Every player's name and 32-hex account id, the game server's IP, and the Steam install path.
+
+The issue templates and README ask users to delete the `Session Ticket` line before posting a log by hand.
+
+## 2. Record files: `record_<guid>.txt`
+
+These sit in the same folder, one per game, and are **never deleted by the game**. Files from 2023 are still on
+disk. Each has a one-line text preamble:
+
+```
+ClientVersion:[0.74.16]|TransportVersion:[0.16.9]|CardDatabaseVersion:[cardFile_1667806682820_set1only]
+```
+
+followed by a binary stream of the same actions that the text log shows as `[RECV]` lines. `record_parser.py`
+partly decodes the format with `construct`, and enum values are marked "TODO: incomplete". Importing from it
+**doesn't work on the revived client**, and the button for it (Settings, Data, "Reimport Stats") is disabled. These files are the only durable per-game
+record the game keeps, so fixing that import would let the tracker recover games played while it wasn't running.
+
+## 3. The screen and Windows
+
+All of this is Windows-only (pywin32 and ctypes). Elsewhere the overlay has no game window to follow.
+
+| What | How | Code |
+|---|---|---|
+| The game window | `FindWindow("UnityWndClass", "Storybook Brawl")` | `sbb_window_utils.get_sbb_window` |
+| Its client area in screen pixels | `GetClientRect` and `ClientToScreen`, every 0.5 s on `SBBWindowCheckThread` | `get_sbb_rect` |
+| The display scale of its monitor | `MonitorFromWindow` and `GetDpiForMonitor`. The game window itself always reports 96 | `get_sbb_scale` |
+| Whether the game is in front | `GetForegroundWindow` (the game or the overlay counts) | `sbb_is_visible` (the "hide overlay in background" setting) |
+| Mouse position | `QCursor.pos()`, every 100 ms, only while hovers can show something | `MouseDetectionPoller` |
+| The portrait order | A `BitBlt` of the top 8% of the game's client area from the desktop. Each portrait is matched against crops of the card art of the heroes in the lobby (`numpy`) | `portrait_order.py` |
+| Hide or show the overlay | `RegisterHotKey(Ctrl+Alt+H)` | `utils/hotkey.py` |
+
+**Screen geometry is measured, not read.** The positions of the portraits (centered, `0.0936 × height` apart), the
+hero pick cards (`0.322 × height` apart) and the overlay's default spots are constants, measured by hand on
+particular window sizes. They're kept as fractions of the game's height. If the game's layout changes, they need
+measuring again. The screenshot is taken only when you hover a portrait after the standings have changed, and it
+never leaves the machine.
+
+## 4. Data and art we ship
+
+| What | Where | Source | Notes |
+|---|---|---|---|
+| Card database | `assets/CardFile.txt` | The original SBBTracker, last updated Dec 2022 for patch 74.13. The upstream doesn't say how it was made | Columns are `UUID\|Id\|InPool\|Name\|Cost\|Level\|Attack\|Health\|Game Text\|Golden or regular\|Type\|Subtypes\|Keywords`. Keyed in code by **name without spaces**, which maps the log's names to ids such as `SBB_CHARACTER_MEDUSA`. Every card name in the 0.74.16 logs checked is in it |
+| Card art | `cards/<Id>.png` (**not in git**, gitignored) | Copied from an install of the original v4.16.1. The installer and portable zip ship it | Made from Good Luck Games' art by `tools/resize_card_art.py` (masks, borders and scaling, using opencv). The source art pack isn't in the repo |
+| UI art | `assets/*.png` (borders, orbs, masks, icons) | The original tracker | Some is drawn after the game's own art. See `StorybookBrawl.md` |
+| Hero skin names | `asset_utils.skin_mapping` | Collected by hand | A skin not in the map shows as an unknown card |
+| Card behavior in fights | `sbbtracker/SBBBattleSim/sbbbattlesim/{characters,treasures,spells,heroes}/` | Hand-written, one class per card id ([our fork](https://github.com/JakeMountain/SBBBattleSim)) | A card id with no class **fights as plain stats** (a character) or **does nothing** (a treasure, spell or hero), silently. See "Cards with no simulator class" below |
+
+Storybook Brawl's card art and graphics are © Good Luck Games (see `StorybookBrawl.md`).
+
+### Cards with no simulator class
+
+The simulator takes each character's attack and health **as logged at the start of the fight**. Those already
+include everything done in the shop: "this brawl" buffs such as Blaze of Glory (checked in a log: the target
+fought at its buffed attack), permanent buffs, auras, Boiling Beaker. So a card needs a class only if it does
+something *during* the fight. In December 2026, 32 cards in the pool had no class:
+
+- **No fight effect, nothing missing:**
+  - spells: Blaze of Glory (cast in the shop, already in the stats);
+  - treasures: Big Book of Spells, Skip's Skipping Stone, Krampus' Sleigh (it acts after a won fight);
+  - Boiling Beaker, and the hero Potion Master. They buff when a spell is cast *directly on a character*. None of
+    the spells the simulator casts during a fight target a character;
+  - heroes whose powers are shop-only: Hoard Dragon, Apocalypse, Goldilocks, Gwen, King Midas, Loki, Mad Catter,
+    Mask, Morgan le Fay, Pan's Shadow, Peter Pants, Phoenix Angel, Pied Piper, Puffy, Rumplestiltskin, Sharebear,
+    Sir Galahad, Skip the Time Skipper, The Cursed King, The Headless Horseman (Kidnap's copy arrives after the
+    fight), The Sphinx, Wonder Waddle, Xelhua and Zippee the Zombee.
+- **Fight effect, possibly missing:** Grandmother as the Big Bad Wolf ("your characters have +5/+5"). The logged
+  stats include it, but a character summoned during the fight may not get it.
+- **Fixed in this review:** Hermes' Magic Beans ("You attack first this brawl") now counts toward who attacks first,
+  like Hermes' Sandals.
+
+The list above was sorted by hand from `CardFile.txt`'s card text. `tests/test_card_coverage.py` keeps it honest: it
+fails for an in-pool card with neither a simulator class nor an entry, with its reason, in its `NO_FIGHT_EFFECT`.
+
+## 5. What the tracker keeps and sends
+
+**On disk**, in `%APPDATA%\SBBTracker`:
+
+| File | Holds |
+|---|---|
+| `stats.csv` | Match history: one row per game (`StartingHero, EndingHero, Placement, Timestamp, +/-MMR, SessionId, Mode`) |
+| `backups/backup_YYYY-MM-DD.csv` | A copy of `stats.csv` from each day the tracker ran. About the last week's are kept |
+| `matches/<game id>.json` | Per-game detail (about 35 KB): every fight's two boards plus `round`, the simulator's `sim-results`, and the fight's `result` (`win`/`loss`/`draw`, from your side) and `damage`; every player's hero, health and XP by round; placement; mode and the matchmaking `queue`; your player id and display name. Since 4.21, `"board-format": 2`: the boards are exactly the simulator's input (`sbbtracker/sim_input.py`: `SBB_` ids, tribes, hero level), so a fight can be re-simulated. Older files hold the log's card names, hero level 0 and mostly no tribes, and no results. Written atomically; not backed up |
+| `settings.json` | Settings, including `settings-version` for migrations |
+| `logfile.offset` | How far into `Player.log` the tracker has read (pygtail) |
+| `sbbtracker.log` | The tracker's own log. Rewritten at each start |
+| `sbbtracker.lock` | Single-instance lock |
+| `patch_notes.txt`, `error_board.json`, `last_combat.json` | Release notes for the update banner, a board the simulator failed on, and the last fight (the "Export last combat" button) |
+
+**Over the network:**
+
+- **GitHub's releases API**, every 2 hours and on "Check for updates". The installer is downloaded only when you
+  click **Yes**, and it's checked against the asset's SHA-256 published by GitHub.
+- **Log sharing** (off unless you opt in), to `https://sbbtracker-logs.pages.dev`. Each finished game's slice
+  of `Player.log` and its match json are sent, anonymized by `sbbtracker/anonymize.py`:
+  - the session ticket, SessionId and your PlayFab id are hashed;
+  - every player's name becomes `Me` or `PlayerN`, the same way in the log and the match json;
+  - every account id is hashed (bots keep `bot-N`);
+  - the server IP becomes `0.0.0.0`;
+  - the match json drops your display name.
+
+  "Send logs" sends the whole `Player.log`, `Player-prev.log` and `sbbtracker.log`, anonymized the same way. The
+  server is in `server/log-upload`. Up to 4.20.0, names, account ids and the IP were sent as they were.
+- Nothing else. The original tracker's sbbtracker.com upload is gone, and its setting does nothing.

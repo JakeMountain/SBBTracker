@@ -87,8 +87,8 @@ matchmaking_only = Setting("matchmaking-only", False)
 track_sbb99 = Setting("track-sbb99", False)
 track_practice = Setting("track-practice", False)  # games against bots
 save_stats = Setting("save-stats", True)
+beta_updates = Setting("beta-updates", False)  # also offer GitHub pre-releases
 #data
-upload_data = Setting("upload-data", False)  # the original tracker's sbbtracker.com upload; unused
 share_game_logs = Setting("share-game-logs", False)
 share_logs_client_id = Setting("share-logs-client-id", "")
 asked_share_game_logs = Setting("asked-share-game-logs", False)
@@ -152,9 +152,12 @@ def toggle(setting: Setting):
 
 def save():
     # next to the settings file, then swapped in atomically (see PlayerStats.save)
+    # A copy first: the log and upload threads can add a key while this writes ("dictionary changed size during
+    # iteration"). dict() copies in one step, under the interpreter lock.
+    snapshot = dict(settings_dict)
     with NamedTemporaryFile(delete=False, mode='w', newline='', dir=str(settings_file.parent),
                             prefix="settings-", suffix=".tmp") as temp_file:
-        json.dump(settings_dict, temp_file, indent=2)
+        json.dump(snapshot, temp_file, indent=2)
         temp_name = temp_file.name
     try:
         with open(temp_name) as file:

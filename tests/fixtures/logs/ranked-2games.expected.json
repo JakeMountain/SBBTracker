@@ -1,0 +1,1135 @@
+[
+ {
+  "game-id": "scabaa2f52600b650fea8e4b2",
+  "queue": "8P_RANKED_Atlantis",
+  "fights": [
+   {
+    "round": 1,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 2,
+      "characters": [],
+      "treasures": [],
+      "spells": [
+       "SBB_SPELL_SHRINKRAY"
+      ],
+      "hand": []
+     },
+     "Player6   ": {
+      "hero": "SBB_HERO_FATE",
+      "level": 2,
+      "characters": [
+       "1:SBB_CHARACTER_POLYWOGGLE 1/1"
+      ],
+      "treasures": [],
+      "spells": [],
+      "hand": []
+     }
+    },
+    "result": "loss",
+    "damage": 3
+   },
+   {
+    "round": 2,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 2,
+      "characters": [
+       "1:SBB_CHARACTER_BABYDRAGON 3/2",
+       "2:SBB_CHARACTER_LABYRINTHMINOTAUR 5/1",
+       "4:SBB_CHARACTER_FRIENDLYTREE 1/1"
+      ],
+      "treasures": [],
+      "spells": [],
+      "hand": []
+     },
+     "Player7   ": {
+      "hero": "SBB_HERO_MERLIN",
+      "level": 2,
+      "characters": [
+       "1:SBB_CHARACTER_FRIENDLYTREE 3/5",
+       "5:SBB_CHARACTER_CINDER-ELLA 2/2"
+      ],
+      "treasures": [],
+      "spells": [
+       "SBB_SPELL_SUGARANDSPICE"
+      ],
+      "hand": []
+     }
+    },
+    "result": "draw",
+    "damage": 0
+   },
+   {
+    "round": 3,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 2,
+      "characters": [
+       "1:SBB_CHARACTER_BABYDRAGON 3/2",
+       "2:SBB_CHARACTER_LABYRINTHMINOTAUR 6/4",
+       "3:SBB_CHARACTER_LABYRINTHMINOTAUR 6/4",
+       "4:SBB_CHARACTER_FRIENDLYTREE 1/3",
+       "6:SBB_CHARACTER_BABYROOT 0/3"
+      ],
+      "treasures": [],
+      "spells": [
+       "SBB_SPELL_SHRINKRAY"
+      ],
+      "hand": []
+     },
+     "Player1   ": {
+      "hero": "SBB_HERO_HORDEDRAGON",
+      "level": 2,
+      "characters": [
+       "1:SBB_CHARACTER_BADBILLYGRUFF 4/5",
+       "3:SBB_CHARACTER_BLINDMOUSE 2/2",
+       "5:SBB_CHARACTER_HUMPTYDUMPTY 8/8",
+       "7:SBB_CHARACTER_CINDER-ELLA 2/2"
+      ],
+      "treasures": [],
+      "spells": [
+       "SBB_SPELL_EENIEMEENIEMINEYMO"
+      ],
+      "hand": []
+     }
+    },
+    "result": "loss",
+    "damage": 3
+   },
+   {
+    "round": 4,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 3,
+      "characters": [
+       "1:SBB_CHARACTER_BABYDRAGON 3/2",
+       "2:SBB_CHARACTER_PRINCESSNIGHT 5/5",
+       "3:SBB_CHARACTER_LABYRINTHMINOTAUR 6/4",
+       "4:SBB_CHARACTER_LABYRINTHMINOTAUR 6/4",
+       "5:SBB_CHARACTER_FROGPRINCE 5/5",
+       "6:SBB_CHARACTER_FRIENDLYTREE 1/5",
+       "7:SBB_CHARACTER_BABYROOT 0/3"
+      ],
+      "treasures": [],
+      "spells": [
+       "SBB_SPELL_FALLINGSTARS"
+      ],
+      "hand": [
+       "SBB_CHARACTER_POLYWOGGLE"
+      ]
+     },
+     "Player4   ": {
+      "hero": "SBB_HERO_POTIONMASTER",
+      "level": 3,
+      "characters": [
+       "1:SBB_CHARACTER_LUCKY 3/5",
+       "2:SBB_CHARACTER_LABYRINTHMINOTAUR 7/9",
+       "3:SBB_CHARACTER_TROJANDONKEY 2/9",
+       "4:SBB_CHARACTER_BLINDMOUSE 2/2",
+       "5:SBB_CHARACTER_BABYROOT 0/3",
+       "6:SBB_CHARACTER_BABYROOT 2/5",
+       "7:SBB_CHARACTER_THETOOTHFAIRY 2/2"
+      ],
+      "treasures": [],
+      "spells": [
+       "SBB_SPELL_SHRINKRAY"
+      ],
+      "hand": []
+     }
+    },
+    "result": "loss",
+    "damage": 4
+   },
+   {
+    "round": 5,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 3,
+      "characters": [
+       "1:SBB_CHARACTER_TIM 3/3",
+       "2:SBB_CHARACTER_PRINCESSNIGHT 5/5",
+       "3:SBB_CHARACTER_FROGPRINCE 5/8",
+       "4:SBB_CHARACTER_LABYRINTHMINOTAUR 6/4",
+       "5:SBB_CHARACTER_BABYDRAGON 3/2",
+       "6:SBB_CHARACTER_LABYRINTHMINOTAUR 6/1",
+       "7:SBB_CHARACTER_BABYROOT 0/3"
+      ],
+      "treasures": [],
+      "spells": [],
+      "hand": [
+       "SBB_CHARACTER_POLYWOGGLE",
+       "SBB_CHARACTER_FRIENDLYTREE"
+      ]
+     },
+     "Player3   ": {
+      "hero": "SBB_HERO_SIRGALAHAD",
+      "level": 3,
+      "characters": [
+       "1:SBB_CHARACTER_BABYDRAGON 4/5",
+       "2:SBB_CHARACTER_FOXTAILARCHER 2/4",
+       "3:SBB_CHARACTER_BLACKCAT 5/4",
+       "4:SBB_CHARACTER_DARKWOODCREEPER 3/5",
+       "5:SBB_CHARACTER_BABYROOT 0/3",
+       "6:SBB_CHARACTER_DARKWOODCREEPER 0/3",
+       "7:SBB_CHARACTER_WICKEDWITCHOFTHEWEST 3/2"
+      ],
+      "treasures": [],
+      "spells": [],
+      "hand": []
+     }
+    },
+    "result": "loss",
+    "damage": 5
+   },
+   {
+    "round": 6,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 3,
+      "characters": [
+       "1:SBB_CHARACTER_BABYDRAGON 3/2",
+       "2:SBB_CHARACTER_FRIENDLYTREE 2/12 G",
+       "3:SBB_CHARACTER_FROGPRINCE 5/8",
+       "4:SBB_CHARACTER_PRINCESSNIGHT 5/8",
+       "5:SBB_CHARACTER_TIM 3/3",
+       "6:SBB_CHARACTER_LABYRINTHMINOTAUR 10/2 G",
+       "7:SBB_CHARACTER_BABYROOT 0/3"
+      ],
+      "treasures": [
+       "SBB_TREASURE_SKIPSPUZZLECUBE",
+       "SBB_TREASURE_LOCKEDCHEST"
+      ],
+      "spells": [],
+      "hand": [
+       "SBB_CHARACTER_POLYWOGGLE"
+      ]
+     },
+     "Player2   ": {
+      "hero": "SBB_HERO_GEPETTO",
+      "level": 3,
+      "characters": [
+       "1:SBB_CHARACTER_POLYWOGGLE 4/1",
+       "2:SBB_CHARACTER_BLACKCAT 9/4 G",
+       "3:SBB_CHARACTER_LABYRINTHMINOTAUR 9/4",
+       "5:SBB_CHARACTER_MADMADAMMIM 1/3",
+       "6:SBB_CHARACTER_WICKEDWITCHOFTHEWEST 4/2",
+       "7:SBB_CHARACTER_BABYDRAGON 3/2"
+      ],
+      "treasures": [
+       "SBB_TREASURE_SECRETSTASH"
+      ],
+      "spells": [],
+      "hand": []
+     }
+    },
+    "result": "loss",
+    "damage": 4
+   },
+   {
+    "round": 7,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 4,
+      "characters": [
+       "1:SBB_CHARACTER_FRIENDLYTREE 6/20 G",
+       "2:SBB_CHARACTER_FROGPRINCE 9/9",
+       "3:SBB_CHARACTER_FROGPRINCE 9/9",
+       "4:SBB_CHARACTER_CINDER-ELLA 2/2",
+       "5:SBB_CHARACTER_COURTWIZARD 8/6",
+       "6:SBB_CHARACTER_FAIRYGODMOTHER 6/6",
+       "7:SBB_CHARACTER_FAIRYGODMOTHER 6/6"
+      ],
+      "treasures": [
+       "SBB_TREASURE_SKIPSPUZZLECUBE",
+       "SBB_TREASURE_LOCKEDCHEST"
+      ],
+      "spells": [],
+      "hand": []
+     },
+     "Player5   ": {
+      "hero": "SBB_HERO_PRINCESSBELLE",
+      "level": 4,
+      "characters": [
+       "1:SBB_CHARACTER_CATBURGLAR 4/5 G",
+       "2:SBB_CHARACTER_VENGEFULGODMOTHER 14/20",
+       "3:SBB_CHARACTER_WIZARD'SFAMILIAR 15/15 G",
+       "4:SBB_CHARACTER_FRIENDLYTREE 3/14",
+       "5:SBB_CHARACTER_GOODWITCHOFTHENORTH 7/8",
+       "6:SBB_CHARACTER_WICKEDWITCHOFTHEWEST 3/2",
+       "7:SBB_CHARACTER_GOODWITCHOFTHENORTH 2/3"
+      ],
+      "treasures": [
+       "SBB_TREASURE_DEVILSCONTRACT",
+       "SBB_TREASURE_POTIONCAULDRON"
+      ],
+      "spells": [
+       "SBB_SPELL_FALLINGSTARS"
+      ],
+      "hand": []
+     }
+    },
+    "result": "win",
+    "damage": 9
+   },
+   {
+    "round": 8,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 4,
+      "characters": [
+       "1:SBB_CHARACTER_FRIENDLYTREE 6/24 G",
+       "2:SBB_CHARACTER_FROGPRINCE 14/14 G",
+       "3:SBB_CHARACTER_JULIET 11/11",
+       "4:SBB_CHARACTER_CINDER-ELLA 2/2",
+       "5:SBB_CHARACTER_COURTWIZARD 8/6",
+       "6:SBB_CHARACTER_FAIRYGODMOTHER 6/6",
+       "7:SBB_CHARACTER_FAIRYGODMOTHER 6/6"
+      ],
+      "treasures": [
+       "SBB_TREASURE_SKIPSPUZZLECUBE",
+       "SBB_TREASURE_LOCKEDCHEST",
+       "SBB_TREASURE_SPINNINGWHEEL"
+      ],
+      "spells": [
+       "SBB_SPELL_MENAGERIE"
+      ],
+      "hand": []
+     },
+     "Player6   ": {
+      "hero": "SBB_HERO_FATE",
+      "level": 4,
+      "characters": [
+       "1:SBB_CHARACTER_MONSTERBOOK 17/3",
+       "2:SBB_CHARACTER_MONSTERBOOK 7/3",
+       "3:SBB_CHARACTER_DWARVENARTIFICER 16/16 G",
+       "4:SBB_CHARACTER_SLEEPINGPRINCESS 0/8",
+       "5:SBB_CHARACTER_TIM 20/9 G",
+       "6:SBB_CHARACTER_WIZARD'SFAMILIAR 14/14 G",
+       "7:SBB_CHARACTER_TROJANDONKEY 2/6"
+      ],
+      "treasures": [
+       "SBB_TREASURE_STING",
+       "SBB_TREASURE_GREATLIBRARYCARD"
+      ],
+      "spells": [
+       "SBB_SPELL_BLESSEDTOME"
+      ],
+      "hand": []
+     }
+    },
+    "result": "loss",
+    "damage": 11
+   },
+   {
+    "round": 9,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 6,
+      "characters": [
+       "1:SBB_CHARACTER_COURTWIZARD 8/26",
+       "2:SBB_CHARACTER_FRIENDLYTREE 8/30 G",
+       "3:SBB_CHARACTER_FROGPRINCE 14/14 G",
+       "4:SBB_CHARACTER_JULIET 11/11",
+       "5:SBB_CHARACTER_WORLDSERPENT 20/20",
+       "6:SBB_CHARACTER_FAIRYGODMOTHER 6/6",
+       "7:SBB_CHARACTER_FAIRYGODMOTHER 8/8"
+      ],
+      "treasures": [
+       "SBB_TREASURE_SPINNINGWHEEL",
+       "SBB_TREASURE_CRYSTALBALL",
+       "SBB_TREASURE_STONEHELM"
+      ],
+      "spells": [],
+      "hand": []
+     },
+     "Player7   ": {
+      "hero": "SBB_HERO_MERLIN",
+      "level": 4,
+      "characters": [
+       "2:SBB_CHARACTER_FRIENDLYTREE 11/34",
+       "3:SBB_CHARACTER_VENGEFULGODMOTHER 13/26",
+       "4:SBB_CHARACTER_QUESTINGPRINCESS 16/12 G",
+       "5:SBB_CHARACTER_TIM 27/8 G",
+       "6:SBB_CHARACTER_ELDERTREANT 7/9",
+       "7:SBB_CHARACTER_ELDERTREANT 10/12"
+      ],
+      "treasures": [
+       "SBB_TREASURE_MONKEY'SPAW",
+       "SBB_TREASURE_CRYSTALBALL"
+      ],
+      "spells": [],
+      "hand": []
+     }
+    },
+    "result": "loss",
+    "damage": 8
+   },
+   {
+    "round": 10,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 6,
+      "characters": [
+       "1:SBB_CHARACTER_COURTWIZARD 14/22",
+       "2:SBB_CHARACTER_FRIENDLYTREE 14/30 G",
+       "3:SBB_CHARACTER_FROGPRINCE 20/10 G",
+       "4:SBB_CHARACTER_JULIET 17/7",
+       "5:SBB_CHARACTER_GRUMBLEGORE 10/5",
+       "6:SBB_CHARACTER_WORLDSERPENT 20/20",
+       "7:SBB_CHARACTER_GRUMBLEGORE 10/5"
+      ],
+      "treasures": [
+       "SBB_TREASURE_SPINNINGWHEEL",
+       "SBB_TREASURE_CRYSTALBALL",
+       "SBB_TREASURE_STONEHELM"
+      ],
+      "spells": [
+       "SBB_SPELL_FORGLORY"
+      ],
+      "hand": [
+       "SBB_CHARACTER_FAIRYGODMOTHER"
+      ]
+     },
+     "Player1   ": {
+      "hero": "SBB_HERO_HORDEDRAGON",
+      "level": 5,
+      "characters": [
+       "1:SBB_CHARACTER_MONSTERBOOK 7/9",
+       "2:SBB_CHARACTER_FRIENDLYGHOST 3/26",
+       "3:SBB_CHARACTER_FRIENDLYGHOST 4/27",
+       "4:SBB_CHARACTER_MONSTERBOOK 8/10",
+       "5:SBB_CHARACTER_QUESTINGPRINCESS 12/4",
+       "6:SBB_CHARACTER_LADYOFTHELAKE 11/5 G",
+       "7:SBB_CHARACTER_ROBINWOOD 13/10"
+      ],
+      "treasures": [
+       "SBB_TREASURE_HELMOFCOMMAND",
+       "SBB_TREASURE_HELMOFTHEUGLYGOSLING",
+       "SBB_TREASURE_SWORDOFFIREANDICE"
+      ],
+      "spells": [],
+      "hand": []
+     }
+    },
+    "result": "loss",
+    "damage": 6
+   },
+   {
+    "round": 11,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 6,
+      "characters": [
+       "1:SBB_CHARACTER_GOODBOY 24/24",
+       "2:SBB_CHARACTER_FRIENDLYTREE 26/36 G",
+       "3:SBB_CHARACTER_FROGPRINCE 12/12 G",
+       "4:SBB_CHARACTER_JULIET 9/9",
+       "5:SBB_CHARACTER_GRUMBLEGORE 22/12 G",
+       "6:SBB_CHARACTER_COURTWIZARD 12/10",
+       "7:SBB_CHARACTER_FAIRYGODMOTHER 6/6"
+      ],
+      "treasures": [
+       "SBB_TREASURE_CRYSTALBALL",
+       "SBB_TREASURE_STONEHELM",
+       "SBB_TREASURE_ELDERWAND"
+      ],
+      "spells": [],
+      "hand": [
+       "SBB_CHARACTER_FAIRYGODMOTHER"
+      ]
+     },
+     "Player4   ": {
+      "hero": "SBB_HERO_POTIONMASTER",
+      "level": 5,
+      "characters": [
+       "1:SBB_CHARACTER_DWARFMINER 12/17",
+       "2:SBB_CHARACTER_DWARFMINER 16/21",
+       "3:SBB_CHARACTER_DUMBLEDWARF 48/60",
+       "4:SBB_CHARACTER_AWOKENPRINCESS 12/18",
+       "5:SBB_CHARACTER_AIMY 8/8",
+       "6:SBB_CHARACTER_ANGRYDWARF 6/6",
+       "7:SBB_CHARACTER_BABYROOT 6/19 G"
+      ],
+      "treasures": [
+       "SBB_TREASURE_POTIONCAULDRON",
+       "SBB_TREASURE_POWERGEM",
+       "SBB_TREASURE_SUPERRUNESTONES"
+      ],
+      "spells": [
+       "SBB_SPELL_TESTYOURMIGHT"
+      ],
+      "hand": []
+     }
+    },
+    "result": "win",
+    "damage": 12
+   },
+   {
+    "round": 12,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 6,
+      "characters": [
+       "1:SBB_CHARACTER_GOODBOY 22/42",
+       "2:SBB_CHARACTER_FRIENDLYTREE 24/38 G",
+       "3:SBB_CHARACTER_FROGPRINCE 10/10 G",
+       "4:SBB_CHARACTER_JULIET 7/7",
+       "5:SBB_CHARACTER_GRUMBLEGORE 22/12 G",
+       "6:SBB_CHARACTER_COURTWIZARD 24/2",
+       "7:SBB_CHARACTER_COURTWIZARD 4/2"
+      ],
+      "treasures": [
+       "SBB_TREASURE_CRYSTALBALL",
+       "SBB_TREASURE_STONEHELM",
+       "SBB_TREASURE_ELDERWAND"
+      ],
+      "spells": [],
+      "hand": [
+       "SBB_CHARACTER_FAIRYGODMOTHER"
+      ]
+     },
+     "Player3   ": {
+      "hero": "SBB_HERO_SIRGALAHAD",
+      "level": 5,
+      "characters": [
+       "1:SBB_CHARACTER_QUESTINGPRINCESS 31/14 G",
+       "2:SBB_CHARACTER_MONSTAR 18/10",
+       "3:SBB_CHARACTER_VENGEFULGODMOTHER 22/35 G",
+       "4:SBB_CHARACTER_ROTTENAPPLETREE 10/48 G",
+       "5:SBB_CHARACTER_COURTWIZARD 17/12",
+       "6:SBB_CHARACTER_DARKWOODCREEPER 22/21 G",
+       "7:SBB_CHARACTER_LADYOFTHELAKE 20/15 G"
+      ],
+      "treasures": [
+       "SBB_TREASURE_TELLTALEQUIVER",
+       "SBB_TREASURE_HELMOFTHEUGLYGOSLING",
+       "SBB_TREASURE_MIRRORUNIVERSE"
+      ],
+      "spells": [
+       "SBB_SPELL_LIGHTNINGBOLT"
+      ],
+      "hand": []
+     }
+    },
+    "result": "loss",
+    "damage": 15
+   }
+  ],
+  "heroes-offered": [
+   "PuptheMagicDragon",
+   "PhoenixAngel",
+   "CelestialTiger",
+   "TrophyHunter"
+  ],
+  "result": {
+   "place": "7",
+   "placement-logged": true,
+   "mmr": "-67",
+   "hero": "CelestialTiger"
+  }
+ },
+ {
+  "game-id": "scabaa2f52600b650fea8e4b2-1",
+  "queue": "8P_RANKED_Atlantis",
+  "fights": [
+   {
+    "round": 1,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 2,
+      "characters": [
+       "1:SBB_CHARACTER_LONELYPRINCE 1/1"
+      ],
+      "treasures": [],
+      "spells": [],
+      "hand": []
+     },
+     "Player11  ": {
+      "hero": "SBB_HERO_POTIONMASTER",
+      "level": 2,
+      "characters": [
+       "1:SBB_CHARACTER_FOXTAILARCHER 2/1"
+      ],
+      "treasures": [],
+      "spells": [],
+      "hand": []
+     }
+    },
+    "result": "draw",
+    "damage": 0
+   },
+   {
+    "round": 2,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 2,
+      "characters": [
+       "1:SBB_CHARACTER_FROGPRINCE 6/6",
+       "7:SBB_CHARACTER_CINDER-ELLA 2/2"
+      ],
+      "treasures": [],
+      "spells": [
+       "SBB_SPELL_SUGARANDSPICE"
+      ],
+      "hand": []
+     },
+     "Player10  ": {
+      "hero": "SBB_HERO_WONDERWADDLE",
+      "level": 2,
+      "characters": [
+       "1:SBB_CHARACTER_LABYRINTHMINOTAUR 5/1",
+       "2:SBB_CHARACTER_HELPFULGODMOTHER 1/5"
+      ],
+      "treasures": [],
+      "spells": [
+       "SBB_SPELL_FORGLORY"
+      ],
+      "hand": []
+     }
+    },
+    "result": "win",
+    "damage": 3
+   },
+   {
+    "round": 3,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 2,
+      "characters": [
+       "1:SBB_CHARACTER_FROGPRINCE 6/6",
+       "4:SBB_CHARACTER_BLACKCAT 2/1",
+       "6:SBB_CHARACTER_LABYRINTHMINOTAUR 5/1",
+       "7:SBB_CHARACTER_CINDER-ELLA 2/2"
+      ],
+      "treasures": [],
+      "spells": [
+       "SBB_SPELL_SHRINKRAY"
+      ],
+      "hand": []
+     },
+     "Player13  ": {
+      "hero": "SBB_HERO_SKIP,THETIMESKIPPER",
+      "level": 3,
+      "characters": [
+       "1:SBB_CHARACTER_WEEWILLIEWINKIE 6/1",
+       "2:SBB_CHARACTER_HUMPTYDUMPTY 7/7"
+      ],
+      "treasures": [],
+      "spells": [],
+      "hand": []
+     }
+    },
+    "result": "win",
+    "damage": 3
+   },
+   {
+    "round": 4,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 3,
+      "characters": [
+       "1:SBB_CHARACTER_BLACKCAT 2/1",
+       "2:SBB_CHARACTER_WATERWRAITH 7/6",
+       "3:SBB_CHARACTER_BABYDRAGON 3/2",
+       "4:SBB_CHARACTER_FROGPRINCE 6/6",
+       "5:SBB_CHARACTER_LABYRINTHMINOTAUR 5/1",
+       "7:SBB_CHARACTER_CINDER-ELLA 2/2"
+      ],
+      "treasures": [],
+      "spells": [
+       "SBB_SPELL_DRINKMEPOTION"
+      ],
+      "hand": []
+     },
+     "Player8   ": {
+      "hero": "SBB_HERO_FATE",
+      "level": 3,
+      "characters": [
+       "1:SBB_CHARACTER_POLYWOGGLE 8/5 G",
+       "2:SBB_CHARACTER_POLYWOGGLE 4/1",
+       "3:SBB_CHARACTER_GOODWITCHOFTHENORTH 3/4",
+       "5:SBB_CHARACTER_MADMADAMMIM 0/3"
+      ],
+      "treasures": [
+       "SBB_TREASURE_SKIPSPUZZLECUBE"
+      ],
+      "spells": [
+       "SBB_SPELL_EENIEMEENIEMINEYMO"
+      ],
+      "hand": []
+     }
+    },
+    "result": "win",
+    "damage": 6
+   },
+   {
+    "round": 5,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 3,
+      "characters": [
+       "1:SBB_CHARACTER_BLACKCAT 3/1",
+       "2:SBB_CHARACTER_WATERWRAITH 9/7",
+       "3:SBB_CHARACTER_PRINCESSNIGHT 5/5",
+       "4:SBB_CHARACTER_FROGPRINCE 6/6",
+       "5:SBB_CHARACTER_LABYRINTHMINOTAUR 6/1",
+       "6:SBB_CHARACTER_LABYRINTHMINOTAUR 6/1",
+       "7:SBB_CHARACTER_CINDER-ELLA 4/4 G"
+      ],
+      "treasures": [
+       "SBB_TREASURE_SPINNINGWHEEL"
+      ],
+      "spells": [
+       "SBB_SPELL_WITCH'SBREW"
+      ],
+      "hand": []
+     },
+     "Player9   ": {
+      "hero": "SBB_HERO_PETERPAN",
+      "level": 3,
+      "characters": [
+       "1:SBB_CHARACTER_MONSTAR 5/3",
+       "2:SBB_CHARACTER_NIGHTSTALKER 6/6",
+       "3:SBB_CHARACTER_MONSTAR 4/2",
+       "4:SBB_CHARACTER_DWARVENARTIFICER 3/3",
+       "5:SBB_CHARACTER_SHADOWASSASSIN 4/4",
+       "6:SBB_CHARACTER_BLINDMOUSE 2/2",
+       "7:SBB_CHARACTER_DARKWOODCREEPER 1/4"
+      ],
+      "treasures": [],
+      "spells": [
+       "SBB_SPELL_DOUBLEDOWN"
+      ],
+      "hand": []
+     }
+    },
+    "result": "win",
+    "damage": 7
+   },
+   {
+    "round": 6,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 3,
+      "characters": [
+       "1:SBB_CHARACTER_NIGHTSTALKER 6/4",
+       "2:SBB_CHARACTER_BLACKCAT 3/1",
+       "3:SBB_CHARACTER_WATERWRAITH 12/10",
+       "4:SBB_CHARACTER_BLACKCAT 3/1",
+       "5:SBB_CHARACTER_FROGPRINCE 6/6",
+       "6:SBB_CHARACTER_LABYRINTHMINOTAUR 6/1",
+       "7:SBB_CHARACTER_LABYRINTHMINOTAUR 6/1"
+      ],
+      "treasures": [
+       "SBB_TREASURE_SPINNINGWHEEL"
+      ],
+      "spells": [],
+      "hand": [
+       "SBB_CHARACTER_TIM"
+      ]
+     },
+     "Player1   ": {
+      "hero": "SBB_HERO_HORDEDRAGON",
+      "level": 3,
+      "characters": [
+       "1:SBB_CHARACTER_MONSTAR 7/7",
+       "2:SBB_CHARACTER_AWOKENPRINCESS 12/12",
+       "3:SBB_CHARACTER_WIZARD'SFAMILIAR 6/6",
+       "4:SBB_CHARACTER_TROJANDONKEY 2/7",
+       "5:SBB_CHARACTER_GOODWITCHOFTHENORTH 2/4",
+       "6:SBB_CHARACTER_FOXTAILARCHER 2/2",
+       "7:SBB_CHARACTER_HELPFULGODMOTHER 1/5"
+      ],
+      "treasures": [],
+      "spells": [
+       "SBB_SPELL_TESTYOURMIGHT"
+      ],
+      "hand": []
+     }
+    },
+    "result": "loss",
+    "damage": 4
+   },
+   {
+    "round": 7,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 4,
+      "characters": [
+       "1:SBB_CHARACTER_BLACKCAT 3/1",
+       "2:SBB_CHARACTER_WATERWRAITH 15/13",
+       "3:SBB_CHARACTER_BLACKCAT 3/1",
+       "4:SBB_CHARACTER_WATERWRAITH 5/3",
+       "5:SBB_CHARACTER_FROGPRINCE 6/6",
+       "6:SBB_CHARACTER_LABYRINTHMINOTAUR 6/1",
+       "7:SBB_CHARACTER_LABYRINTHMINOTAUR 6/1"
+      ],
+      "treasures": [
+       "SBB_TREASURE_SPINNINGWHEEL"
+      ],
+      "spells": [
+       "SBB_SPELL_FREEROLL"
+      ],
+      "hand": [
+       "SBB_CHARACTER_LONELYPRINCE",
+       "SBB_CHARACTER_TIM",
+       "SBB_CHARACTER_PRINCESSNIGHT"
+      ]
+     },
+     "Player12  ": {
+      "hero": "SBB_HERO_KINGLION",
+      "level": 4,
+      "characters": [
+       "1:SBB_CHARACTER_FOXTAILARCHER 4/4",
+       "2:SBB_CHARACTER_VENGEFULGODMOTHER 6/13",
+       "3:SBB_CHARACTER_FROGPRINCE 7/8",
+       "4:SBB_CHARACTER_SLEEPINGPRINCESS 2/11",
+       "5:SBB_CHARACTER_QUESTINGPRINCESS 6/5",
+       "6:SBB_CHARACTER_FROGPRINCE 7/8",
+       "7:SBB_CHARACTER_PRIZEDPIG 4/7"
+      ],
+      "treasures": [
+       "SBB_TREASURE_TRAININGDUMMY"
+      ],
+      "spells": [],
+      "hand": []
+     }
+    },
+    "result": "loss",
+    "damage": 5
+   },
+   {
+    "round": 8,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 4,
+      "characters": [
+       "1:SBB_CHARACTER_BLACKCAT 9/3",
+       "2:SBB_CHARACTER_BLACKCAT 9/3",
+       "3:SBB_CHARACTER_WATERWRAITH 26/24 G",
+       "4:SBB_CHARACTER_PRINCESSNIGHT 9/9",
+       "5:SBB_CHARACTER_MAGEMASTER 6/4",
+       "6:SBB_CHARACTER_LABYRINTHMINOTAUR 8/3",
+       "7:SBB_CHARACTER_LABYRINTHMINOTAUR 8/3"
+      ],
+      "treasures": [
+       "SBB_TREASURE_SPINNINGWHEEL",
+       "SBB_TREASURE_POWERSTONE",
+       "SBB_TREASURE_QUESTINGPET"
+      ],
+      "spells": [
+       "SBB_SPELL_FALLINGSTARS"
+      ],
+      "hand": [
+       "SBB_CHARACTER_TIM",
+       "SBB_CHARACTER_TIM"
+      ]
+     },
+     "Player11  ": {
+      "hero": "SBB_HERO_POTIONMASTER",
+      "level": 4,
+      "characters": [
+       "1:SBB_CHARACTER_QUESTINGPRINCESS 19/9",
+       "2:SBB_CHARACTER_WRETCHEDMUMMY 11/1",
+       "3:SBB_CHARACTER_MONSTAR 17/13 G",
+       "4:SBB_CHARACTER_GOLDENGOOSE 6/10",
+       "5:SBB_CHARACTER_MAGEMASTER 5/5 G",
+       "6:SBB_CHARACTER_CATBURGLAR 8/8 G",
+       "7:SBB_CHARACTER_ROMEO 8/6"
+      ],
+      "treasures": [
+       "SBB_TREASURE_CURSEDTHRONE",
+       "SBB_TREASURE_SKYCASTLE",
+       "SBB_TREASURE_CLOAKOFTHEASSASSIN"
+      ],
+      "spells": [
+       "SBB_SPELL_FARFARAWAY"
+      ],
+      "hand": []
+     }
+    },
+    "result": "draw",
+    "damage": 0
+   },
+   {
+    "round": 9,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 5,
+      "characters": [
+       "1:SBB_CHARACTER_TIM 11/5",
+       "2:SBB_CHARACTER_BLACKCAT 9/3",
+       "3:SBB_CHARACTER_WATERWRAITH 32/30 G",
+       "4:SBB_CHARACTER_NIAN,THESEATERROR 14/12",
+       "5:SBB_CHARACTER_MAGEMASTER 6/4",
+       "6:SBB_CHARACTER_TIM 8/5",
+       "7:SBB_CHARACTER_LABYRINTHMINOTAUR 12/4 G"
+      ],
+      "treasures": [
+       "SBB_TREASURE_SPINNINGWHEEL",
+       "SBB_TREASURE_POWERSTONE",
+       "SBB_TREASURE_QUESTINGPET"
+      ],
+      "spells": [
+       "SBB_SPELL_TOMEOFKNOWLEDGE"
+      ],
+      "hand": []
+     },
+     "Player10  ": {
+      "hero": "SBB_HERO_WONDERWADDLE",
+      "level": 4,
+      "characters": [
+       "1:SBB_CHARACTER_LIGHTNINGDRAGON 10/1",
+       "2:SBB_CHARACTER_THEWHITESTAG 3/3",
+       "3:SBB_CHARACTER_THEWHITESTAG 8/8 G",
+       "4:SBB_CHARACTER_MONSTAR 7/5",
+       "5:SBB_CHARACTER_RIVERWISHMERMAID 4/8",
+       "6:SBB_CHARACTER_AIMY 6/6",
+       "7:SBB_CHARACTER_TIM 8/6 G"
+      ],
+      "treasures": [
+       "SBB_TREASURE_HELMOFTHEUGLYGOSLING",
+       "SBB_TREASURE_MERLIN'SHAT",
+       "SBB_TREASURE_LOCKEDCHEST"
+      ],
+      "spells": [
+       "SBB_SPELL_SEVENDWARVES"
+      ],
+      "hand": []
+     }
+    },
+    "result": "draw",
+    "damage": 0
+   },
+   {
+    "round": 10,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 5,
+      "characters": [
+       "1:SBB_CHARACTER_TIM 17/8 G",
+       "2:SBB_CHARACTER_WATERWRAITH 44/34 G",
+       "3:SBB_CHARACTER_NIAN,THESEATERROR 18/12",
+       "5:SBB_CHARACTER_MAGEMASTER 6/4",
+       "6:SBB_CHARACTER_MAGEMASTER 6/4",
+       "7:SBB_CHARACTER_LABYRINTHMINOTAUR 12/4 G"
+      ],
+      "treasures": [
+       "SBB_TREASURE_POWERSTONE",
+       "SBB_TREASURE_QUESTINGPET",
+       "SBB_TREASURE_SUPERRUNESTONES"
+      ],
+      "spells": [
+       "SBB_SPELL_FEEDTHEKRAKEN"
+      ],
+      "hand": []
+     },
+     "Player13  ": {
+      "hero": "SBB_HERO_SKIP,THETIMESKIPPER",
+      "level": 5,
+      "characters": [
+       "1:SBB_CHARACTER_CUPID 8/14",
+       "2:SBB_CHARACTER_GINGERBREADKNIGHT 20/17",
+       "3:SBB_CHARACTER_COPYCAT 9/14",
+       "4:SBB_CHARACTER_VENGEFULGODMOTHER 12/21 G",
+       "5:SBB_CHARACTER_MEDUSA 10/7",
+       "6:SBB_CHARACTER_WOMBATSINDISGUISE 16/13",
+       "7:SBB_CHARACTER_THREEBIGPIGS 16/13"
+      ],
+      "treasures": [
+       "SBB_TREASURE_SURGINGSTONE"
+      ],
+      "spells": [
+       "SBB_SPELL_DRINKMEPOTION"
+      ],
+      "hand": []
+     }
+    },
+    "result": "loss",
+    "damage": 8
+   },
+   {
+    "round": 11,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 5,
+      "characters": [
+       "1:SBB_CHARACTER_TIM 23/8 G",
+       "2:SBB_CHARACTER_FOXTAILARCHER 14/3",
+       "3:SBB_CHARACTER_NIAN,THESEATERROR 14/12",
+       "4:SBB_CHARACTER_LABYRINTHMINOTAUR 12/4 G",
+       "5:SBB_CHARACTER_MAGEMASTER 8/6 G",
+       "6:SBB_CHARACTER_THECHUPACABRA 50/44 G"
+      ],
+      "treasures": [
+       "SBB_TREASURE_POWERSTONE",
+       "SBB_TREASURE_QUESTINGPET",
+       "SBB_TREASURE_RADIANTPRISM"
+      ],
+      "spells": [],
+      "hand": []
+     },
+     "Player8   ": {
+      "hero": "SBB_HERO_FATE",
+      "level": 6,
+      "characters": [
+       "1:SBB_CHARACTER_POLYWOGGLE 20/7 G",
+       "2:SBB_CHARACTER_TWEEDLEDEE 30/13 G",
+       "3:SBB_CHARACTER_DWARFMINER 12/17",
+       "4:SBB_CHARACTER_TWEEDLEDEE 11/4",
+       "5:SBB_CHARACTER_BABAYAGA 4/7",
+       "6:SBB_CHARACTER_DUMBLEDWARF 4/4",
+       "7:SBB_CHARACTER_GOLDENGOOSE 5/9"
+      ],
+      "treasures": [
+       "SBB_TREASURE_SKIPSPUZZLECUBE",
+       "SBB_TREASURE_RINGOFMETEORS"
+      ],
+      "spells": [
+       "SBB_SPELL_HUGIFY"
+      ],
+      "hand": []
+     }
+    },
+    "result": "loss",
+    "damage": 10
+   },
+   {
+    "round": 12,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 6,
+      "characters": [
+       "1:SBB_CHARACTER_TIM 27/8 G",
+       "2:SBB_CHARACTER_FOXTAILARCHER 16/3",
+       "3:SBB_CHARACTER_WATERWRAITH 42/38 G",
+       "4:SBB_CHARACTER_NIAN,THESEATERROR 16/12",
+       "5:SBB_CHARACTER_MAGEMASTER 10/6 G",
+       "6:SBB_CHARACTER_COURTWIZARD 17/11",
+       "7:SBB_CHARACTER_LABYRINTHMINOTAUR 14/4 G"
+      ],
+      "treasures": [
+       "SBB_TREASURE_POWERSTONE",
+       "SBB_TREASURE_QUESTINGPET",
+       "SBB_TREASURE_RADIANTPRISM"
+      ],
+      "spells": [
+       "SBB_SPELL_ROYALPOWER"
+      ],
+      "hand": []
+     },
+     "Player11  ": {
+      "hero": "SBB_HERO_POTIONMASTER",
+      "level": 6,
+      "characters": [
+       "1:SBB_CHARACTER_MONSTAR 31/23 G",
+       "2:SBB_CHARACTER_LANCELOT 26/22 G",
+       "3:SBB_CHARACTER_GOODANDEVILSISTERS 35/26",
+       "4:SBB_CHARACTER_GOODANDEVILSISTERS 35/26",
+       "5:SBB_CHARACTER_BABAYAGA 9/9",
+       "6:SBB_CHARACTER_ROBINWOOD 11/13",
+       "7:SBB_CHARACTER_MONSTERLORD 17/16"
+      ],
+      "treasures": [
+       "SBB_TREASURE_CURSEDTHRONE",
+       "SBB_TREASURE_CLOAKOFTHEASSASSIN",
+       "SBB_TREASURE_RADIANTPRISM"
+      ],
+      "spells": [],
+      "hand": []
+     }
+    },
+    "result": "loss",
+    "damage": 8
+   },
+   {
+    "round": 13,
+    "boards": {
+     "Me        ": {
+      "hero": "SBB_HERO_THECOLLECTOR",
+      "level": 6,
+      "characters": [
+       "1:SBB_CHARACTER_WORLDSERPENT 46/48 G",
+       "2:SBB_CHARACTER_TIM 29/14 G",
+       "3:SBB_CHARACTER_FOXTAILARCHER 14/9",
+       "4:SBB_CHARACTER_WATERWRAITH 44/48 G",
+       "5:SBB_CHARACTER_COURTWIZARD 15/5",
+       "6:SBB_CHARACTER_MAGEMASTER 14/6 G",
+       "7:SBB_CHARACTER_COURTWIZARD 14/4"
+      ],
+      "treasures": [
+       "SBB_TREASURE_POWERSTONE",
+       "SBB_TREASURE_RADIANTPRISM",
+       "SBB_TREASURE_SWORDOFFIREANDICE"
+      ],
+      "spells": [
+       "SBB_SPELL_TESTYOURMIGHT"
+      ],
+      "hand": [
+       "SBB_CHARACTER_LABYRINTHMINOTAUR"
+      ]
+     },
+     "Player12  ": {
+      "hero": "SBB_HERO_KINGLION",
+      "level": 6,
+      "characters": [
+       "1:SBB_CHARACTER_LANCELOT 31/38 G",
+       "2:SBB_CHARACTER_MONSTAR 52/55 G",
+       "3:SBB_CHARACTER_KINGARTHUR 42/52 G",
+       "4:SBB_CHARACTER_JULIET 33/43 G",
+       "5:SBB_CHARACTER_BABAYAGA 3/6",
+       "6:SBB_CHARACTER_RIVERWISHMERMAID 23/41 G",
+       "7:SBB_CHARACTER_ROMEO 20/26 G"
+      ],
+      "treasures": [
+       "SBB_TREASURE_SKYCASTLE",
+       "SBB_TREASURE_AMBROSIA",
+       "SBB_TREASURE_BADMOON"
+      ],
+      "spells": [],
+      "hand": []
+     }
+    },
+    "result": "loss",
+    "damage": 12
+   }
+  ],
+  "heroes-offered": [
+   "Krampus",
+   "Gwen",
+   "Evella",
+   "CelestialTiger"
+  ],
+  "result": {
+   "place": "5",
+   "placement-logged": true,
+   "mmr": "-28",
+   "hero": "CelestialTiger"
+  }
+ }
+]
