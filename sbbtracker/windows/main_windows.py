@@ -588,7 +588,7 @@ class SBBTracker(QMainWindow):
         comp.player = player
         comp.current_round = round_number
         self.overlay.update_player(index, player.health, f"{player.level}.{player.experience}", round_number, player.place,
-                                   getattr(player, "gold", None))
+                                   getattr(player, "gold", None), getattr(player, "heroid", None))
         self.update()
 
     def update_comp(self, state, round_number):

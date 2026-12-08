@@ -17,7 +17,9 @@ from PySide6.QtWidgets import (
 from sbbtracker import settings
 from sbbtracker.languages import tr
 from sbbtracker.utils import asset_utils, sbb_logic_utils
+from sbbtracker.utils.portrait_order import PortraitReader
 from sbbtracker.utils.qt_utils import open_url
+from sbbtracker.utils.sbb_window_utils import get_sbb_rect
 from sbbtracker.utils.sbb_logic_utils import round_to_xp
 from sbbtracker.windows.board_comps import BoardComp
 from sbbtracker.windows.constants import default_bg_color, default_bg_color_rgb
@@ -105,6 +107,7 @@ def screen_to_qt(x, y, dpi):
 
 class OverlayWindow(QMainWindow):
     simluation_update = Signal(str, str, str, str, str)
+    portrait_order_read = Signal(int, list)  # (the standings' generation, player indices left to right)
 
     def __init__(self, main_window):
         super().__init__()
@@ -157,6 +160,14 @@ class OverlayWindow(QMainWindow):
         self.places = list(range(0, 8))
         self.player_places = {}  # player index -> leaderboard place; the one source for self.places
         self.player_gold = {}  # player index -> gold, which breaks ties on place
+        # The order read off the game's portrait strip (portrait_order.py) settles ties on place that the log
+        # can't. It is read again on the first hover after the standings change.
+        self.player_heroes = {}  # player index -> hero name in the log
+        self.portrait_generation = 0  # bumped whenever the standings change
+        self.portrait_read_generation = -1  # the standings the last read was for
+        self.hovered_slot = -1
+        self.portrait_reader = PortraitReader()
+        self.portrait_order_read.connect(self.apply_portrait_order)
         self.base_comp_size = QSize(1020, 665)
         self.comp_widget.setVisible(False)
         self.set_transparency()
@@ -229,6 +240,9 @@ class OverlayWindow(QMainWindow):
         if self.in_brawl and self.show_comps:
             widget = self.comp_widget
             widget.setVisible(show_or_hide)
+            self.hovered_slot = index if show_or_hide else -1
+            if show_or_hide:
+                self.read_portrait_order()
             true_index = self.places[index]
             widget.change_widget(true_index)
             self.update()
@@ -240,7 +254,11 @@ class OverlayWindow(QMainWindow):
         if self.stream_overlay:
             self.stream_overlay.update_round(round_num)
 
-    def update_player(self, index, health, xp, round_num, place, gold=None):
+    def update_player(self, index, health, xp, round_num, place, gold=None, hero=None):
+        if hero and self.player_heroes.get(index) != hero:
+            self.player_heroes[index] = hero
+            if not isinstance(self, StreamerOverlayWindow):
+                self.portrait_reader.warm_up({index: hero})
         comp = self.comp_widget.get_comp(index)
         comp.current_round = round_num
         comp.update_history(xp, health)
@@ -250,7 +268,7 @@ class OverlayWindow(QMainWindow):
         if round_num == 0:
             self.hide_hero_rates()
         if self.stream_overlay:
-            self.stream_overlay.update_player(index, health, xp, round_num, place, gold)
+            self.stream_overlay.update_player(index, health, xp, round_num, place, gold, hero)
 
     def set_place(self, index, place, gold=None, propagate=True):
         try:
@@ -260,15 +278,48 @@ class OverlayWindow(QMainWindow):
         if gold is not None:  # (a health update has no gold: the last known stands)
             self.player_gold[index] = int(gold)
         self.places[:] = order_places(self.places, self.player_places, self.player_gold)
+        self.portrait_generation += 1
         if propagate and self.stream_overlay is not None:
             self.stream_overlay.set_place(index, place, gold)
 
     def reset_places(self):
         self.player_places.clear()
         self.player_gold.clear()
+        self.player_heroes.clear()
+        self.portrait_generation += 1
         self.places[:] = list(range(0, 8))
         if self.stream_overlay is not None:
             self.stream_overlay.reset_places()
+
+    def read_portrait_order(self):
+        """Read the portrait order off the game's window, once per change of the standings, in the background."""
+        if isinstance(self, StreamerOverlayWindow):
+            return  # (the main overlay reads it and passes it on)
+        generation = self.portrait_generation
+        if generation == self.portrait_read_generation or len(self.player_heroes) < 2:
+            return
+        left, top, right, bottom, _ = get_sbb_rect()
+        if right <= left:
+            return
+        if self.portrait_reader.request((left, top, right, bottom), self.player_heroes,
+                                        lambda order: self.portrait_order_read.emit(generation, order)):
+            self.portrait_read_generation = generation
+
+    def apply_portrait_order(self, generation, order):
+        if generation != self.portrait_generation:
+            return  # the standings changed while reading: the next hover reads again
+        # slots the reading wasn't sure of (None) keep the order the log gives, among the players left
+        rest = iter([index for index in self.places if index not in order])
+        read = [index if index is not None else next(rest, None) for index in order]
+        read += [index for index in rest]
+        if None in read or sorted(read) != sorted(self.places):
+            return
+        self.places[:] = read
+        if self.stream_overlay is not None:
+            self.stream_overlay.places[:] = self.places
+        if self.hovered_slot > -1 and self.comp_widget.isVisible():
+            self.comp_widget.change_widget(self.places[self.hovered_slot])
+            self.update()
 
     def update_comp(self, index, player, round_number):
         self.comp_widget.update_comp(index, player, round_number)
