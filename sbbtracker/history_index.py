@@ -34,8 +34,8 @@ Threads: SQLite connections aren't shared between threads, so each thread gets i
 Writers take SQLite's write lock for the whole of a rebuild or a match, so the start-up rebuild and a game that ends
 meanwhile can't interleave.
 
-Nothing here may block or crash the tracker: the hooks called from stats.py (`on_match_saved`, `on_match_deleted`,
-`on_history_cleared`, `on_stats_saved`) and `start_background_sync` log and swallow every error.
+Nothing here may block or crash the tracker: the hooks called from stats.py (`on_match_saved`, `on_matches_imported`,
+`on_match_deleted`, `on_history_cleared`, `on_stats_saved`) and `start_background_sync` log and swallow every error.
 """
 import hashlib
 import json
@@ -430,6 +430,22 @@ class HistoryIndex:
             raise
         self.refresh_signatures()
 
+    def add_history_rows(self, rows: Iterable[dict]):
+        """stats.csv rows that came without a match JSON: games imported from the game's record files
+        (record_import). Stored with has_details = 0."""
+        con = self._conn()
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            for row in rows:
+                session_id = str(row.get("SessionId") or "").strip()
+                if session_id:
+                    self._write_match(con, session_id, row, None, None)
+            con.execute("COMMIT")
+        except BaseException:
+            con.execute("ROLLBACK")
+            raise
+        self.refresh_signatures()
+
     def remove_match(self, session_id: str):
         con = self._conn()
         con.execute("BEGIN IMMEDIATE")
@@ -596,6 +612,14 @@ def on_match_saved(session_id, match_info, stats_row=None):
         default_index().add_match(session_id, match_info, stats_row)
     except Exception:
         logging.exception("Couldn't add the match to the history index")
+
+
+def on_matches_imported(stats_rows):
+    """Games were added to stats.csv without match files (record_import): index their rows."""
+    try:
+        default_index().add_history_rows(stats_rows)
+    except Exception:
+        logging.exception("Couldn't add the imported matches to the history index")
 
 
 def on_match_deleted(session_id):

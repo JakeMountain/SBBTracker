@@ -14,7 +14,7 @@ from queue import Empty, Queue
 
 import numpy as np
 
-from sbbtracker import graphs, log_sharing, paths, plotting, settings, stats, updater, version
+from sbbtracker import graphs, log_sharing, paths, plotting, record_import, settings, stats, updater, version
 from sbbtracker.branding import APP_TITLE
 from sbbtracker.languages import tr
 from sbbtracker.utils import hotkey
@@ -23,7 +23,7 @@ from sbbtracker.utils.sbb_logic_utils import round_to_xp
 from sbbtracker.windows.constants import default_bg_color, primary_color
 from sbbtracker.windows.overlays import BoardComp, OverlayWindow, StreamableMatchDisplay, StreamerOverlayWindow, \
     percent_text
-from sbbtracker.windows.settings_window import SettingsWindow
+from sbbtracker.windows.settings_window import ImportThread, SettingsWindow
 from sbbtracker.windows.shop_display import ShopDisplay
 
 from PySide6.QtCore import QByteArray, QEvent, QSize, QThread, QTimer, Qt, Signal
@@ -613,6 +613,13 @@ class SBBTracker(QMainWindow):
         self.github_updates.start()
         self.simulation.start()
 
+        # Games played while the tracker wasn't running, from the game's own record files (record_import)
+        self.record_import_thread = None
+        if settings.get(settings.save_stats, True):
+            self.record_import_thread = ImportThread()
+            self.record_import_thread.found.connect(self.add_imported_games)
+            self.record_import_thread.start()
+
     def get_player_index(self, player_id: str):
         """The board (0-7) showing this player, or None once all eight boards are taken: a lobby with more players
         (SBB99) used to raise an IndexError in every update for the ninth player on."""
@@ -748,6 +755,17 @@ class SBBTracker(QMainWindow):
             self.refresh_stats_views()
             if new_match and settings.get(settings.streamable_score_list):
                 self.streamable_scores.add_score(place)
+
+    def add_imported_games(self, found):
+        """Games read from the game's record files (on the UI thread: see settings_window.ImportThread)."""
+        try:
+            added = record_import.add_games(self.player_stats, found)
+        except Exception:
+            logging.exception("Couldn't add the games from the record files")
+            return []
+        if added:
+            self.refresh_stats_views()
+        return added
 
     def refresh_stats_views(self):
         """Everything that is drawn from the match history."""

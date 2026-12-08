@@ -17,7 +17,7 @@ The game's server can change any of this without warning.
 | Source | Gives | Read by | Reliability |
 |---|---|---|---|
 | `Player.log` | Game start, lobby, every player's health, gold, XP and place, your shop and hand, both boards at every fight, the fight play by play, results | `parsers/log_parser.py` | Good. Only covers the current and previous game launch |
-| `record_*.txt` | A binary record of each game, kept indefinitely | `parsers/record_parser.py` (import is **broken**) | Unknown format, partly decoded |
+| `record_*.txt` | A binary record of each game, kept indefinitely | `parsers/record_parser.py`, `record_import.py` | Results decoded for 0.74.16 (transport 0.16.9). No queue name, so some modes are guessed |
 | Window and DPI (Win32) | The game window's client rect, monitor DPI, whether it's in front | `utils/sbb_window_utils.py` | Good. Polled every 0.5 s |
 | Screen capture | The order of the hero portraits at the top of the screen | `utils/portrait_order.py` | Good when the heroes have art. It's the only source for tie order |
 | Mouse position | Which portrait is hovered | `windows/overlays.py` (`MouseDetectionPoller`) | Good. Polled every 100 ms while hovers are on |
@@ -162,17 +162,81 @@ The issue templates and README ask users to delete the `Session Ticket` line bef
 
 ## 2. Record files: `record_<guid>.txt`
 
-These sit in the same folder, one per game, and are **never deleted by the game**. Files from 2023 are still on
-disk. Each has a one-line text preamble:
+These sit in the same folder, one per game (one per `ActionConnectionInfo`, including a game left at the hero pick
+and the tutorial), and are **never deleted by the game**. Files from 2023 are still on disk. The tracker reads them to
+add games it didn't see to the match history (`record_import.py`, see below). Checked in December 2026 against 59
+files (2 from the original servers in April 2023, 57 from the revived game), with `Player-prev.log` and the tracker's
+own `stats.csv` and match files for the same games as ground truth.
+
+**Preamble.** One line of text:
 
 ```
 ClientVersion:[0.74.16]|TransportVersion:[0.16.9]|CardDatabaseVersion:[cardFile_1667806682820_set1only]
 ```
 
-followed by a binary stream of the same actions that the text log shows as `[RECV]` lines. `record_parser.py`
-partly decodes the format with `construct`, and enum values are marked "TODO: incomplete". Importing from it
-**doesn't work on the revived client**, and the button for it (Settings, Data, "Reimport Stats") is disabled. These files are the only durable per-game
-record the game keeps, so fixing that import would let the tracker recover games played while it wasn't running.
+All 59 files have exactly this line. The reader goes by the **transport version** (the network protocol's, which the
+binary layout follows) and skips files with any other one.
+
+**Body.** A stream of the same actions the text log shows as `[RECV]` lines, back to back, with no length prefix and
+no end marker (a game still being played, or one the client left, just stops). Each action is:
+
+- a 2-byte little-endian action id (the numbers below; 0x25 is the highest seen);
+- an 8-byte timestamp. **Always 0 in the revived game's files** (a counter 1, 2, 3... in the 2023 ones), so the time
+  of a game comes from the file's modification time, which is when it ended;
+- its fields: little-endian int32s, strings as an int32 count of UTF-16 code units and then UTF-16LE text, card
+  instances as a 16-byte GUID.
+
+Only three actions are read, and the reader **scans** for them rather than walking every action: most other layouts
+(cards, fx, emotes) aren't decoded, and one wrong guess would lose the rest of the file. A candidate is accepted only
+if every field is in range, its strings are well formed and another action (or the end of the file) follows it.
+
+| Id | Action | Layout |
+|---|---|---|
+| 0x01 | `ActionConnectionInfo` | strings SessionId, BuildId (`0.74.16\|Atlantis`), ServerIP, CardDatabaseVersion. The old struct in this repo didn't have the last one. On the original servers SessionId was a GUID with dashes and BuildId another GUID |
+| 0x02 | `ActionAddPlayer` | a player block |
+| 0x13 | `ActionEnterResultsPhase` | your player block, then int32s unknown (0), Placement, Dust, Rank (the MMR change, signed), Crowns, WinOfDay, unknown (0), then your final board (an int32 count and cards), not read |
+
+A **player block** is int32s Health, Gold, XP, NextLevelXP, Level, Place, Wins, Treasures; an int16 alignment (0x7FFF
+for none, 0x0C seen for Evil); the account id (32 hex digits, or `bot-N`) and the display name, as strings; a byte 1;
+the hero card's GUID; and the hero's int32 **template id**, which is the `UUID` column of `assets/CardFile.txt` (51 =
+Geppetto). It has no "you" marker; the results phase is only sent for your own player, which is how the reader tells
+which player you are. Your starting hero is the hero of your first `ActionAddPlayer`, your ending hero the one in the
+results.
+
+**What they don't say.** There is no matchmaking queue in the file, so the mode is worked out:
+
+- every other player a bot (`bot-N`): **Practice**. Note that the revived game fills ranked lobbies with a bot or two
+  when it is short of players (4 of the 31 revived-game ranked games here, all with MMR changes). Live tracking
+  calls those games Practice, because it marks a game with *any* bot, so they were left out of the history unless
+  practice games are saved;
+- more than 8 players, or a placement past 8: **SBB99** (not seen in these files);
+- an MMR change: **Ranked**;
+- anything else (8 humans, no MMR change) could be a group lobby or a ranked game that happened to change nothing,
+  and is saved with the unknown mode `-`. The three games like that here look like group lobbies (6th and 8th
+  places with no change), so they're left out when "Don't save group lobbies" is on.
+
+The tutorial (your hero is Iggy, `SBB_HERO_TUTORIALHERO`, against bots) is never imported.
+
+**Game ids.** The revived server keeps one SessionId for a whole client launch, and the tracker saves the launch's
+first game as `SessionId` and later ones as `SessionId-N` (`GameIds`, which counts ConnectionInfo lines in the log).
+A record file has only the bare SessionId, so the importer numbers the files of each SessionId by their modification
+time. On this machine 8 of the 9 games the tracker had recorded got the same id that way. In one launch the tracker's
+numbers were one higher than the files' (a ConnectionInfo without a record file, or an older tracker version), so
+duplicates are also found by result: the same starting hero, ending hero and placement, a day or less apart, in the
+same launch. A game whose id is already taken by a different game is saved as `<id>-record`.
+
+**How the import runs** (`record_import.py`). At every start, a background thread reads the first bytes of every
+record file (its SessionId, for the numbering) and the whole of each file not dealt with yet; the games are then
+added on the UI thread, against the history as it is then, each placed in date order, and `stats.csv` is saved once.
+The same rules as live tracking decide what is saved (practice, SBB99, group lobbies; nothing while "Save match
+results" is off). `record-import.json` remembers each file's outcome, so a match deleted from the history doesn't come
+back. Files of the launch the current `Player.log` holds are left to the log reader (which records them with their
+boards) and picked up after the game's next launch if it didn't. "Reimport Stats" in Settings goes through every
+file again, deleted matches included. Only results are imported: these games have no match file (boards).
+
+The first run on one machine: 59 files, 24 games added, the 9 already tracked recognized, 23 not saved (practice and
+possible group lobbies, with that machine's settings), 2 unfinished, 1 tutorial, none unreadable. Reading all 59
+files (26 MB) takes about half a second.
 
 ## 3. The screen and Windows
 
@@ -241,6 +305,7 @@ fails for an in-pool card with neither a simulator class nor an entry, with its 
 | `backups/matches_YYYY-MM-DD.zip` | A zip of every `matches/*.json`, made once a day at start-up (and by the Backup Stats button, and just before "Delete all stats"). The last 7 are kept. To restore, unzip into `matches/` |
 | `history.db` | A SQLite index of the two sources above (`sbbtracker/history_index.py`): matches, fights, boards and their units, so questions like "win rate with this unit on my board" are one query. **Derived, never the source of truth**: it is rebuilt at start-up (in the background) when it is missing, its schema version changed, or `stats.csv` or the match files no longer match the signature it was built from (sizes and mtimes). Deleting it is always safe. Matches saved before 4.21 are indexed with `board_format` 1 (log names, hero level 0), so queries can leave them out. A match file that can't be parsed is skipped and logged |
 | `matches/<game id>.json` | Per-game detail (about 35 KB): every fight's two boards plus `round`, the simulator's `sim-results`, and the fight's `result` (`win`/`loss`/`draw`, from your side) and `damage`; every player's hero, health and XP by round; placement; mode and the matchmaking `queue`; your player id and display name. Since 4.21, `"board-format": 2`: the boards are exactly the simulator's input (`sbbtracker/sim_input.py`: `SBB_` ids, tribes, hero level), so a fight can be re-simulated. Older files hold the log's card names, hero level 0 and mostly no tribes, and no results. Written atomically. Deleting the match from Match History deletes its file. Backed up daily (see below) |
+| `record-import.json` | Which of the game's record files were already imported, and what became of each (added, already in the history, not saved, unfinished...). File names and outcomes only. Deleting it makes the next start look at every record file again, which can bring back deleted matches |
 | `settings.json` | Settings, including `settings-version` for migrations |
 | `logfile.offset` | How far into `Player.log` the tracker has read (pygtail) |
 | `sbbtracker.log` | The tracker's own log. Rewritten at each start |
