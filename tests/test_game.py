@@ -189,9 +189,23 @@ class GameTest(unittest.TestCase):
         self.assertEqual(data["combat-info"][-1]["result-source"], "placement")
         self.assertEqual(data["combat-info"][-1]["result"], "loss")
 
-    def test_a_bot_game_is_practice(self):
-        [data] = match(run(game_lines(opponent_account="bot-3")))
-        self.assertEqual(data["game-mode"], stats.PRACTICE_MODE)
+    @staticmethod
+    def with_bots(lines, *bots):
+        first_round = next(i for i, line in enumerate(lines) if "[ActionEnterShopPhase]" in line)
+        return lines[:first_round] + [player(f"Bot{n}", account=f"bot-{n}") for n in bots] + lines[first_round:]
+
+    def test_all_opponents_bots_is_practice(self):
+        for matchmaker in ("8P_RANKED_Atlantis", None):
+            with self.subTest(matchmaker=matchmaker):
+                lines = self.with_bots(game_lines(matchmaker=matchmaker, opponent_account="bot-3"), 1, 2)
+                [data] = match(run(lines))
+                self.assertEqual(data["game-mode"], stats.PRACTICE_MODE)
+
+    def test_a_ranked_lobby_with_bots_is_ranked(self):
+        # the revived server fills ranked lobbies with a bot or two
+        [data] = match(run(self.with_bots(game_lines(), 1, 2)))
+        self.assertEqual(data["game-mode"], "Ranked")
+        self.assertEqual(len(data["players"]), 4)
 
     def test_no_matchmaker_is_a_group_game(self):
         [data] = match(run(game_lines(matchmaker=None)))

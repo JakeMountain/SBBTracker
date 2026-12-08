@@ -55,9 +55,11 @@ def fill_last_result(combats: list, placement, health):
             combats[-1].update({"result": "loss", "result-source": "placement"})
 
 
-def mode_of(matchmaking, bot_game: bool) -> str:
-    """The saved game mode, from the matchmaker request's mode ("SBB99", "Normal" or None)."""
-    if bot_game:
+def mode_of(matchmaking, all_bots: bool) -> str:
+    """The saved game mode, from the matchmaker request's mode ("SBB99", "Normal" or None) and whether every
+    opponent was a bot. The revived server fills ranked lobbies with a bot or two (4 of 31 ranked games on one
+    machine), so a bot in the lobby doesn't make it a practice game."""
+    if all_bots:
         return stats.PRACTICE_MODE
     if matchmaking == "SBB99":
         return "SBB99"
@@ -90,7 +92,7 @@ class Game:
         self.combats = []
         self.current_player = None
         self.round_number = 0
-        self.bot_game = False
+        self.opponent_bots = {}  # player id -> whether that opponent is a bot
         self.after_first_combat = False
         self.session_id = start.session_id if start else None
         self.build_id = start.build_id if start else None
@@ -151,8 +153,8 @@ class Game:
             out.append(Emit("update_card", (state,)))
 
     def _player_info(self, player, out):
-        if str(player.glg_id).startswith("bot-"):
-            self.bot_game = True
+        if not player.current_player:
+            self.opponent_bots[player.playerid] = str(player.glg_id).startswith("bot-")
         out.append(Emit("player_update", (player, self.round_number)))
         xp = f"{player.level}.{player.experience}"
         self.states.update_player(player.playerid, self.round_number, player.health, xp,
@@ -182,4 +184,5 @@ class Game:
         match_data["placement"] = results.place
         # a copy: the UI thread saves this while this thread keeps updating `states`
         match_data["players"] = copy.deepcopy(self.states.json_friendly())
-        match_data["game-mode"] = mode_of(self.game_mode, self.bot_game)
+        all_bots = bool(self.opponent_bots) and all(self.opponent_bots.values())
+        match_data["game-mode"] = mode_of(self.game_mode, all_bots)

@@ -77,8 +77,8 @@ Mountain23<U>=='Mountain2360'==D24E…2B82 Health:40 Gold:2 XP:0 NextLevelXP:3 L
 └ reference ┘   └ full name ┘  └ 32-hex account id ┘                                                                   └ hero<card uid> ┘
 ```
 
-The 32-hex value is a stable id for the player's account (`glg_id` in the code). Bots in practice games have ids
-of the form `bot-N`, which is how practice games are detected.
+The 32-hex value is a stable id for the player's account (`glg_id` in the code). Bots have ids of the form `bot-N`.
+A game where every opponent is a bot is a practice game. Ranked lobbies can have a bot or two as well.
 
 A **card reference** is `Name<uid>`. Name is the card's English name with spaces removed (`Hermes'Sandals`,
 `Skip,theTimeSkipper`), and the uid is 8 hex characters, unique within the game. A card keeps its uid while it
@@ -111,7 +111,7 @@ Counts are from one 5-game, 25 MB log.
 
 | Event | Count | What it carries | Used for |
 |---|---|---|---|
-| `REQUEST MATCHMAKER FOR 8P_RANKED_Atlantis` (not a RECV line) | 1/game | The queue: `8P_RANKED_…` or `100P…` (SBB99). There is none for group lobbies | Game mode. SBB99 when the queue holds `100P`, otherwise Ranked; Practice when any player is `bot-N`; Group when there is no matchmaker line. The queue itself is saved with the match (`queue`) |
+| `REQUEST MATCHMAKER FOR 8P_RANKED_Atlantis` (not a RECV line) | 1/game | The queue: `8P_RANKED_…` or `100P…` (SBB99). There is none for group lobbies | Game mode. SBB99 when the queue holds `100P`, otherwise Ranked; Practice when every opponent is `bot-N` (the revived server fills ranked lobbies with a bot or two, so one bot isn't enough; up to 4.21 it was, and those ranked games were saved as Practice); Group when there is no matchmaker line. The queue itself is saved with the match (`queue`) |
 | `ActionConnectionInfo` | 1/game | `SessionId`, `BuildId` (client version and server name), `ServerIP`, `CardDatabaseVersion` | Game start. Match id = SessionId plus `-N` for later games in the same launch (`GameIds`), because the revived server **reuses one SessionId for every game in a launch** |
 | `ActionEnterIntroPhase` | 1/game | nothing | — |
 | `ActionPresentHeroDiscover` | 1/game | The hero choices: `TheFates<uid>`, `Evella<uid>`, … | Hero pick stats on the hero selection screen |
