@@ -5,7 +5,7 @@ import json
 import os
 import re
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from enum import Enum
 from os.path import exists
 from queue import Queue
@@ -85,6 +85,7 @@ JOB_HEALTHUPDATE = "HealthUpdate"
 JOB_MATCHMAKING = "StateMatchmaking"
 JOB_CARDUPDATE = "CardUpdate"
 JOB_HERODISCOVER = "HeroDiscover"
+JOB_HINDSIGHT = "Hindsight"  # (fight boards with what the fight revealed of a hand, revealed counts)
 
 
 def process_line_wrapper(line, ifs):
@@ -636,6 +637,105 @@ class HandTracker:
                 board.append(card)
 
 
+class RevealedHands:
+    """
+    What a fight showed of an opponent's hand. The log never shows an opponent's hand, but a Time Flies that comes
+    out of it during a fight is logged when it is summoned. The card stays in the hand afterwards (the summoned one
+    is a copy), so it is assumed there for the rest of the game, until one appears on that player's board (played).
+    These are only what was seen: a copy that never came out stays unknown.
+    """
+    FROM_HAND = {'TimeFlies'}
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.known = defaultdict(Counter)  # playerid -> Counter of (content_id, golden)
+        self.fight = None  # playerid -> Counter, while a fight is on
+        self.assumed = {}  # playerid -> Counter added to this fight's board
+        self.board = None
+
+    @staticmethod
+    def _real_hand(board):
+        return any(card.zone == 'Hand' and not getattr(card, 'assumed', False) for card in board)
+
+    def start_fight(self, brawldt):
+        """Add what is known of each opponent's hand to the fight's boards (marked `assumed`)."""
+        self.fight = {playerid: Counter() for playerid in brawldt}
+        self.assumed = {}
+        self.board = brawldt
+        for playerid, board in brawldt.items():
+            if self._real_hand(board):
+                continue  # the local player's hand is known exactly
+            known = self.known[playerid]
+            for card in board:  # one on the board was probably played from the hand
+                key = (card.content_id, bool(card.is_golden))
+                if card.zone == 'Char' and key in known and known[key] > 0:
+                    known[key] -= 1
+            self.assumed[playerid] = Counter(+known)
+            board.extend(assumed_cards(playerid, self.assumed[playerid]))
+
+    def observe(self, action):
+        """During a fight: count the hand cards summoned. Returns (boards, revealed) when a fight that revealed more
+        than was assumed ends, else None."""
+        if self.fight is None:
+            return None
+        if action.task == TASK_GETROUNDGATHER:
+            if action.zone == 'Char' and action.content_id in self.FROM_HAND and action.playerid in self.fight:
+                self.fight[action.playerid][(action.content_id, bool(action.is_golden))] += 1
+            return None
+        if action.action_type == EVENT_BRAWLCOMPLETE or action.task in (TASK_GATHERIDS, TASK_GETROUND, TASK_NEWGAME):
+            return self.end_fight()
+        return None
+
+    def end_fight(self):
+        fight, board, self.fight, self.board = self.fight, self.board, None, None
+        revealed = {}
+        for playerid, seen in fight.items():
+            if playerid not in self.assumed:
+                continue  # (the local player)
+            more = seen - self.assumed[playerid]
+            if more:
+                revealed[playerid] = more
+            known = self.known[playerid]
+            for key, count in seen.items():
+                known[key] = max(known[key], count)
+        if not revealed:
+            return None
+        hindsight = {}
+        for playerid, cards in board.items():
+            cards = [card for card in cards if not getattr(card, 'assumed', False)]
+            if playerid in self.assumed:
+                cards += assumed_cards(playerid, self.assumed[playerid] | fight[playerid])
+            hindsight[playerid] = cards
+        return hindsight, revealed
+
+
+def assumed_cards(playerid, counts: Counter):
+    """Stand-ins for hand cards known only from what a fight revealed."""
+    cards = []
+    for (content_id, golden), count in sorted(counts.items()):
+        for _ in range(count):
+            card = Action(None)
+            card.task = TASK_GETROUNDGATHER
+            card.action_type = EVENT_CREATECARD
+            card.content_id = content_id
+            card.playerid = playerid
+            card.zone = 'Hand'
+            card.slot = str(len(cards))
+            card.is_golden = golden
+            card.cardattack, card.cardhealth = (4, 4) if golden else (2, 2)
+            card.cost = '4'
+            card.subtypes = None
+            card.counter = -1
+            card.card_uid = None
+            card.assumed = True
+            card.attrs = ['cardattack', 'cardhealth', 'is_golden', 'slot', 'zone', 'cost', 'subtypes', 'counter',
+                          'content_id', 'action_type']
+            cards.append(card)
+    return cards
+
+
 class GameIds:
     """
     Gives every game its own id. The revived client keeps one SessionId for a whole client launch,
@@ -710,6 +810,7 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
     last_hero_card = dict()
     last_player_info = dict()
     hands = HandTracker()
+    reveals = RevealedHands()
     first_pass = True
     game_ids = GameIds()
     seen_size = None
@@ -795,6 +896,7 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
                         updating_players = True
                         current_round = None
                         hands.reset()
+                        reveals.reset()
                         lastupdated = dict()
                         last_hero_card = dict()
                         last_player_info = dict()
@@ -804,6 +906,9 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
                     else:
                         if not inbrawl:
                             hands.observe(action)
+                            ended = reveals.observe(action)
+                            if ended is not None:
+                                queue.put(Update(JOB_HINDSIGHT, ended))
                         if not inbrawl and getattr(action, 'zone', None) == 'Hero':
                             last_hero_card[action.playerid] = action
                         elif action.task == TASK_ADDPLAYER:
@@ -841,6 +946,7 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
                         elif inbrawl and action.task != TASK_GETROUNDGATHER:
                             add_missing_heroes(brawldt, last_hero_card, last_player_info)
                             hands.add_to(brawldt)
+                            reveals.start_fight(brawldt)
                             queue.put(Update(JOB_BOARDINFO, brawldt))
                             inbrawl = False
                         elif action.task == TASK_GETROUND:

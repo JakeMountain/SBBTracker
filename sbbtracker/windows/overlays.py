@@ -903,6 +903,13 @@ class AdvSimulatorStats(MovableWidget):
     def update_chances(self, win, tie, loss, win_dmg, loss_dmg, round_num, adv_stats):
         self.adv_stats = adv_stats or self.adv_stats
 
+    def add_lines(self, lines: dict):
+        """Lines added after the odds came in (the re-run after a fight that revealed an opponent's hand)."""
+        current = {} if self.adv_stats == {'-': '-'} else dict(self.adv_stats)
+        current.update(lines)
+        self.adv_stats = current
+        self.update_labels()
+
     def update_labels(self):
         for label in self.labels:
             label.ensurePolished()  # sizes below come from the fonts: apply the style sheet's first
