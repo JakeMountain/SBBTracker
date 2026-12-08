@@ -6,7 +6,7 @@ import PySide6
 from PySide6.QtCore import QStandardPaths, QThread, Signal
 from PySide6.QtGui import QIcon, QIntValidator, Qt
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, \
-    QMessageBox, QProgressDialog, QPushButton, QScrollArea, \
+    QFileDialog, QMessageBox, QProgressDialog, QPushButton, QScrollArea, \
     QSlider, \
     QTabWidget, \
     QVBoxLayout, \
@@ -241,6 +241,8 @@ and Lunco
         general_layout.addRow(tr("Graph color palette"), self.graph_color_chooser)
         general_layout.addRow(tr("Auto Switch to Hero Select"), auto_switch_hero_select_checkbox)
         general_layout.addRow(tr("Get beta updates (test versions)"), SettingsCheckbox(settings.beta_updates))
+        general_layout.addRow(tr("Reduce motion (no animation in the fight replay)"),
+                              SettingsCheckbox(settings.reduce_motion))
         general_layout.addRow(check_for_updates_button)
 
         data_layout = QFormLayout(data_tab)
@@ -258,6 +260,13 @@ and Lunco
         data_layout.addWidget(export_button)
         data_layout.addWidget(delete_button)
         data_layout.addWidget(reimport_button)
+        open_log_button = QPushButton(tr("Open a log file…"))
+        open_log_button.setToolTip(tr("Watch the fights of any Player.log or .log.gz"))
+        open_log_button.clicked.connect(lambda: self.open_fights("Logs (*.log *.gz);;All files (*)"))
+        open_shared_button = QPushButton(tr("Open a shared fight…"))
+        open_shared_button.clicked.connect(lambda: self.open_fights("Shared fight (*.sbbfight);;All files (*)"))
+        data_layout.addWidget(open_log_button)
+        data_layout.addWidget(open_shared_button)
 
         sharing_section = SettingSection(tr("Sharing logs with the developer"))
         share_checkbox = SettingsCheckbox(settings.share_game_logs)
@@ -553,6 +562,11 @@ and Lunco
         # practice games show in Match History only while saving them is on
         self.main_window.match_history.page = 1
         self.main_window.match_history.update_history_table()
+
+    def open_fights(self, name_filter: str):
+        path, _ = QFileDialog.getOpenFileName(self, tr("Open…"), "", name_filter)
+        if path:
+            self.main_window.open_fight_file(path)
 
     def import_stats(self):
         message = tr("The game keeps a record file of every game you play. The tracker adds the games in them that "

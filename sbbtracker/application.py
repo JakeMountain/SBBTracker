@@ -131,6 +131,11 @@ def main():
     instance_lock = QLockFile(str(paths.sbbtracker_folder.joinpath("sbbtracker.lock")))
     instance_lock.setStaleLockTime(0)
     if not instance_lock.tryLock(100):
+        from sbbtracker import fight_file
+        for argument in sys.argv[1:]:  # (double-clicking a shared fight starts another tracker: hand it over)
+            if argument.lower().endswith(fight_file.SUFFIX):
+                fight_file.request_open(Path(argument).resolve())
+                break
         if not focus_running_instance():
             QMessageBox.information(None, APP_TITLE, "SBBTracker is already running.")
         sys.exit(0)
@@ -173,6 +178,10 @@ def main():
         os._exit(1)
     main_window.show()
     splash.finish(main_window)
+    for argument in sys.argv[1:]:  # (a shared fight, from double-clicking its file)
+        if argument.lower().endswith(".sbbfight"):
+            main_window.open_fight_file(argument)
+            break
     if not settings.get(settings.shown_welcome):
         QMessageBox.information(main_window, APP_TITLE, WELCOME_TEXT)
         settings.set_(settings.shown_welcome, True)

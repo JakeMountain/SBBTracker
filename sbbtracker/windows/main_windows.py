@@ -14,7 +14,7 @@ from queue import Empty, Queue
 
 import numpy as np
 
-from sbbtracker import game_logs, graphs, log_sharing, paths, plotting, record_import, settings, stats, updater, version
+from sbbtracker import fight_file, game_logs, graphs, log_sharing, paths, plotting, record_import, settings, stats, updater, version
 from sbbtracker.branding import APP_TITLE
 from sbbtracker.game import Game, YOUR_PLAYER_ID
 from sbbtracker.languages import tr
@@ -317,6 +317,10 @@ class SBBTracker(QMainWindow):
         super().__init__()
 
         self.setWindowTitle(APP_TITLE)
+        self._replay_window = None
+        self.open_requests = QTimer(self)
+        self.open_requests.timeout.connect(self.check_open_requests)
+        self.open_requests.start(1500)
         self.comps = [BoardComp(self) for _ in range(0, 8)]
         for comp in self.comps:
             comp.fit_to_size = True  # grows and shrinks with the window
@@ -361,6 +365,10 @@ class SBBTracker(QMainWindow):
         round_layout = QHBoxLayout(round_widget)
         round_layout.addWidget(self.round_indicator)
         round_layout.addWidget(self.reset_button)
+        self.replay_button = QPushButton(tr("▶ Replay"))
+        self.replay_button.setToolTip(tr("Watch the fights of this game again, step by step"))
+        self.replay_button.clicked.connect(self.open_replay_current_game)
+        round_layout.addWidget(self.replay_button)
 
         comps_widget = QWidget()
         layout = QVBoxLayout(comps_widget)
@@ -492,6 +500,42 @@ class SBBTracker(QMainWindow):
             self.record_import_thread = ImportThread()
             self.record_import_thread.found.connect(self.add_imported_games)
             self.record_import_thread.start()
+
+    def replay_window(self):
+        """The Fight Replay window (made when first asked for: it brings in the simulator)."""
+        if self._replay_window is None:
+            from sbbtracker.windows.fight_replay_window import FightReplayWindow
+            self._replay_window = FightReplayWindow()
+        self._replay_window.show()
+        self._replay_window.raise_()
+        self._replay_window.activateWindow()
+        return self._replay_window
+
+    def open_replay_game(self, game: dict):
+        """Replay the fights of a game from Match History (a row of PlayerStats.get_page_games)."""
+        from sbbtracker.windows.fight_replay_window import game_title
+        info = {'title': game_title({'mode': game.get('Mode'), 'when': str(game.get('Timestamp', ''))[:16],
+                                     'start': game.get('StartingHero'), 'end': game.get('EndingHero'),
+                                     'place': game.get('Placement')}), 'mode': game.get('Mode') or ''}
+        try:  # (the name you may choose to put on a shared fight)
+            with open(paths.matches_dir.joinpath(f"{str(game['SessionId']).strip()}.json")) as file:
+                info['display_name'] = json.load(file).get("display-name", "")
+        except (OSError, ValueError):
+            pass
+        self.replay_window().open_game(str(game['SessionId']).strip(), info)
+
+    def open_replay_current_game(self):
+        self.replay_window().open_current_game()
+
+    def open_fight_file(self, path):
+        """Open a log file or a shared fight (.sbbfight) in the fight replay."""
+        self.replay_window().open_path(path)
+
+    def check_open_requests(self):
+        """A second launch (double-clicking a .sbbfight) leaves the file to open here."""
+        path = fight_file.take_open_request()
+        if path:
+            self.open_fight_file(path)
 
     def get_player_index(self, player_id: str):
         """The board (0-7) showing this player, or None once all eight boards are taken: a lobby with more players
@@ -825,6 +869,8 @@ class SBBTracker(QMainWindow):
 
     def closeEvent(self, *args, **kwargs):
         settings.set_(settings.main_window_geometry, bytes(self.saveGeometry().toBase64()).decode("ascii"))
+        if self._replay_window is not None:
+            self._replay_window.close()  # (saves where it is)
         super(QMainWindow, self).closeEvent(*args, **kwargs)
         # Save first. The worker threads are not terminate()d: killing a thread that is running Python
         # can leave the interpreter lock held and freeze the process. application.main() ends the
@@ -844,20 +890,22 @@ class MatchHistory(QWidget):
         super().__init__()
         self.parent = parent
         self.player_stats = player_stats
-        self.match_history_table = QTableWidget(stats.stats_per_page, 5)
+        self.match_history_table = QTableWidget(stats.stats_per_page, 6)
         self.page = 1
+        self.page_games = []  # the games on the page shown, newest first
         self.display_starting_hero = 0
         self.filter_ = settings.get(settings.filter_)
         if self.filter_ not in default_dates:
             self.filter_ = tr("All Matches")
             settings.set_(settings.filter_, self.filter_)
         self.match_history_table.setHorizontalHeaderLabels([tr("Starting Hero"), tr("Ending Hero"), tr("Place"),
-                                                            tr("+/- MMR"), tr("Mode")])
+                                                            tr("+/- MMR"), tr("Mode"), tr("Replay")])
         self.match_history_table.setColumnWidth(0, 140)
         self.match_history_table.setColumnWidth(1, 140)
         self.match_history_table.setColumnWidth(2, 80)
         self.match_history_table.setColumnWidth(3, 85)
         self.match_history_table.setColumnWidth(4, 85)
+        self.match_history_table.setColumnWidth(5, 95)
         self.match_history_table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.match_history_table.verticalHeader().setSectionResizeMode(QHeaderView.Stretch)
 
@@ -865,9 +913,12 @@ class MatchHistory(QWidget):
 
         def history_menu(position):
             menu = QMenu()
+            replay_action = menu.addAction(tr("Replay fights"))
             delete_action = menu.addAction(tr("Delete"))
             action = menu.exec(self.match_history_table.mapToGlobal(position))
             item = self.match_history_table.itemAt(position)
+            if action == replay_action and item is not None:
+                self.replay_row(item.row())
             if action == delete_action and item is not None:
                 # an empty row below the last match deletes nothing (it used to delete a match further up)
                 self.player_stats.delete_entry(item.row() + (self.page - 1) * stats.stats_per_page, reverse=True)
@@ -977,11 +1028,24 @@ QTabBar::tab:right{
             self.page -= 1
         self.update_history_table()
 
+    def replay_row(self, row: int):
+        """Open the fight replay for the game in a row of the table."""
+        if 0 <= row < len(self.page_games):
+            getattr(self.parent, "open_replay_game", lambda game: None)(self.page_games[row])
+
     def update_history_table(self):
         # deleting matches can leave this page past the last one
         self.page = max(1, min(self.page, self.player_stats.get_num_pages()))
         history = self.player_stats.get_page(self.page)
         update_table(self.match_history_table, history)
+        self.page_games = self.player_stats.get_page_games(self.page)
+        for row in range(stats.stats_per_page):  # (a Replay button for each game; none in the empty rows)
+            if row < len(self.page_games):
+                button = QPushButton(tr("▶ Replay"))
+                button.clicked.connect(lambda _=False, row=row: self.replay_row(row))
+                self.match_history_table.setCellWidget(row, 5, button)
+            else:
+                self.match_history_table.removeCellWidget(row, 5)
         start_num = (self.page - 1) * stats.stats_per_page + 1
         self.match_history_table.setVerticalHeaderLabels([str(i) for i in range(start_num,
                                                                                 start_num + stats.stats_per_page + 1)])

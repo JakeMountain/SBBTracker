@@ -20,6 +20,14 @@ from sbbtracker.parsers import log_parser
 # --- the report --------------------------------------------------------------------------------------------------
 
 
+def simulator_version() -> str:
+    try:
+        from importlib.metadata import version as installed
+        return installed('sbbbattlesim')
+    except Exception:
+        return 'unknown'
+
+
 def _chars(chars: list) -> str:
     return ', '.join(f"{c.slot}: {c.name}{' (golden)' if c.golden else ''} {c.attack}/{c.health}"
                      f"{'' if c.alive else ' (dead)'}" for c in chars) or 'nothing'
@@ -41,7 +49,7 @@ def report_text(detail: DetailedReplay, step: int, note: str = '') -> str:
               'diverged': f'the simulator first differs at step {replay.divergence.step} '
                           f'({replay.divergence.aspect})' if replay.divergence else 'diverged',
               'skipped': f'not replayed ({replay.reason})'}[replay.status]
-    out = [f'SBBTracker fight report (tracker {version.__version__})',
+    out = [f'SBBTracker fight report (tracker {version.__version__}, simulator {simulator_version()})',
            f'Fight: round {fight.round}, result in the log: {result}, damage {fight.damage}',
            f'Replay: {status}', '',
            'Boards at the start of the fight']

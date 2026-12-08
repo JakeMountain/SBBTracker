@@ -62,8 +62,24 @@ def find_game_log(game_id: str, matches_dir: Optional[Path] = None, logs: Option
     for log in logs if logs is not None else [paths.logfile, paths.logfile.with_name("Player-prev.log")]:
         try:
             text = filtered(log_sharing.game_log(game_id, Path(log)))
-        except OSError:
+        except (OSError, ValueError):  # (no such file, or not a game id)
             continue
         if text:
             return text
+    return None
+
+
+def latest_game_text(logs: Optional[list] = None) -> Optional[str]:
+    """The filtered text of the newest game in Player.log (or Player-prev.log): the game in progress, for the fight
+    replay of a game that hasn't ended (and so has no saved log yet). None if neither has a game."""
+    for log in logs if logs is not None else [paths.logfile, paths.logfile.with_name("Player-prev.log")]:
+        try:
+            data = Path(log).read_bytes()
+        except OSError:
+            continue
+        start = data.rfind(b"[RECV] @0 [ActionConnectionInfo]")
+        if start != -1:
+            text = filtered(log_sharing.redact(data[start:].decode("utf-8", errors="replace")))
+            if text:
+                return text
     return None
