@@ -97,9 +97,10 @@ tracker's tests point `APPDATA` at a temporary folder, so they never touch your 
 ## Building a release
 Releases are built by GitHub Actions, so anyone with push rights can make one:
 
-1. On `main`, run `./scripts/release.sh patch` (or `minor` / `major`) in Git Bash. It tests, bumps the version in
-   `sbbtracker/version.py` (the only place it lives; `bumpversion` commits and tags it) and pushes the tag. Or do
-   that by hand: edit the version, commit, `git tag v<version>`, `git push --follow-tags`.
+1. Run `./scripts/release.sh patch` (or `minor` / `major`) in Git Bash. It tests, bumps the version in
+   `sbbtracker/version.py` (the only place it lives) on a branch and opens a PR. Merge it (`main` only takes PRs).
+   Then tag the merge commit on `main`: `./scripts/release.sh tag` (or `git tag v<version> <sha>` and
+   `git push origin v<version>`). Only repo admins can create `v*` tags.
 2. The `Release` workflow tests, builds `SBBTracker_installer.exe` and `SBBTracker-v<version>-portable.zip`, and
    creates a **draft** release for the tag. It fails if the tag isn't `v` + the version in `version.py`.
 3. Open the draft on GitHub, write the notes, and publish.
