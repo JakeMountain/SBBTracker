@@ -88,12 +88,14 @@ class FightReplayTest(unittest.TestCase):
         self.assertEqual(replay.divergence.logged[1] + 1, replay.divergence.simulated[1])
 
     def test_a_card_bug_is_found_at_its_step(self):
-        """Fight 9: Robin Wood's and Ugly Gosling Helm's start-of-brawl buffs land the other way round in the
-        simulator (it does the Helm first), so step 0 already differs on the two Friendly Spirits. Once the simulator
-        orders them right, this fight replays cleanly: then pick another known bug, or drop this test."""
-        d = self.replays[9].divergence
-        self.assertEqual((d.step, d.aspect, d.cards), (0, 'stats', ['SBB_CHARACTER_FRIENDLYGHOST']))
-        self.assertEqual(set(d.causes), {'SBB_CHARACTER_ROBINWOOD', 'SBB_TREASURE_HELMOFTHEUGLYGOSLING'})
+        """Fight 21: a Shoulder Faeries that comes out of Wombats in Disguise mid-fight is 35/14 in the log, and
+        16/14 in the simulator (it takes the strongest Evil's attack and drops the Wombats' buff). The replay
+        pins that at step 8, on the Faeries. Once the simulator gets it right this fight replays cleanly: then pick
+        another known bug, or drop this test."""
+        d = self.replays[21].divergence
+        self.assertEqual((d.step, d.aspect, d.cards), (8, 'stats', ['SBB_CHARACTER_GOODANDEVILSISTERS']))
+        self.assertIn('Shoulder Faeries', d.logged[0])
+        self.assertIn('35/14', d.logged[0])
 
 
 class ScriptedRandomTest(unittest.TestCase):
