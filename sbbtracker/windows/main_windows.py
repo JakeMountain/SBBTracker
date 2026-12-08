@@ -9,7 +9,7 @@ import sys
 import threading
 import time
 import uuid
-from collections import namedtuple
+from collections import Counter, namedtuple
 from datetime import date
 from pathlib import Path
 from queue import Empty, Queue
@@ -131,9 +131,35 @@ if not api_id:
 SimulationResults = namedtuple("SimulationResults", ["results", "adv_stats"])
 
 
+def revealed_text(revealed: dict) -> str:
+    """'Time Flies x2' for {playerid: Counter({('TimeFlies', golden): 2})}."""
+    counts = Counter()
+    for cards in revealed.values():
+        for (content_id, golden), count in cards.items():
+            counts[("Golden " if golden else "") + asset_utils.get_card_name(content_id)] += count
+    return ", ".join(f"{name} x{count}" for name, count in sorted(counts.items()))
+
+
+def hand_notes(board, from_stated, playerid) -> dict:
+    """Lines for the advanced stats panel about what the odds assume of an opponent's hand."""
+    notes = {}
+    assumed = {}
+    for player_id, cards in board.items():
+        found = Counter((card.content_id, bool(card.is_golden)) for card in cards if getattr(card, "assumed", False))
+        if found:
+            assumed[player_id] = found
+    if assumed:
+        notes[tr("Assumed in their hand")] = revealed_text(assumed)
+    for player_id, data in from_stated.items():
+        if player_id != playerid and data.get('hero') == 'SBB_HERO_MORDRED' and not data.get('hand'):
+            notes[tr("Mordred's hand")] = tr("unknown")
+    return notes
+
+
 class SimulationThread(QThread):
     end_simulation = Signal(float, float, float, float, float, int, dict)
     summary_ready = Signal(int, dict)  # round, summarize_simulation() result: saved with the match
+    hindsight_ready = Signal(int, dict, str)  # round, summary, what the fight revealed: the odds re-run after it
     error_simulation = Signal(str, int)
 
     def __init__(self, comp_queue):
@@ -158,28 +184,31 @@ class SimulationThread(QThread):
                 logging.exception("Error preparing a simulation")
                 self.error_simulation.emit(tr("Error in simulation!"), job[4])
 
-    def simulate_board(self, board, playerid, num_simulations, num_threads, round_number, healths=None):
+    def simulate_board(self, board, playerid, num_simulations, num_threads, round_number, healths=None,
+                       revealed=None):
+        """`revealed`: for the re-run after a fight that showed cards from an opponent's hand (their counts)."""
         simulation_stats = None
+        # (a failed re-run after a fight mustn't replace the fight's odds with an error)
+        emit_error = self.error_simulation.emit if revealed is None else (lambda *args: None)
 
         if playerid is None:
             playerid = settings.get(settings.player_id)
         simulator_board = asset_utils.replace_template_ids(board)
         from_stated = from_state(simulator_board)
+        notes = hand_notes(board, from_stated, playerid)
 
-        if any(from_stated[player_id].get('hero') == 'SBB_HERO_MORDRED' for player_id in from_stated):
-            self.error_simulation.emit(tr("Mordred not supported"), round_number)
-        elif all([from_stated[player_id]['level'] != 0 for player_id in from_stated]):
+        if all([from_stated[player_id]['level'] != 0 for player_id in from_stated]):
             try:
                 simulation_stats = self.simulate(from_stated, num_threads, max(1, int(num_simulations / num_threads)))
             except SBBBSCrocException:
-                self.error_simulation.emit(tr("Captain Croc not supported"), round_number)
+                emit_error(tr("Captain Croc not supported"), round_number)
             except concurrent.futures.TimeoutError:
-                self.error_simulation.emit(tr("Simulation timed out!"), round_number)
+                emit_error(tr("Simulation timed out!"), round_number)
             except Exception:
                 logging.exception("Error in simulation!")
                 with open(paths.sbbtracker_folder.joinpath("error_board.json"), "w") as file:
                     json.dump(from_stated, file, default=lambda o: o.__dict__)
-                self.error_simulation.emit(tr("Error in simulation!"), round_number)
+                emit_error(tr("Error in simulation!"), round_number)
 
             logging.debug(from_stated)
 
@@ -190,14 +219,17 @@ class SimulationThread(QThread):
                     adv_stats[tr("Lethal for you")] = percent_text(summary['lethal-win-percent'])
                 if "lethal-loss-percent" in summary:
                     adv_stats[tr("Lethal against you")] = percent_text(summary['lethal-loss-percent'])
+                adv_stats.update(notes)
                 adv_stats.update(simulation_stats.adv_stats.get(playerid) or {})
-                if self.comp_queue.empty():  # otherwise a newer board is waiting and these odds are stale
+                if revealed is not None:
+                    self.hindsight_ready.emit(round_number, summary, revealed_text(revealed))
+                elif self.comp_queue.empty():  # otherwise a newer board is waiting and these odds are stale
                     self.summary_ready.emit(round_number, summary)
                     self.end_simulation.emit(summary["win-percent"], summary["tie-percent"],
                                              summary["loss-percent"], summary["win-dmg"], summary["loss-dmg"],
                                              round_number, adv_stats)
         else:
-            self.error_simulation.emit(tr("Couldn't get player id (try reattaching)"), round_number)
+            emit_error(tr("Couldn't get player id (try reattaching)"), round_number)
 
     def simulate(self, sim_data, threads, per_thread, timeout=60):
         """Run the fights on a process pool that lives as long as the tracker. Starting a pool (and importing
@@ -248,6 +280,7 @@ class LogThread(QThread):
     update_card = Signal(object)
     end_combat = Signal(bool)
     hero_discover = Signal(list)
+    hindsight = Signal(object, object, int)  # boards with what the fight revealed of a hand, revealed, round
 
     def run(self):
         queue = Queue()
@@ -312,6 +345,9 @@ class LogThread(QThread):
                         self.end_combat.emit(False)
                     if not after_first_combat:
                         after_first_combat = True
+                elif job == log_parser.JOB_HINDSIGHT:
+                    boards, revealed = state
+                    self.hindsight.emit(boards, revealed, round_number)
                 elif job == log_parser.JOB_BOARDINFO:
                     self.comp_update.emit(state, round_number)
 
@@ -493,6 +529,7 @@ class SBBTracker(QMainWindow):
         self.log_updates.end_combat.connect(self.end_combat)
         self.log_updates.update_card.connect(self.shop_display.update_card)
         self.log_updates.hero_discover.connect(self.update_hero_discover)
+        self.log_updates.hindsight.connect(self.simulate_hindsight)
 
         self.board_queue = Queue()
         self.simulation = SimulationThread(self.board_queue)
@@ -501,6 +538,7 @@ class SBBTracker(QMainWindow):
         self.simulation.end_simulation.connect(self.overlay.adv_simulation_stats.update_chances)
         self.simulation.end_simulation.connect(self.streamer_overlay.adv_simulation_stats.update_chances)
         self.simulation.summary_ready.connect(self.end_simulation)
+        self.simulation.hindsight_ready.connect(self.end_hindsight)
         self.simulation.error_simulation.connect(self.overlay.simulation_stats.show_error)
         self.simulation.error_simulation.connect(self.streamer_overlay.simulation_stats.show_error)
         self.simulation.error_simulation.connect(self.simulation_error)
@@ -692,6 +730,22 @@ class SBBTracker(QMainWindow):
 
     def end_simulation(self, round_num, summary):
         self.sim_results[round_num] = summary
+
+    def simulate_hindsight(self, boards, revealed, round_number):
+        """The fight showed cards from an opponent's hand that the odds didn't know: work them out again."""
+        if settings.get(settings.enable_sim):
+            current_player_id = self.current_player.playerid if self.current_player else None
+            self.board_queue.put((boards, current_player_id, settings.get(settings.number_simulations, 1000),
+                                  settings.get(settings.number_threads, 3), round_number, None, revealed))
+
+    def end_hindsight(self, round_num, summary, revealed):
+        before = self.sim_results.get(round_num) or {}
+        self.sim_results.setdefault(round_num, {})["hindsight"] = dict(summary, revealed=revealed)
+        lines = {tr("Revealed in their hand"): revealed,
+                 tr("Win with it"): f"{percent_text(before['win-percent'])} > {percent_text(summary['win-percent'])}"
+                 if 'win-percent' in before else percent_text(summary['win-percent'])}
+        for overlay in (self.overlay, self.streamer_overlay):
+            overlay.adv_simulation_stats.add_lines(lines)
 
     def simulation_error(self, error, round_num):
         self.sim_results[round_num] = {"error": error}
