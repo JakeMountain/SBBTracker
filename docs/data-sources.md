@@ -84,8 +84,9 @@ BravePrincess<779bfea4> BlackSoap5<x>:Char[0] 20/0(-10) Subtypes:Good,Royal,Mons
 
 - **Zone and slot:** `Shop`, `Hand`, `Char` (board slots 0-6: 0-3 front, 4-6 back), `Treasure` (0-2), `Spell`, `Hero`,
   and `NONE`.
-- **Stats:** attack/health. During a fight, health can carry the damage taken, as in `20/0(-10)`. The parser
-  can't read that, but it only happens in mid-fight updates, which the tracker ignores.
+- **Stats:** attack/health. During a fight, health can carry the damage taken, as in `20/0(-10)`: the health
+  shown is what's left, and the bracket the damage taken so far. The log parser can't read that, but it only
+  happens in mid-fight updates, which the tracker ignores. The fight replay reads it (see below).
 - **`Cost:`** is the card's cost.
 - **`Subtypes:`** (tribes) appear **only when they differ from the card's printed tribes**, for example a unit made
   a Monster. Otherwise the tracker takes the tribes from `CardFile.txt`.
@@ -108,21 +109,22 @@ Counts are from one 5-game, 25 MB log.
 | `ActionEnterShopPhase` | 1/round | Your player block, your next opponent, `Round:N` | Round number |
 | `ActionEnterBrawlPhase` | 1/round | Both fighters' full blocks | Start of a fight: the next `CreateCard` lines are the two boards. Each fighter's `Level:` here is the hero level the simulator uses |
 | `ActionCreateCard` | many | A card appearing. At fight start, every card of both boards (characters, treasures, the spell cast that turn, the opponent's hero) | **Fight boards** for the board view and the simulator. In the shop phase, your shop and hand |
-| `ActionUpdateCard` | many | A card's new stats, zone or slot | Your shop (debug window); your hand (Time Flies) |
+| `ActionUpdateCard` | many | A card's new stats, zone or slot | Your shop (debug window); your hand (Time Flies); fight replay |
 | `ActionMoveCard` | | `Name<uid> --> Zone[slot]` | Your hand |
 | `ActionRemoveCard` | | `Name<uid>` | Your hand |
-| `ActionAttack` | per attack | `Attacker<uid> --> Melee!0 --> Defender<uid>` (`Ranged!0` for ranged) | Not read |
-| `ActionDealDamage` | per hit | `Source<uid> --> N --> Target<uid>`. Damage from a treasure is credited to its owner's hero | Not read |
-| `ActionDeath` | per death | `Name<uid>` | Not read |
-| `ActionCastSpell` | | `Spell<uid> --> Target<uid>` or `NONE<00000000>` | Not read |
-| `ActionTransformCard` | | `Name<uid>` | Not read |
+| `ActionAttack` | per attack | `Attacker<uid> --> Melee!0 --> Defender<uid>` (`Ranged!0` for ranged) | Fight replay only |
+| `ActionDealDamage` | per hit | `Source<uid> --> N --> Target<uid>`. Damage from a treasure is credited to its owner's hero | Fight replay only |
+| `ActionDeath` | per death | `Name<uid>` | Fight replay only |
+| `ActionCastSpell` | | `Spell<uid> --> Target<uid>` or `NONE<00000000>`. Seen in the shop; spells in a fight show as `PlayFX` | Fight replay only |
+| `ActionTransformCard` | | `Name<uid>`. Seen in the shop (triples, Lonely Prince); in a fight a transform is a `RemoveCard` and a `CreateCard` | Not read |
 | `ActionBrawlComplete` | 1/fight, the last one included | `Winner<x> --> damage --> Loser<U>`, or `<?> --> Draw:0 --> <?>` | The fight's result (`JOB_FIGHTRESULT`), saved with the fight since 4.21; also revealed-hand bookkeeping |
 | `ActionEnterResultsPhase` | 1/game | Your final block plus `Placement:`, `Rank:` (MMR change), `Dust:`, `Crowns:`, `WinOfDay:`, and your **final board** in `{…}` | End of game: placement and MMR |
 | `ActionModifyGold` | | `Mountain23<U> $-2` | Marks the end of the post-fight player updates |
 | `ActionUpdateTurnTimer` | | `Enabled:True Sec:36 TimeStamp:…` | Re-arms player updates |
 | `ActionModifyXP`, `ActionModifyLevel`, `ActionModifyNextLevelXP` | | Per-player XP and level changes | Ignored. The player blocks carry the totals |
 | `ActionPresentDiscover` | | Treasure or card choices, shown as `UNKNOWN<uid>` | Ignored. They are hidden in the log |
-| `ActionRoll`, `ActionUpdateLocked`, `ActionPlayFX`, `ActionPlayVO`, `ActionEmote`, `ActionUpdateEmotes`, `ActionShopkeeperText` | | Cosmetic | Not read |
+| `ActionPlayFX` | | `FX_NAME Source<uid> --> Target<uid>[,Target<uid>…]`: an effect's animation, from the card that did it | Fight replay only |
+| `ActionRoll`, `ActionUpdateLocked`, `ActionPlayVO`, `ActionEmote`, `ActionUpdateEmotes`, `ActionShopkeeperText` | | Cosmetic | Not read |
 
 **How a fight board is gathered:** after `ActionEnterBrawlPhase`, every `ActionCreateCard` is added to one of the two
 boards. The first event of any other kind ends the board, except `ShopkeeperText`, `PlayVO`, `Emote` and
@@ -133,6 +135,32 @@ sends mid-board would cut every board short. Since 4.21 a board without a hero i
 
 `ActionSummonCharacter`, `ActionSlayTrigger` and `ActionDeathTrigger` are named in the parser, but none appeared
 in 0.74.16 logs. Summons arrive as `ActionCreateCard` during the fight.
+
+### The fight, play by play
+
+Between a fight's boards and its `ActionBrawlComplete`, the log has every step of the fight. The tracker itself only
+uses the boards and the result; `tools/fight_replay.py` (`sbbtracker/fight_replay.py`) reads the rest to replay the
+fight through the simulator. What it relies on, checked on 0.74.16 logs:
+
+- **Attacks:** one `ActionAttack` per attack, in order, followed by the two hits (`ActionDealDamage`, the attacker's
+  first; a ranged attack has no hit back) and the deaths. A hit for 0 is logged too. An attack out of turn (Court
+  Wizard, Lightning Dragon's start-of-brawl attack) has `PlayFX FX_GENERIC_ATTACK_EXTRA Attacker --> Attacker` just
+  before it.
+- **Before an attack:** effects that happen when an attack is declared come before its `ActionAttack` line: Rotten
+  Appletree's hit on the attacker, and Medusa's Statue, which already is the defender in the `ActionAttack` line.
+- **Summons and transforms:** a character that appears during a fight is an `ActionCreateCard` with a **new uid**,
+  in its player's `Char[slot]`, with its stats. A transform (Medusa, Pigomorph) is an `ActionRemoveCard` of the old
+  card and an `ActionCreateCard` in the same slot; `ActionTransformCard` isn't used in fights. A spell cast during the
+  fight at random (Monster Book) is an `ActionCreateCard` of the spell.
+- **Stat changes:** an `ActionUpdateCard` with the new stats (see the line format above), usually after a `PlayFX`
+  from the card that caused it. Damage isn't followed by an update: the replay subtracts each `ActionDealDamage`.
+- **Who did what:** `ActionPlayFX` names the card behind an effect and its target(s). A random pick (Wretched Mummy,
+  Ancient Sarcophagus, Jack's Jumping Beans, a spell's target) is an effect with a single target; an effect on
+  several targets at once (Falling Stars, Earthquake) lists them all, separated by commas. Damage from treasures and
+  spells is credited to the owner's hero in `ActionDealDamage`, but the `PlayFX` before it names the treasure or spell.
+- **Deaths:** `ActionDeath` for each character that dies, before its Last Breath effects.
+- **The end:** `ActionBrawlComplete`, then the damage to the loser's hero (an `ActionDealDamage` from the winner's
+  hero), which belongs to no fight step.
 
 ### What the log does *not* give
 
