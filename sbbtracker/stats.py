@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 from construct import GreedyRange
 
+from sbbtracker import history_index
 from sbbtracker.utils import asset_utils
 from sbbtracker.parsers import log_parser
 import sbbtracker.paths as paths
@@ -217,6 +218,7 @@ class PlayerStats:
                 df = pd.read_csv(file)
             if set(stats_columns).issubset(df.columns):
                 os.replace(temp_name, statsfile)
+                history_index.on_stats_saved()
         except:
             logging.exception("Couldn't save stats correctly")
         finally:
@@ -227,6 +229,7 @@ class PlayerStats:
                     pass
 
     def delete(self):
+        history_index.on_history_cleared(self.df['SessionId'].tolist())  # backs up, then deletes the match files
         self.df = pd.DataFrame(columns=stats_columns)
 
     def history(self):
@@ -389,8 +392,10 @@ class PlayerStats:
         index = len(history.index) - row - 1 if reverse else row
         if not 0 <= index < len(history.index):
             return  # an empty row of the table: a negative index would delete a match from the other end
+        session_id = self.df.loc[history.index[index], 'SessionId']
         # renumbered: the All Hero Challenge reads a match's number in the history from its row label
         self.df = self.df.drop(history.index[index]).reset_index(drop=True)
+        history_index.on_match_deleted(session_id)  # its match file and index entry go too
 
     def import_matches(self, progress_handler=None):
         save_dir = paths.sbb_root
@@ -418,6 +423,8 @@ class PlayerStats:
         finally:
             if os.path.exists(temp_name):
                 os.remove(temp_name)
+        rows = self.df[self.df['SessionId'] == session_id]
+        history_index.on_match_saved(session_id, match_info, rows.iloc[-1].to_dict() if len(rows) else None)
 
 
 def extract_endgame_stats_from_record_file(filename):

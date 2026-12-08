@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QFrame, QHBoxLa
     QVBoxLayout, \
     QWidget
 
-from sbbtracker import graphs, languages, log_sharing, settings, stats, version
+from sbbtracker import graphs, languages, log_sharing, match_backup, settings, stats, version
 from sbbtracker.branding import APP_TITLE
 from sbbtracker.languages import tr
 from sbbtracker.utils import asset_utils, hotkey
@@ -615,6 +615,10 @@ The importer may take a long time to complete. Please be patient.
 
     def backup(self):
         stats.backup_stats(force=True)
+        try:
+            match_backup.backup_matches(force=True)
+        except Exception:
+            pass  # logged there
         self.last_backed_up.setText(tr("Last backup date") + f": {stats.most_recent_backup_date()}")
 
     def handle_import_progress(self, num, totalsize):
