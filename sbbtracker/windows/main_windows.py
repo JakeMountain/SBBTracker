@@ -27,10 +27,11 @@ from sbbtracker.windows.overlays import BoardComp, OverlayWindow, StreamableMatc
 from sbbtracker.windows.overlay_state import OverlayState
 from sbbtracker.windows.settings_window import ImportThread, SettingsWindow
 from sbbtracker.windows.shop_display import ShopDisplay
+from sbbtracker.windows.luck_tab import LuckTab
 from sbbtracker.windows.unit_stats_tab import StatsFilters, UnitStatsTab
 
 from PySide6.QtCore import QByteArray, QEvent, QSize, QThread, QTimer, Qt, Signal
-from PySide6.QtGui import QAction, QFont, QIcon, QPixmap
+from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication,
     QComboBox, QDialog, QFileDialog, QHBoxLayout,
@@ -51,6 +52,7 @@ from sbbtracker import sim_input
 from sbbbattlesim.simulate import simulate_brawl
 from sbbbattlesim.stats import finalize_adv_stats
 from sbbtracker.utils.sim_worker import watch_parent
+from sbbtracker import history_index, luck
 from sbbtracker.utils.sim_summary import summarize_simulation
 from sbbbattlesim.exceptions import SBBBSCrocException
 from sbbtracker.utils.sbb_window_utils import SBBWindowCheckThread
@@ -295,6 +297,7 @@ class LogThread(QThread):
     end_combat = Signal(bool)
     hero_discover = Signal(list)
     hindsight = Signal(object, object, int)  # boards with what the fight revealed of a hand, revealed, round
+    fight_result = Signal(int, str, int)  # round, "win" / "loss" / "draw", the damage: for the luck meter
 
     def run(self):
         queue = Queue()
@@ -329,6 +332,8 @@ class SBBTracker(QMainWindow):
         self.most_recent_combat = None
         self.matchmaking_mode = None
         self.sim_results = {}
+        self.fight_results = {}  # round -> (result, damage) of this game's fights
+        self.game_luck = {}  # round -> luck.FightLuck of this game's fights so far
         self.shop_display = ShopDisplay()
         if settings.get(settings.show_id_window):
             self.shop_display.show()
@@ -373,6 +378,9 @@ class SBBTracker(QMainWindow):
         self.unit_stats_tab = UnitStatsTab(
             self, StatsFilters(default_dates, mode_filters, all_modes, get_date_range, get_mode_filter),
             lambda: stats.session_games)
+        self.luck_tab = LuckTab(
+            self, StatsFilters(default_dates, mode_filters, all_modes, get_date_range, get_mode_filter),
+            lambda: stats.session_games, self.last_game_id, lambda: list(self.game_luck.values()))
         self.hero_selection = HeroSelection(self)
         self.around_the_world = AroundTheWorld(self, self.player_stats)
 
@@ -382,11 +390,15 @@ class SBBTracker(QMainWindow):
         main_tabs.addTab(self.live_graphs, tr("Live Graphs"))
         main_tabs.addTab(self.match_history, tr("Match History"))
         main_tabs.addTab(self.unit_stats_tab, tr("Units"))
+        main_tabs.addTab(self.luck_tab, tr("Luck"))
         main_tabs.addTab(self.stats_graph, tr("Stats Graphs"))
         main_tabs.addTab(self.around_the_world, tr("All Hero Challenge"))
 
 
         self.main_tabs = main_tabs
+        self.luck_tab_index = main_tabs.indexOf(self.luck_tab)
+        main_tabs.setTabVisible(self.luck_tab_index, bool(settings.get(settings.luck_meter)))
+        self.match_history.show_luck_column(bool(settings.get(settings.luck_meter)))
 
         toolbar = QToolBar(self)
         toolbar.setMinimumHeight(40)
@@ -459,6 +471,7 @@ class SBBTracker(QMainWindow):
         self.log_updates.update_card.connect(self.shop_display.update_card)
         self.log_updates.hero_discover.connect(self.update_hero_discover)
         self.log_updates.hindsight.connect(self.simulate_hindsight)
+        self.log_updates.fight_result.connect(self.fight_result_seen)
 
         self.board_queue = Queue()
         self.simulation = SimulationThread(self.board_queue)
@@ -506,6 +519,8 @@ class SBBTracker(QMainWindow):
         self.matchmaking_mode = matchmaking
         self.player_ids.clear()
         self.sim_results.clear()
+        self.fight_results.clear()
+        self.game_luck.clear()
         self.shop_display.clear()
         self.overlay_state.new_game(settings.get(settings.enable_turn_display))
         for index in range(0, 8):
@@ -629,10 +644,11 @@ class SBBTracker(QMainWindow):
         self.around_the_world.update_tables()
         self.stats_graph.update_graph()
         self.unit_stats_tab.mark_stale()
+        self.luck_tab.mark_stale()
 
     def stats_filters_changed(self, source):
-        """The date or mode filter was changed on one stats tab: the other follows (they share the saved setting)."""
-        for view in (self.match_history, self.unit_stats_tab):
+        """The date or mode filter was changed on one stats tab: the others follow (they share the saved setting)."""
+        for view in (self.match_history, self.unit_stats_tab, self.luck_tab):
             if view is not source:
                 view.reload_filters()
 
@@ -653,6 +669,48 @@ class SBBTracker(QMainWindow):
 
     def end_simulation(self, round_num, summary):
         self.sim_results[round_num] = summary
+        self.update_luck(round_num)
+
+    def fight_result_seen(self, round_num, result, damage):
+        self.fight_results[round_num] = (result, damage)
+        self.update_luck(round_num)
+
+    def update_luck(self, round_num):
+        """Rank the fight just played among the simulator's results, once it has both (they arrive in either order):
+        the overlay line, and the Luck tab's live card."""
+        if not settings.get(settings.luck_meter) or round_num in self.game_luck:
+            return
+        result = self.fight_results.get(round_num)
+        sim = self.sim_results.get(round_num)
+        if result is None or sim is None:
+            return
+        try:
+            fight = luck.fight_luck(sim, *result)
+        except Exception:
+            logging.exception("Couldn't work out the luck of a fight")
+            return
+        if fight is None:
+            return
+        self.game_luck[round_num] = fight
+        game = luck.aggregate(self.game_luck.values())
+        self.overlay_state.show_luck(fight.luck, game.mean)
+        self.luck_tab.live_updated()
+
+    def last_game_id(self):
+        """The newest game in the history (the Luck tab's "this game" when none is being played)."""
+        try:
+            ids = self.player_stats.history()['SessionId']
+            return str(ids.iloc[-1]).strip() if len(ids) else None
+        except Exception:
+            return None
+
+    def luck_meter_changed(self):
+        """The setting was switched: show or hide the Luck tab, the Match History column and the overlay line."""
+        on = bool(settings.get(settings.luck_meter))
+        self.main_tabs.setTabVisible(self.luck_tab_index, on)
+        self.match_history.show_luck_column(on)
+        if not on:
+            self.overlay_state.clear_luck()
 
     def simulate_hindsight(self, boards, revealed, round_number):
         """The fight showed cards from an opponent's hand that the odds didn't know: work them out again."""
@@ -842,7 +900,7 @@ class MatchHistory(QWidget):
         super().__init__()
         self.parent = parent
         self.player_stats = player_stats
-        self.match_history_table = QTableWidget(stats.stats_per_page, 5)
+        self.match_history_table = QTableWidget(stats.stats_per_page, 6)  # (the last is Luck: show_luck_column)
         self.page = 1
         self.display_starting_hero = 0
         self.filter_ = settings.get(settings.filter_)
@@ -850,12 +908,13 @@ class MatchHistory(QWidget):
             self.filter_ = tr("All Matches")
             settings.set_(settings.filter_, self.filter_)
         self.match_history_table.setHorizontalHeaderLabels([tr("Starting Hero"), tr("Ending Hero"), tr("Place"),
-                                                            tr("+/- MMR"), tr("Mode")])
+                                                            tr("+/- MMR"), tr("Mode"), tr("Luck")])
         self.match_history_table.setColumnWidth(0, 140)
         self.match_history_table.setColumnWidth(1, 140)
         self.match_history_table.setColumnWidth(2, 80)
         self.match_history_table.setColumnWidth(3, 85)
         self.match_history_table.setColumnWidth(4, 85)
+        self.match_history_table.setColumnWidth(5, 70)
         self.match_history_table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.match_history_table.verticalHeader().setSectionResizeMode(QHeaderView.Stretch)
 
@@ -875,6 +934,8 @@ class MatchHistory(QWidget):
         self.match_history_table.customContextMenuRequested.connect(history_menu)
 
         paged_table = QWidget()
+        self.paged_table = paged_table
+        self.luck_column_shown = True
         # room for every column plus the row numbers, frame and margins (a fixed 533 px cut off Mode)
         columns = sum(self.match_history_table.columnWidth(i) for i in range(self.match_history_table.columnCount()))
         paged_table.setFixedWidth(columns + 170)
@@ -965,6 +1026,36 @@ QTabBar::tab:right{
         self.update_history_table()
         self.update_stats_table()
 
+    def show_luck_column(self, shown: bool):
+        """The Luck column (docs/specs/luck.md) is there while the luck meter is on."""
+        self.luck_column_shown = shown
+        table = self.match_history_table
+        table.setColumnHidden(5, not shown)
+        columns = sum(table.columnWidth(i) for i in range(table.columnCount()) if not table.isColumnHidden(i))
+        self.paged_table.setFixedWidth(columns + 170)
+        if shown:
+            self.update_luck_column()
+
+    def update_luck_column(self):
+        """The average luck of each game on this page, coloured like the overlay line."""
+        table = self.match_history_table
+        if not self.luck_column_shown:
+            return
+        ids = self.player_stats.get_page_session_ids(self.page)
+        try:
+            luck_of = history_index.default_index().game_luck([i for i in ids if i])
+        except Exception:
+            logging.exception("Couldn't read the luck of the games")
+            luck_of = {}
+        for row, session_id in enumerate(ids):
+            mean, fights = luck_of.get(session_id, (None, 0))
+            item = QTableWidgetItem(luck.signed(mean) if mean is not None else "")
+            item.setTextAlignment(Qt.AlignCenter)
+            if mean is not None:
+                item.setForeground(QColor(luck.color_for(mean)))
+                item.setToolTip(tr("{0} fights").format(fights))
+            table.setItem(row, 5, item)
+
     def page_up(self):
         if self.page < self.player_stats.get_num_pages():
             self.page += 1
@@ -980,6 +1071,7 @@ QTabBar::tab:right{
         self.page = max(1, min(self.page, self.player_stats.get_num_pages()))
         history = self.player_stats.get_page(self.page)
         update_table(self.match_history_table, history)
+        self.update_luck_column()
         start_num = (self.page - 1) * stats.stats_per_page + 1
         self.match_history_table.setVerticalHeaderLabels([str(i) for i in range(start_num,
                                                                                 start_num + stats.stats_per_page + 1)])

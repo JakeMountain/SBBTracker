@@ -245,6 +245,14 @@ class PlayerStats:
         match_stats += padding
         return match_stats
 
+    def get_page_session_ids(self, page_num: int) -> list:
+        """The game id of each row get_page gives ("" for the padding)."""
+        history = self.history()
+        start_index = max(0, len(history.index) - stats_per_page * page_num)
+        end_index = len(history.index) - stats_per_page * (page_num - 1)
+        ids = [str(session_id).strip() for session_id in history[start_index:end_index][::-1]['SessionId'].tolist()]
+        return ids + [""] * (stats_per_page - len(ids))
+
     def has_match(self, session_id: str) -> bool:
         return session_id in self.df['SessionId'].values
 

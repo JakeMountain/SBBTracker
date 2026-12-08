@@ -23,7 +23,10 @@ Tables (schema version `SCHEMA_VERSION`; a change rebuilds the whole file):
                 health history of a match saved without results, see fight_results.py), damage,
                 win_pct, tie_pct, loss_pct (the simulator's odds; NULL without `sim-results`), opponent_kind ('player' or
                 'ghost': already knocked out; recorded, or worked out from the health history),
-                is_last (your last fight of the game: its board is the final board)
+                is_last (your last fight of the game: its board is the final board), luck (-1...+1, see luck.py;
+                NULL when the fight has no result or no simulator results), luck_basis ('margin': ranked by the
+                damage dealt or taken; 'outcome': by win / draw / loss only, as for a fight saved without `margins`),
+                health_luck (the real margin minus the simulator's average, in health; may be NULL on the outcome basis)
     boards      session_id, fight_no, side ('me' / 'opponent'), player_id, hero, hero_name, hero_level, json
                 (the board exactly as saved)
     board_units session_id, fight_no, side, kind ('character' / 'treasure'), unit_id, unit_name (the display name;
@@ -54,9 +57,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Optional
 
-from sbbtracker import fight_results, paths
+from sbbtracker import fight_results, luck, paths
 
-SCHEMA_VERSION = 2  # 2: inferred results and opponent kinds, `finals`
+SCHEMA_VERSION = 3  # 2: inferred results and opponent kinds, `finals`; 3: the luck of each fight
 DB_NAME = "history.db"
 BOARD_FORMAT_LEGACY = 1  # a match saved without "board-format"
 # The same as stats.UNCOUNTED_MODES (tests keep them equal). Not imported: stats pulls in pandas.
@@ -73,7 +76,8 @@ CREATE TABLE matches (
 CREATE TABLE fights (
     session_id TEXT NOT NULL, fight_no INTEGER NOT NULL, round INTEGER, opponent_id TEXT, opponent_hero TEXT,
     opponent_hero_name TEXT, result TEXT, result_source TEXT, damage INTEGER, win_pct REAL, tie_pct REAL,
-    loss_pct REAL, opponent_kind TEXT, is_last INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (session_id, fight_no));
+    loss_pct REAL, opponent_kind TEXT, is_last INTEGER NOT NULL DEFAULT 0, luck REAL, luck_basis TEXT,
+    health_luck REAL, PRIMARY KEY (session_id, fight_no));
 CREATE TABLE boards (
     session_id TEXT NOT NULL, fight_no INTEGER NOT NULL, side TEXT NOT NULL, player_id TEXT, hero TEXT,
     hero_name TEXT, hero_level INTEGER, json TEXT NOT NULL, PRIMARY KEY (session_id, fight_no, side));
@@ -190,9 +194,12 @@ def _parse_details(session_id: str, data) -> dict:
         kind = combat.get("opponent-kind")
         if kind not in ("player", "ghost"):
             kind = "ghost" if fight_results.is_ghost(healths, opponent_id, round_number) else "player"
+        fight_luck = luck.fight_luck(sim, result, damage)
         fights.append((session_id, fight_no, round_number, opponent_id, hero, display_name(hero) if hero else None,
                        result, source, damage, _float(sim.get("win-percent")), _float(sim.get("tie-percent")),
-                       _float(sim.get("loss-percent")), kind))
+                       _float(sim.get("loss-percent")), kind,
+                       fight_luck.luck if fight_luck else None, fight_luck.basis if fight_luck else None,
+                       fight_luck.health_luck if fight_luck else None))
         for side, name, board in (("me", player_id, mine), ("opponent", opponent_id, theirs)):
             if board is None:
                 continue
@@ -417,7 +424,8 @@ class HistoryIndex:
                     files[path.stem] = path
             except OSError:
                 logging.exception("history index: can't list the matches folder")
-            for session_id in sorted(set(rows) | set(files)):
+            # (in the history's order, then files without a row: a match's rowid is the order its games were played in)
+            for session_id in list(rows) + sorted(set(files) - set(rows)):
                 details = None
                 path = files.get(session_id)
                 if path is not None:
@@ -472,7 +480,8 @@ class HistoryIndex:
             return
         con.executemany("INSERT INTO fights (session_id, fight_no, round, opponent_id, opponent_hero,"
                         " opponent_hero_name, result, result_source, damage, win_pct, tie_pct, loss_pct,"
-                        " opponent_kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", details["fights"])
+                        " opponent_kind, luck, luck_basis, health_luck)"
+                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", details["fights"])
         if details["last_fight"] is not None:
             con.execute("UPDATE fights SET is_last = 1 WHERE session_id = ? AND fight_no = ?",
                         (session_id, details["last_fight"]))
@@ -704,6 +713,43 @@ class HistoryIndex:
                                        "side": row["side"], "place": row["place"], "units": set()})
             board["units"].add(row["unit_name"])
         return list(boards.values())
+
+    def luck_fights(self, *, mode=None, start=None, end=None, min_board_format=None, session_ids=None,
+                    any_mode=False) -> list:
+        """Every fight with a luck (it has a result and the simulator's results), oldest game first, as dicts of
+        `session_id`, `fight_no`, `round`, `timestamp`, `hero` (yours), `opponent_hero`, `win_pct`, `tie_pct`, `loss_pct`,
+        `result`, `result_source`, `damage`, `luck`, `luck_basis` and `health_luck`. `any_mode`: practice and group games
+        count too (for asking about one game)."""
+        if any_mode:
+            match_clauses, match_args = ["m.in_history = 1"], []
+            if session_ids is not None:
+                session_ids = list(session_ids)
+                match_clauses.append(f"m.session_id IN ({','.join('?' * len(session_ids))})")
+                match_args += session_ids
+        else:
+            match_clauses, match_args = self._match_filter(mode, start, end, min_board_format, session_ids)
+        rows = self._conn().execute(
+            "SELECT f.session_id AS session_id, f.fight_no AS fight_no, f.round AS round, m.timestamp AS timestamp,"
+            " COALESCE(m.ending_hero, m.starting_hero) AS hero, f.opponent_hero_name AS opponent_hero,"
+            " f.win_pct AS win_pct, f.tie_pct AS tie_pct, f.loss_pct AS loss_pct, f.result AS result,"
+            " f.result_source AS result_source, f.damage AS damage, f.luck AS luck, f.luck_basis AS luck_basis,"
+            " f.health_luck AS health_luck FROM fights f JOIN matches m ON m.session_id = f.session_id"
+            f" WHERE f.luck IS NOT NULL AND {' AND '.join(match_clauses)}"
+            " ORDER BY m.timestamp, m.rowid, f.fight_no", match_args).fetchall()
+        return [dict(row) for row in rows]
+
+    def game_luck(self, session_ids=None) -> dict:
+        """The average luck and the number of fights of each game (`session_id` -> (mean, fights)); games without any
+        fight with a luck aren't listed. For Match History."""
+        clause, args = "", []
+        if session_ids is not None:
+            session_ids = list(session_ids)
+            clause = f" AND f.session_id IN ({','.join('?' * len(session_ids))})"
+            args = session_ids
+        rows = self._conn().execute(
+            "SELECT f.session_id AS session_id, AVG(f.luck) AS mean, COUNT(*) AS fights FROM fights f"
+            f" WHERE f.luck IS NOT NULL{clause} GROUP BY f.session_id", args).fetchall()
+        return {row["session_id"]: (row["mean"], row["fights"]) for row in rows}
 
     def counts(self) -> dict:
         con = self._conn()

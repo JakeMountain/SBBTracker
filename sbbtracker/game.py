@@ -36,14 +36,15 @@ def fight_result(action) -> dict:
 def record_fight_result(combats: list, action, round_number):
     """Attach the result to the fight it ends: the latest one, if it was in this round and has none yet."""
     if not combats:
-        return
+        return False
     combat = combats[-1]
     if "result" in combat or combat.get("round") != round_number:
-        return  # (that fight's boards were never seen: don't put this result on an earlier one)
+        return False  # (that fight's boards were never seen: don't put this result on an earlier one)
     for player_id in (action.winner, action.loser):
         if player_id is not None and player_id not in combat:
-            return
+            return False
     combat.update(fight_result(action))
+    return "result" in combat  # (False for a fight you weren't in)
 
 
 def fill_last_result(combats: list, placement, health):
@@ -150,7 +151,10 @@ class Game:
             combat["round"] = self.round_number
             self.combats.append(combat)
         elif job == log_parser.JOB_FIGHTRESULT:
-            record_fight_result(self.combats, state, self.round_number)
+            if record_fight_result(self.combats, state, self.round_number):
+                # the main window ranks it among the simulator's results (the luck meter)
+                out.append(Emit("fight_result", (self.round_number, self.combats[-1]["result"],
+                                                 self.combats[-1].get("damage", 0))))
         elif job == log_parser.JOB_ENDGAME:
             out.append(Emit("end_combat", (True,)))
             if state and self.current_player and self.session_id and self.build_id:

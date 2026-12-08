@@ -1,0 +1,540 @@
+"""
+The Luck tab (docs/specs/luck.md): how lucky your fights were against the simulator's odds, for this game, this session
+and your whole history, with a graph over time, your luckiest and unluckiest fights, and a check that the simulator is
+fair to you.
+
+The numbers are read from the history index on a worker thread (like the Units tab), and the date and mode filters are
+the Match History's. The live game (not in the history yet) is passed in by the main window.
+"""
+import logging
+from dataclasses import dataclass, field
+from typing import Callable, Optional
+
+from PySide6.QtCore import QPoint, QThread, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen, QPolygon
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QScrollArea,
+                               QSizePolicy, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+
+from sbbtracker import history_index, luck, plotting, settings, stats
+from sbbtracker.languages import tr
+from sbbtracker.windows.unit_stats_tab import StatsFilters
+
+LOAD_WAIT_SECONDS = 120  # for the start-up index build, on a very large history
+ROLLING_GAMES = 20
+EXTREME_FIGHTS = 5
+HISTOGRAM_BINS = 10
+
+
+@dataclass
+class Request:
+    mode: Optional[str]
+    start: str
+    end: str
+    session_ids: list  # the games of "this session"
+    last_game: Optional[str] = None  # the newest game in the history: "this game" when none is being played
+    only_session: bool = False  # the date filter is "This session": the lifetime card is those games
+
+
+@dataclass
+class Loaded:
+    request: Request
+    game: list = field(default_factory=list)  # the fights (index rows) of the last game
+    session: list = field(default_factory=list)
+    lifetime: list = field(default_factory=list)
+    error: Optional[str] = None
+
+
+def load(index, request: Request) -> Loaded:
+    """The fights each card is made of (no Qt: tests call it directly). "This game" ignores the filters and "this
+    session" the date; the rest follow both."""
+    loaded = Loaded(request)
+    loaded.lifetime = index.luck_fights(mode=request.mode, start=request.start, end=request.end,
+                                        session_ids=request.session_ids if request.only_session else None)
+    loaded.session = (loaded.lifetime if request.only_session else
+                      index.luck_fights(mode=request.mode, session_ids=request.session_ids)
+                      if request.session_ids else [])
+    if request.last_game:
+        loaded.game = [fight for fight in index.luck_fights(session_ids=[request.last_game], any_mode=True)]
+    return loaded
+
+
+class Fight:
+    """One fight's luck, as `luck.aggregate` reads it."""
+    def __init__(self, row: dict):
+        self.luck = row["luck"]
+        self.health_luck = row["health_luck"]
+
+
+def aggregate_rows(rows: list) -> luck.Aggregate:
+    return luck.aggregate(Fight(row) for row in rows)
+
+
+def games_series(rows: list) -> list:
+    """(session id, date, average luck, fights) of each game, oldest first."""
+    games = {}
+    for row in rows:
+        game = games.setdefault(row["session_id"], [row["timestamp"], 0.0, 0])
+        game[1] += row["luck"]
+        game[2] += 1
+    return [(session, date, total / count, count) for session, (date, total, count) in games.items()]
+
+
+def rolling(values: list, window: int = ROLLING_GAMES) -> list:
+    """The average of each value and the `window - 1` before it."""
+    out = []
+    for number in range(len(values)):
+        part = values[max(0, number - window + 1):number + 1]
+        out.append(sum(part) / len(part))
+    return out
+
+
+def extremes(rows: list, count: int = EXTREME_FIGHTS) -> tuple:
+    """(the luckiest `count` fights, the unluckiest). Luck ties (an outcome-only fight can't tell between them) go to the
+    larger health luck."""
+    ordered = sorted(rows, key=lambda row: (row["luck"], row["health_luck"] if row["health_luck"] is not None else 0))
+    return ordered[::-1][:count], ordered[:count]
+
+
+class LuckThread(QThread):
+    loaded = Signal(int, object)  # the token of the request, a Loaded
+
+    def __init__(self, token: int, request: Request, index_factory, parent=None):
+        super().__init__(parent)
+        self.token = token
+        self.request = request
+        self.index_factory = index_factory
+
+    def run(self):
+        try:
+            index = self.index_factory()
+            index.wait_until_current(LOAD_WAIT_SECONDS)  # (it is being built at start-up: don't show half of it)
+            result = load(index, self.request)
+        except Exception as error:
+            logging.exception("Couldn't load the luck")
+            result = Loaded(self.request, error=str(error) or type(error).__name__)
+        self.loaded.emit(self.token, result)
+
+
+class Gauge(QWidget):
+    """A -1...+1 bar, red on the left through grey to green on the right, with a marker at `value`."""
+    def __init__(self):
+        super().__init__()
+        self.value = None
+        self.setFixedHeight(22)
+        self.setMinimumWidth(120)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+
+    def set_value(self, value):
+        self.value = value
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        width, top, bar = self.width(), 8, 8
+        gradient = QLinearGradient(0, 0, width, 0)
+        for stop, value in ((0, -1), (0.5, 0), (1, 1)):
+            gradient.setColorAt(stop, QColor(luck.color_for(value)))
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(gradient)
+        painter.drawRoundedRect(0, top, width, bar, 4, 4)
+        if self.value is not None:
+            x = round((max(-1, min(1, self.value)) + 1) / 2 * (width - 1))
+            painter.setBrush(QColor("white"))
+            painter.setPen(QPen(QColor("#202428"), 1))
+            painter.drawPolygon(QPolygon([QPoint(x - 5, 0), QPoint(x + 5, 0), QPoint(x, 8)]))
+            painter.drawRect(x - 1, top - 1, 3, bar + 2)
+
+
+class Card(QFrame):
+    """One of the three cards: the luck number, its gauge, the verdict, health luck and fight count."""
+    def __init__(self, title: str):
+        super().__init__()
+        self.setObjectName("luck-card")
+        self.setStyleSheet("QFrame#luck-card { border: 1px solid #4a525a; border-radius: 6px; }")
+        self.title = QLabel(title)
+        self.title.setStyleSheet("color: #aab2ba;")
+        self.number = QLabel("-")
+        font = QFont("Roboto", 30)
+        font.setBold(True)
+        self.number.setFont(font)
+        self.gauge = Gauge()
+        self.verdict = QLabel()
+        self.verdict.setFont(QFont("Roboto", 13))
+        self.percentile = QLabel()
+        self.percentile.setWordWrap(True)
+        self.health = QLabel()
+        self.fights = QLabel()
+        self.fights.setStyleSheet("color: #aab2ba;")
+        layout = QVBoxLayout(self)
+        for widget in (self.title, self.number, self.gauge, self.verdict, self.percentile, self.health, self.fights):
+            layout.addWidget(widget)
+
+    def show_aggregate(self, aggregate: luck.Aggregate, title: Optional[str] = None):
+        if title:
+            self.title.setText(title)
+        if not aggregate.n:
+            self.number.setText("-")
+            self.number.setStyleSheet("")
+            self.gauge.set_value(None)
+            self.verdict.setText(tr("No fights yet"))
+            self.percentile.setText("")
+            self.health.setText("")
+            self.fights.setText(tr("{0} fights").format(0))
+            return
+        self.number.setText(luck.signed(aggregate.mean))
+        self.number.setStyleSheet(f"color: {luck.color_for(aggregate.mean)};")
+        self.gauge.set_value(aggregate.mean)
+        self.verdict.setText(tr(aggregate.label).capitalize())
+        self.percentile.setText(percentile_line(aggregate))
+        self.health.setText(tr("{0} health vs expected").format(luck.signed(aggregate.health_luck, 0)))
+        self.fights.setText(tr("{0} fights").format(aggregate.n) if aggregate.n != 1 else tr("1 fight"))
+
+
+def percentile_line(aggregate: luck.Aggregate) -> str:
+    kind, percent = luck.percentile_parts(aggregate)
+    if kind is None:
+        return ""
+    if kind == "luckier":
+        return tr("Luckier than {0}% of runs like this").format(percent)
+    return tr("Less lucky than {0}% of runs like this").format(percent)
+
+
+class FightTable(QTableWidget):
+    """Five fights: date, round, your hero against theirs, the odds, the result, luck and health luck."""
+    HEADINGS = ["Date", "Round", "Fight", "Win / Tie / Loss %", "Result", "Luck", "Health"]
+    fight_activated = Signal(str, int)  # game id, fight number
+
+    def __init__(self):
+        super().__init__(0, len(self.HEADINGS))
+        self.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.setSelectionMode(QAbstractItemView.NoSelection)
+        self.setFocusPolicy(Qt.NoFocus)
+        self.verticalHeader().setVisible(False)
+        self.setStyleSheet("QHeaderView::section { padding-left: 4px; padding-right: 4px; }")
+        self.setHorizontalHeaderLabels([tr(heading).upper() for heading in self.HEADINGS])
+        self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.cellDoubleClicked.connect(self._double_clicked)
+        self.rows = []
+
+    def show_rows(self, rows: list):
+        self.rows = rows
+        self.setRowCount(len(rows))
+        for number, row in enumerate(rows):
+            odds = "{} / {} / {}".format(*(f"{row[key]:.0f}" if row[key] is not None else "-"
+                                           for key in ("win_pct", "tie_pct", "loss_pct")))
+            values = [row["timestamp"], str(row["round"] if row["round"] is not None else "-"),
+                      f"{row['hero'] or '?'} {tr('vs')} {row['opponent_hero'] or '?'}", odds, result_text(row),
+                      luck.signed(row["luck"]), luck.signed(row["health_luck"], 0)]
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(value)
+                if column != 2:
+                    item.setTextAlignment(Qt.AlignCenter)
+                if column == 5:
+                    item.setForeground(QColor(luck.color_for(row["luck"])))
+                if row["result_source"] == "inferred":
+                    item.setToolTip(tr("This result was worked out from the health changes"))
+                self.setItem(number, column, item)
+        self.setFixedHeight(self.horizontalHeader().height() + 2 + max(1, len(rows)) * self.verticalHeader().defaultSectionSize())
+
+    def _double_clicked(self, row, _column):
+        if 0 <= row < len(self.rows):
+            self.fight_activated.emit(self.rows[row]["session_id"], self.rows[row]["fight_no"])
+
+
+def result_text(row: dict) -> str:
+    result, damage = row["result"], row["damage"]
+    if result == "draw":
+        return tr("Draw")
+    word = tr("Win") if result == "win" else tr("Loss")
+    return f"{word} {damage}" if damage is not None else word
+
+
+class LuckTab(QWidget):
+    fight_activated = Signal(str, int)  # a row of the fight tables was double-clicked: game id, fight number
+
+    def __init__(self, parent, filters: StatsFilters, session_ids: Callable = lambda: None,
+                 last_game: Callable = lambda: None, live_fights: Callable = lambda: [],
+                 index_factory: Callable = history_index.default_index):
+        super().__init__()
+        self.parent = parent
+        self.filters = filters
+        self.session_ids = session_ids  # () -> the games of "this session"
+        self.last_game = last_game  # () -> the id of the newest game in the history
+        self.live_fights = live_fights  # () -> the luck of each fight of the game in progress (FightLuck), if any
+        self.index_factory = index_factory
+        self.loaded: Optional[Loaded] = None
+        self._token = 0
+        self._threads = set()
+        self._stale = True
+        self.bar_canvas = self.bar_ax = self.hist_canvas = self.hist_ax = None  # made when there is something to draw
+
+        self.date_combo = QComboBox()
+        self.date_combo.addItems(filters.dates)
+        self.mode_combo = QComboBox()
+        self.mode_combo.addItems(filters.modes)
+        controls = QHBoxLayout()
+        controls.addWidget(self.date_combo)
+        controls.addWidget(self.mode_combo)
+        controls.addStretch()
+
+        self.header = QLabel()
+        self.header.setWordWrap(True)
+        self.header.setFont(QFont("Roboto", 12))
+        self.message = QLabel()
+        self.message.setWordWrap(True)
+        self.message.setAlignment(Qt.AlignCenter)
+        self.message.setFont(QFont("Roboto", 12))
+
+        self.game_card = Card(tr("This game"))
+        self.session_card = Card(tr("This session"))
+        self.lifetime_card = Card(tr("Lifetime"))
+        cards = QHBoxLayout()
+        for card in (self.game_card, self.session_card, self.lifetime_card):
+            cards.addWidget(card)
+
+        self.over_time_title = QLabel(tr("Luck over time"))
+        self.over_time_title.setFont(QFont("Roboto", 13))
+        self.bar_holder = QVBoxLayout()
+        self.best_title = QLabel(tr("Luckiest fights"))
+        self.best_title.setFont(QFont("Roboto", 13))
+        self.best_table = FightTable()
+        self.worst_title = QLabel(tr("Unluckiest fights"))
+        self.worst_title.setFont(QFont("Roboto", 13))
+        self.worst_table = FightTable()
+        for table in (self.best_table, self.worst_table):
+            table.fight_activated.connect(self.fight_activated)
+        self.fair_title = QLabel(tr("Is the simulator fair to you?"))
+        self.fair_title.setFont(QFont("Roboto", 13))
+        self.fair_note = QLabel()
+        self.fair_note.setWordWrap(True)
+        self.fair_note.setStyleSheet("color: #aab2ba;")
+        self.hist_holder = QVBoxLayout()
+
+        tables = QVBoxLayout()
+        for widget in (self.best_title, self.best_table, self.worst_title, self.worst_table):
+            tables.addWidget(widget)
+        tables.addStretch()
+        fair = QVBoxLayout()
+        fair.addWidget(self.fair_title)
+        fair.addLayout(self.hist_holder)
+        fair.addWidget(self.fair_note)
+        fair.addStretch()
+        lower = QHBoxLayout()
+        lower.addLayout(tables, 3)
+        lower.addLayout(fair, 2)
+
+        self.help = QLabel(tr(
+            "Luck is how the fight went compared with the simulator's odds before it: 0 is exactly what it expected on "
+            "average (its median outcome), +1 the best it thought possible and -1 the worst. Health luck is the real "
+            "damage dealt minus taken, minus what the simulator expected. It is measured against the simulator: when "
+            "it gets a card wrong, that shows up as luck, good if it underrates the card and bad if it overrates it, "
+            "and a board it can't see (a hand it doesn't know, a secret) counts as luck too. A lifetime number far "
+            "from 0 is worth a look in the Fight Replay."))
+        self.help.setWordWrap(True)
+        self.help.setStyleSheet("color: #aab2ba;")
+
+        self.content = QWidget()
+        content_layout = QVBoxLayout(self.content)
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.addLayout(cards)
+        content_layout.addWidget(self.over_time_title)
+        content_layout.addLayout(self.bar_holder)
+        content_layout.addLayout(lower)
+        content_layout.addWidget(self.help)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setWidget(self.content)
+
+        layout = QVBoxLayout(self)
+        layout.addLayout(controls)
+        layout.addWidget(self.header)
+        layout.addWidget(self.message)
+        layout.addWidget(scroll, 1)
+        self.scroll = scroll
+
+        self.reload_filters(refresh=False)
+        self.date_combo.activated.connect(self._date_or_mode_chosen)
+        self.mode_combo.activated.connect(self._date_or_mode_chosen)
+        self._show_empty(tr("Loading luck..."))
+
+    # ----- filters (shared with Hero Stats and the Units tab) -----
+
+    def reload_filters(self, refresh=True):
+        label = settings.get(settings.filter_)
+        if label not in self.filters.dates:
+            label = self.filters.dates[0]
+        self.date_combo.setCurrentIndex(self.filters.dates.index(label))
+        mode = self.filters.current_mode() or self.filters.all_modes
+        self.mode_combo.setCurrentIndex(self.filters.modes.index(mode) if mode in self.filters.modes else 0)
+        if refresh:
+            self.mark_stale()
+
+    def _date_or_mode_chosen(self):
+        settings.set_(settings.filter_, self.date_combo.currentText())
+        mode = self.mode_combo.currentText()
+        settings.set_(settings.mode_filter, mode if mode in stats.filterable_modes else "")
+        notify = getattr(self.parent, "stats_filters_changed", None)
+        if notify:
+            notify(self)
+        self.refresh()
+
+    # ----- loading -----
+
+    def request(self) -> Request:
+        start, end = self.filters.date_range(self.date_combo.currentText())
+        mode = self.mode_combo.currentText()
+        mode = mode if mode in stats.filterable_modes else None
+        session_ids = sorted(self.session_ids() or ())
+        if start == stats.THIS_SESSION:
+            # "this session" as the date filter: the lifetime numbers are those games
+            return Request(mode, None, end, session_ids, self.last_game(), only_session=True)
+        return Request(mode, start, end, session_ids, self.last_game())
+
+    def mark_stale(self):
+        """The history changed: reload now if this tab is showing, else when it is next shown."""
+        self._stale = True
+        if self.isVisible():
+            self.refresh()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._stale:
+            self.refresh()
+
+    def refresh(self):
+        """Read the numbers on a worker thread; the latest request wins."""
+        self._stale = False
+        self._token += 1
+        self._reap()
+        request = self.request()
+        thread = LuckThread(self._token, request, self.index_factory, self)
+        thread.loaded.connect(self._loaded)
+        self._threads.add(thread)
+        thread.start()
+
+    def _reap(self):
+        for thread in [t for t in self._threads if t.isFinished()]:
+            self._threads.discard(thread)
+            thread.setParent(None)
+            thread.deleteLater()
+
+    def wait_for_loads(self, timeout_ms=60000):
+        """Block until the running loads are done and shown (for tests and screenshots)."""
+        from PySide6.QtWidgets import QApplication
+        for thread in list(self._threads):
+            thread.wait(timeout_ms)
+        QApplication.processEvents()
+
+    def _loaded(self, token, loaded: Loaded):
+        self._reap()
+        if token != self._token:
+            return  # an older request that finished late
+        self.loaded = loaded
+        self.show_loaded()
+
+    def live_updated(self):
+        """A fight of the game in progress was ranked: its card changes now (the history changes when the game ends)."""
+        if self.loaded is not None:
+            self._show_cards(self.loaded)
+
+    # ----- showing -----
+
+    def _show_empty(self, text):
+        self.scroll.hide()
+        self.header.setText("")
+        self.message.setText(text)
+        self.message.show()
+
+    def _show_cards(self, loaded: Loaded):
+        live = list(self.live_fights() or ())
+        if live:
+            self.game_card.show_aggregate(luck.aggregate(live), tr("This game") + " (" + tr("in progress") + ")")
+        else:
+            self.game_card.show_aggregate(aggregate_rows(loaded.game), tr("This game"))
+        self.session_card.show_aggregate(aggregate_rows(loaded.session))
+        self.lifetime_card.show_aggregate(aggregate_rows(loaded.lifetime))
+
+    def show_loaded(self):
+        loaded = self.loaded
+        if loaded.error:
+            self._show_empty(tr("The luck couldn't be loaded.") + f" ({loaded.error})")
+            return
+        if not loaded.lifetime and not loaded.game and not loaded.session and not self.live_fights():
+            self._show_empty(tr("Luck is measured against the simulator's odds before each fight, so it starts with "
+                                "games played with the simulator on, on version 4.21 or later. Play a game, or pick "
+                                "another date or mode, and your luck will show up here."))
+            return
+        self.message.hide()
+        self.scroll.show()
+        self._show_cards(loaded)
+        rows = loaded.lifetime
+        margin = sum(row["luck_basis"] == luck.BASIS_MARGIN for row in rows)
+        inferred = sum(row["result_source"] == "inferred" for row in rows)
+        games = len({row["session_id"] for row in rows})
+        text = tr("{0} fights in {1} games").format(len(rows), games)
+        if rows:
+            text += " - " + tr("{0} ranked by damage, {1} by win, draw or loss only (older games)").format(
+                margin, len(rows) - margin)
+        if inferred:
+            text += " - " + tr("{0} results worked out from health changes").format(inferred)
+        self.header.setText(text)
+        best, worst = extremes(rows)
+        self.best_table.show_rows(best)
+        self.worst_table.show_rows(worst)
+        self._draw_over_time(rows)
+        self._draw_histogram(rows)
+
+    def _canvas(self, holder, name):
+        """Make a graph's canvas the first time it is needed (matplotlib is loaded in the background at start-up)."""
+        canvas, ax = plotting.new_canvas(figsize=(8, 3))
+        canvas.setMinimumHeight(220)
+        holder.addWidget(canvas)
+        setattr(self, f"{name}_canvas", canvas)
+        setattr(self, f"{name}_ax", ax)
+        return canvas, ax
+
+    def _draw_over_time(self, rows):
+        if self.bar_canvas is None:
+            self._canvas(self.bar_holder, "bar")
+        ax = self.bar_ax
+        ax.cla()
+        games = games_series(rows)
+        if games:
+            means = [game[2] for game in games]
+            ax.bar(range(1, len(games) + 1), means, color=[luck.color_for(mean) for mean in means], width=0.8)
+            if len(games) > 1:
+                ax.plot(range(1, len(games) + 1), rolling(means), color="white", linewidth=1.8,
+                        label=tr("{0}-game average").format(ROLLING_GAMES))
+                ax.legend(loc="upper left", fontsize=8)
+        ax.axhline(0, color="#aab2ba", linewidth=0.8)
+        ax.set_ylim(-1, 1)
+        ax.set_xlabel(tr("Game (oldest first)"))
+        ax.set_ylabel(tr("Average luck"))
+        self.bar_canvas.figure.tight_layout()
+        self.bar_canvas.draw()
+
+    def _draw_histogram(self, rows):
+        if self.hist_canvas is None:
+            self._canvas(self.hist_holder, "hist")
+            self.hist_canvas.setMinimumHeight(200)
+        ax = self.hist_ax
+        ax.cla()
+        counts = luck.histogram((row["luck"] for row in rows), HISTOGRAM_BINS)
+        width = 2 / HISTOGRAM_BINS
+        centers = [-1 + width * (number + 0.5) for number in range(HISTOGRAM_BINS)]
+        ax.bar(centers, counts, width=width * 0.9, color=[luck.color_for(center) for center in centers])
+        if rows:
+            ax.axhline(len(rows) / HISTOGRAM_BINS, color="white", linestyle="--", linewidth=1.2,
+                       label=tr("A fair simulator"))
+            ax.legend(loc="upper center", fontsize=8)
+        ax.set_xlim(-1, 1)
+        ax.set_xlabel(tr("Luck of a fight"))
+        ax.set_ylabel(tr("Fights"))
+        self.hist_canvas.figure.tight_layout()
+        self.hist_canvas.draw()
+        self.fair_note.setText(tr("If the simulator is right about you, the bars are as high as the dashed line. A "
+                                  "lump at one end means luck, or a simulator that's off."))

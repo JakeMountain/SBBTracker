@@ -78,6 +78,7 @@ unit_stats_min_fights = Setting("unit-stats-min-fights", 20)  # a unit's row nee
 unit_stats_min_partner_games = Setting("unit-stats-min-partner-games", 5)  # boards with both units, in the "With" view
 unit_stats_partners_tier6 = Setting("unit-stats-partners-tier6", False)
 unit_stats_include_opponents = Setting("unit-stats-include-opponents", True)
+luck_meter = Setting("luck-meter", True)  # the Luck tab, the overlay line and Match History's Luck column
 show_patch_notes = Setting("show-patch-notes", False)
 player_id = Setting("player-id", False)
 api_key = Setting("api-key", "")
