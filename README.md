@@ -70,8 +70,9 @@ py -3.10 -m venv venv
 .\venv\Scripts\python -m pip install .\sbbtracker\SBBBattleSim
 .\run.ps1
 ```
-Card art is not in the repo. Copy the `cards` folder from an installed copy
-(`%LOCALAPPDATA%\Programs\SBBTracker\cards`) into the repo root. Without it, boards show
+Card art is not in the repo. Run `.\scripts\fetch-card-art.ps1`: it downloads the art the build uses
+(pinned in `scripts\card-art.json`, checked against its SHA-256) into `cards\`. (Or copy the `cards` folder from an
+installed copy, `%LOCALAPPDATA%\Programs\SBBTracker\cards`.) Without it, boards show
 blank cards with the right stats, and the portrait order can't be read off the screen.
 
 The simulator is installed as a normal (non-editable) package, so after changing anything under
@@ -96,20 +97,25 @@ tracker's tests point `APPDATA` at a temporary folder, so they never touch your 
   - `tools/simcheck/stat_cmp.py` compares two simulator versions statistically.
 
 ## Building a release
-Needs the venv above, the `cards` folder, and Inno Setup 6
-(`winget install JRSoftware.InnoSetup --scope user`). Then:
-```powershell
-.\scripts\build-windows.ps1
-```
-This writes `dist\SBBTracker_installer.exe` and `dist\SBBTracker-v<version>-portable.zip`.
-Bump the version in `sbbtracker/version.py`, `.bumpversion.cfg` and `scripts/sbbt.iss` first (`bumpversion patch`
-does all three), or run `./scripts/release.sh patch` in Git Bash, which tests, bumps and builds, and stops at the
-first failure. To smoke-test the build, run `dist\release\SBBTracker\bin\SBBTracker.exe`. Don't use
-`dist\SBBTracker\SBBTracker.exe`: it has no `assets` folder beside it.
+Releases are built by GitHub Actions, so anyone with push rights can make one:
 
-To try a build on volunteers first, publish it as a GitHub **pre-release**: only users who turned on Settings →
+1. Run `./scripts/release.sh patch` (or `minor` / `major`) in Git Bash. It tests, bumps the version in
+   `sbbtracker/version.py` (the only place it lives) on a branch and opens a PR. Merge it (`main` only takes PRs).
+   Then tag the merge commit on `main`: `./scripts/release.sh tag` (or `git tag v<version> <sha>` and
+   `git push origin v<version>`). Only repo admins can create `v*` tags.
+2. The `Release` workflow tests, builds `SBBTracker_installer.exe` and `SBBTracker-v<version>-portable.zip`, and
+   creates a **draft** release for the tag. It fails if the tag isn't `v` + the version in `version.py`.
+3. Open the draft on GitHub, write the notes, and publish.
+
+To try a build on volunteers first, mark the release a **pre-release**: only users who turned on Settings →
 General → "Get beta updates" are offered it. Publishing a full release updates every user: the in-app updater looks for an asset named exactly
 `SBBTracker_installer.exe` on the latest GitHub release, and checks it against the SHA-256 that GitHub publishes.
+
+To build locally (a smoke test), you need the venv above, the card art (`.\scripts\fetch-card-art.ps1`) and Inno Setup 6
+(`winget install JRSoftware.InnoSetup --scope user`), then `.\scripts\build-windows.ps1`. It writes `dist\SBBTracker_installer.exe` and
+`dist\SBBTracker-v<version>-portable.zip`. Run `dist\release\SBBTracker\bin\SBBTracker.exe` to try it; don't use
+`dist\SBBTracker\SBBTracker.exe`, which has no `assets` folder beside it. The workflow can also be run by hand
+(Actions → Release → Run workflow) to build without releasing.
 
 ## Contributing
 See [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -88,24 +88,24 @@ class OverlayTest(unittest.TestCase):
     def setUp(self):
         self.overlay = OverlayWindow(QWidget())
         for index in range(8):
-            self.overlay.set_place(index, 1)
+            self.overlay.state.set_place(index, 1)
 
     def test_read_order_replaces_the_guess(self):
-        self.overlay.apply_portrait_order(self.overlay.portrait_generation, [3, 1, 2, 0])
-        self.assertEqual(self.overlay.places[:4], [3, 1, 2, 0])
-        self.assertEqual(sorted(self.overlay.places), list(range(8)))
+        self.overlay.state.apply_portrait_order(self.overlay.state.portrait_generation, [3, 1, 2, 0])
+        self.assertEqual(self.overlay.state.places[:4], [3, 1, 2, 0])
+        self.assertEqual(sorted(self.overlay.state.places), list(range(8)))
 
     def test_unsure_slots_keep_the_logs_order(self):
-        self.overlay.apply_portrait_order(self.overlay.portrait_generation, [None, None, 7, 6, 5, 4, 3, 2])
-        self.assertEqual(self.overlay.places, [0, 1, 7, 6, 5, 4, 3, 2])
+        self.overlay.state.apply_portrait_order(self.overlay.state.portrait_generation, [None, None, 7, 6, 5, 4, 3, 2])
+        self.assertEqual(self.overlay.state.places, [0, 1, 7, 6, 5, 4, 3, 2])
 
     def test_stale_read_is_dropped(self):
-        before = list(self.overlay.places)
-        generation = self.overlay.portrait_generation
-        self.overlay.set_place(2, 5)  # the standings changed while the strip was being read
-        after = list(self.overlay.places)
-        self.overlay.apply_portrait_order(generation, [7, 6, 5, 4, 3, 2, 1, 0])
-        self.assertEqual(self.overlay.places, after)
+        before = list(self.overlay.state.places)
+        generation = self.overlay.state.portrait_generation
+        self.overlay.state.set_place(2, 5)  # the standings changed while the strip was being read
+        after = list(self.overlay.state.places)
+        self.overlay.state.apply_portrait_order(generation, [7, 6, 5, 4, 3, 2, 1, 0])
+        self.assertEqual(self.overlay.state.places, after)
         self.assertNotEqual(after, before)
 
 

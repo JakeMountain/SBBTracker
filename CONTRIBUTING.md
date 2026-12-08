@@ -4,6 +4,31 @@ Bug reports and pull requests are welcome at https://github.com/JakeMountain/SBB
 
 - **Setup and running from source:** see [Running from source](README.md#running-from-source-windows-python-310) in the README.
 - **Building the installer:** see [Building a release](README.md#building-a-release).
+- **Repository rules:** `main` can't be pushed to directly: changes go through a pull request whose `tests` check
+  passes, and `main` can't be force-pushed or deleted. Only repo admins can create `v*` tags. Merge with a merge
+  commit or squash (no rebase); head branches are deleted on merge. Simulator (submodule) PRs must be merged with a
+  merge commit, so the commits this repo pins stay reachable.
+- **Releasing:** a PR bumps `sbbtracker/version.py` (`./scripts/release.sh patch`), then an admin tags the merge
+  commit on `main` (`./scripts/release.sh tag`); CI builds the installer and portable zip and
+  creates a **draft** GitHub release. The maintainer writes the notes and publishes it; nothing reaches users until
+  then. Details in the README.
+- **Branching:** trunk-based. Pull requests go to `main`, and releases are tags on `main`; there are no long-lived
+  release branches. Only when an old release needs a fix while `main` has moved on: branch `release/X.Y` from tag
+  `vX.Y.Z`, fix there (cherry-pick from `main` where possible), bump to X.Y.Z+1 (through a PR into that branch), and tag it there. The tag
+  workflow builds it the same way (it doesn't care which branch the tag is on).
+- **Pre-releases:** a version with a PEP 440 pre-release suffix in `sbbtracker/version.py` (`4.22.0b1`, `4.22.0rc1`; tag
+  `v4.22.0b1`) makes the draft a GitHub **pre-release**, so only users with "Get beta updates" on are offered it.
+- **Card art:** the game's card images aren't in git. The build downloads a pinned zip from the `card-art-N`
+  GitHub release (`scripts/card-art.json` holds its URL and SHA-256; `scripts/fetch-card-art.ps1` fetches and verifies
+  it). That release is a build input, never an app release: it is a pre-release and not marked latest, and the updater
+  ignores releases without `SBBTracker_installer.exe`. When the game's art changes, with the new images in `cards\`:
+  ```powershell
+  tar -a -c -f cards-2.zip -C cards .    # PNGs at the zip's top level, no cards\ folder inside
+  (Get-FileHash cards-2.zip).Hash.ToLower()
+  gh release create card-art-2 cards-2.zip --prerelease --latest=false --target main --title "Card art 2 (build input, not an app release)" --notes "..."
+  ```
+  then put the new URL and hash in `scripts/card-art.json` and open a PR (it triggers a test build). Keep older
+  `card-art-N` releases so old tags still build.
 - **What the tracker reads:** [docs/data-sources.md](docs/data-sources.md) documents what the game's log
   contains and what it leaves out, what is read off the screen, and what data and art the repo provides itself.
   Update it when you change any of that.

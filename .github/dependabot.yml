@@ -1,0 +1,12 @@
+version: 2
+updates:
+  # Keeps the workflow actions (checkout, setup-python, ...) current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+  # Python packages: added once the dependency refresh (plan step P11) lands, so it doesn't open PRs against the
+  # 2021 pins that refresh replaces. Security alerts are on either way.

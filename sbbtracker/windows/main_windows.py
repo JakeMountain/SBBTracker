@@ -14,8 +14,9 @@ from queue import Empty, Queue
 
 import numpy as np
 
-from sbbtracker import graphs, log_sharing, paths, plotting, settings, stats, updater, version
+from sbbtracker import graphs, log_sharing, paths, plotting, record_import, settings, stats, updater, version
 from sbbtracker.branding import APP_TITLE
+from sbbtracker.game import Game, YOUR_PLAYER_ID
 from sbbtracker.languages import tr
 from sbbtracker.utils import hotkey
 from sbbtracker.utils.qt_utils import keep_on_screen, open_url
@@ -23,7 +24,8 @@ from sbbtracker.utils.sbb_logic_utils import round_to_xp
 from sbbtracker.windows.constants import default_bg_color, primary_color
 from sbbtracker.windows.overlays import BoardComp, OverlayWindow, StreamableMatchDisplay, StreamerOverlayWindow, \
     percent_text
-from sbbtracker.windows.settings_window import SettingsWindow
+from sbbtracker.windows.overlay_state import OverlayState
+from sbbtracker.windows.settings_window import ImportThread, SettingsWindow
 from sbbtracker.windows.shop_display import ShopDisplay
 
 from PySide6.QtCore import QByteArray, QEvent, QSize, QThread, QTimer, Qt, Signal
@@ -124,40 +126,6 @@ if not api_id:
 
 
 SimulationResults = namedtuple("SimulationResults", ["results", "adv_stats"])
-
-
-BOARD_FORMAT = 2  # matches/*.json boards: 2 = what the simulator was given (card ids, tribes, hero level)
-
-
-def fight_result(action) -> dict:
-    """An ActionBrawlComplete, from your side: {"result": "win" / "loss" / "draw", "damage": n}."""
-    if action.draw:
-        return {"result": "draw", "damage": 0}
-    if action.won or action.lost:
-        return {"result": "win" if action.won else "loss", "damage": action.damage}
-    return {}  # (a fight you weren't in: never seen)
-
-
-def record_fight_result(combats: list, action, round_number):
-    """Attach the result to the fight it ends: the latest one, if it was in this round and has none yet."""
-    if not combats:
-        return
-    combat = combats[-1]
-    if "result" in combat or combat.get("round") != round_number:
-        return  # (that fight's boards were never seen: don't put this result on an earlier one)
-    for player_id in (action.winner, action.loser):
-        if player_id is not None and player_id not in combat:
-            return
-    combat.update(fight_result(action))
-
-
-def fill_last_result(combats: list, placement, health):
-    """A guard for a game that ended without its last fight's result (a disconnect, a log cut short)."""
-    if combats and "result" not in combats[-1]:
-        if str(placement) == "1":
-            combats[-1].update({"result": "win", "result-source": "placement"})
-        elif health is not None and int(health) <= 0:
-            combats[-1].update({"result": "loss", "result-source": "placement"})
 
 
 def final_place(player) -> str:
@@ -329,117 +297,18 @@ class LogThread(QThread):
 
     def run(self):
         queue = Queue()
-        threading.Thread(target=log_parser.run,
-                         args=(
-                             queue,),
-                         daemon=True).start()
-        round_number = 0
-        current_player = None
-        states = graphs.LivePlayerStates()
-        matchmaking = None
-        matchmaking_queue = None
-        queue_name = None
-        after_first_combat = False
-        session_id = None
-        build_id = None
-        match_data = {}
-        combats = []
-        game_mode = None
-        bot_game = False
+        threading.Thread(target=log_parser.run, args=(queue,), daemon=True).start()
+        game = Game(tracker_id=api_id, tracker_version=version.__version__)
         while True:
             update = queue.get()
-            try:
-                job = update.job
-                state = update.state
-                if job == log_parser.JOB_MATCHMAKING:
-                    matchmaking = state.game_mode
-                    matchmaking_queue = getattr(state, "queue", None)
-                elif job == log_parser.JOB_NEWGAME:
-                    # Every game start has its own id (log_parser.GameIds). The same id again means the log is
-                    # being re-read from the start (Reattach): start that game over rather than add to it.
-                    states.clear()
-                    # new objects, not clear(): the last game's are still queued to the UI thread for its stats
-                    match_data = {}
-                    combats = []
-                    current_player = None
-                    round_number = 0
-                    self.new_game.emit(matchmaking)
-                    self.round_update.emit(0)
-                    game_mode = matchmaking
-                    queue_name = matchmaking_queue
-                    bot_game = False
-                    matchmaking = None
-                    matchmaking_queue = None
-                    after_first_combat = False
-                    session_id = state.session_id
-                    build_id = state.build_id
-                elif job == log_parser.JOB_HERODISCOVER:
-                    if round_number < 1:
-                        self.hero_discover.emit(state.choices)
-                elif job == log_parser.JOB_ROUNDINFO:
-                    round_number = state.round_num
-                    self.round_update.emit(round_number)
-                elif job == log_parser.JOB_PLAYERINFO:
-                    if str(getattr(state, "glg_id", "")).startswith("bot-"):
-                        bot_game = True
-                    self.player_update.emit(state, round_number)
-                    xp = f"{state.level}.{state.experience}"
-                    states.update_player(state.playerid, round_number, state.health, xp,
-                                         asset_utils.get_card_name(state.heroid), state.heroid)
-                    if state.current_player:
-                        current_player = state
-                        settings.set_(settings.player_id, state.playerid)
-                    self.player_info_update.emit(states)
-                    if after_first_combat:
-                        self.end_combat.emit(False)
-                    if not after_first_combat:
-                        after_first_combat = True
-                elif job == log_parser.JOB_HINDSIGHT:
-                    boards, revealed = state
-                    self.hindsight.emit(boards, revealed, round_number)
-                elif job == log_parser.JOB_BOARDINFO:
-                    self.comp_update.emit(state, round_number)
-
-                    # Saved as the simulator is given it (card ids, tribes, hero level), so it can be re-simulated.
-                    combat = sim_input.to_sim_input(state)  # (a copy: the boards are shared with other threads)
-                    combat["round"] = round_number
-                    combats.append(combat)
-                elif job == log_parser.JOB_FIGHTRESULT:
-                    record_fight_result(combats, state, round_number)
-                elif job == log_parser.JOB_ENDGAME:
-                    self.end_combat.emit(True)
-                    if state and current_player and session_id and build_id:
-                        match_data["tracker-id"] = api_id
-                        match_data["tracker-version"] = version.__version__
-                        match_data["player-id"] = current_player.playerid
-                        match_data["display-name"] = current_player.displayname
-                        match_data["match-id"] = session_id
-                        match_data["build-id"] = build_id
-                        match_data["board-format"] = BOARD_FORMAT
-                        if queue_name:
-                            match_data["queue"] = queue_name  # e.g. 8P_RANKED_Atlantis (the mode is read from it)
-                        fill_last_result(combats, state.place, state.health)
-                        match_data["combat-info"] = combats
-                        match_data["placement"] = state.place
-                        # a copy: the UI thread saves this while this thread keeps updating `states`
-                        match_data["players"] = copy.deepcopy(states.json_friendly())
-                        if bot_game:
-                            match_data["game-mode"] = stats.PRACTICE_MODE
-                        elif game_mode == "SBB99":
-                            match_data["game-mode"] = "SBB99"
-                        elif game_mode == "Normal":
-                            match_data["game-mode"] = "Ranked"
-                        else:
-                            # no matchmaker request and no bots: a group lobby
-                            match_data["game-mode"] = stats.GROUP_MODE
-                        self.stats_update.emit(states.ids_to_heroes[current_player.playerid][0], state, session_id, match_data)
-                elif job == log_parser.JOB_HEALTHUPDATE:
-                    self.health_update.emit(state)
-                elif job == log_parser.JOB_CARDUPDATE:
-                    self.update_card.emit(state)
-            except Exception:
-                # One bad line (an unknown card, a log format change) must not end tracking for the whole session
-                logging.exception(f"Error handling a {update.job} update")
+            for output in game.apply(update):
+                try:
+                    if output.signal == YOUR_PLAYER_ID:
+                        settings.set_(settings.player_id, *output.args)
+                    else:
+                        getattr(self, output.signal).emit(*output.args)
+                except Exception:
+                    logging.exception(f"Error handling a {update.job} update")
 
 
 class SBBTracker(QMainWindow):
@@ -463,13 +332,14 @@ class SBBTracker(QMainWindow):
         if settings.get(settings.show_id_window):
             self.shop_display.show()
 
-        self.overlay = OverlayWindow(self)
-        self.streamer_overlay = StreamerOverlayWindow(self)
+        # What the overlays show lives here; both windows subscribe to it (windows/overlay_state.py)
+        self.overlay_state = OverlayState()
+        self.overlay = OverlayWindow(self, self.overlay_state)
+        self.streamer_overlay = StreamerOverlayWindow(self, self.overlay_state)
         if paths.os_name == "Windows":
             self.overlay_hotkey = hotkey.HotkeyThread(*hotkey.OVERLAY_HOTKEY)
             self.overlay_hotkey.pressed.connect(self.overlay.toggle_hidden)
             self.overlay_hotkey.start()
-        self.overlay.stream_overlay = self.streamer_overlay
         settings.get(settings.enable_overlay)
         self.show_overlay()
         if settings.get(settings.streaming_mode):
@@ -587,19 +457,17 @@ class SBBTracker(QMainWindow):
 
         self.board_queue = Queue()
         self.simulation = SimulationThread(self.board_queue)
-        self.simulation.end_simulation.connect(self.overlay.simulation_stats.update_chances)
-        self.simulation.end_simulation.connect(self.streamer_overlay.simulation_stats.update_chances)
-        self.simulation.end_simulation.connect(self.overlay.adv_simulation_stats.update_chances)
-        self.simulation.end_simulation.connect(self.streamer_overlay.adv_simulation_stats.update_chances)
+        self.simulation.end_simulation.connect(self.overlay_state.update_chances)
         self.simulation.summary_ready.connect(self.end_simulation)
         self.simulation.hindsight_ready.connect(self.end_hindsight)
-        self.simulation.error_simulation.connect(self.overlay.simulation_stats.show_error)
-        self.simulation.error_simulation.connect(self.streamer_overlay.simulation_stats.show_error)
+        self.simulation.error_simulation.connect(self.overlay_state.show_sim_error)
         self.simulation.error_simulation.connect(self.simulation_error)
 
         self.sbb_watcher_thread = SBBWindowCheckThread()
         self.sbb_watcher_thread.changed_foreground.connect(self.overlay.visible_in_bg)
+        # (where the game is: each window follows it its own way; the streamer overlay only while streaming)
         self.sbb_watcher_thread.changed_rect.connect(self.overlay.set_rect)
+        self.sbb_watcher_thread.changed_rect.connect(self.streamer_overlay.set_rect)
 
         self.resize(1300, 800)
         geometry = settings.get(settings.main_window_geometry)
@@ -612,6 +480,13 @@ class SBBTracker(QMainWindow):
         self.log_updates.start()
         self.github_updates.start()
         self.simulation.start()
+
+        # Games played while the tracker wasn't running, from the game's own record files (record_import)
+        self.record_import_thread = None
+        if settings.get(settings.save_stats, True):
+            self.record_import_thread = ImportThread()
+            self.record_import_thread.found.connect(self.add_imported_games)
+            self.record_import_thread.start()
 
     def get_player_index(self, player_id: str):
         """The board (0-7) showing this player, or None once all eight boards are taken: a lobby with more players
@@ -627,11 +502,7 @@ class SBBTracker(QMainWindow):
         self.player_ids.clear()
         self.sim_results.clear()
         self.shop_display.clear()
-        self.overlay.reset_places()
-        self.overlay.enable_hovers()
-        self.overlay.hide_hero_rates()
-        self.overlay.turn_display.setVisible(settings.get(settings.enable_turn_display))
-        self.streamer_overlay.turn_display.setVisible(settings.get(settings.enable_turn_display))
+        self.overlay_state.new_game(settings.get(settings.enable_turn_display))
         for index in range(0, 8):
             self.comp_tabs.tabBar().setTabTextColor(index, "white")
             comp = self.comps[index]
@@ -640,20 +511,10 @@ class SBBTracker(QMainWindow):
             comp.current_round = 0
             comp.last_seen = None
 
-        for overlay in [self.overlay, self.streamer_overlay]:
-            overlay.comp_widget.reset()
-            overlay.simulation_stats.reset_chances()
-            overlay.adv_simulation_stats.reset_chances()
-
     def end_combat(self, end_of_game):
-        self.overlay.simulation_stats.update_labels()
-        self.overlay.adv_simulation_stats.update_labels()
-        self.streamer_overlay.simulation_stats.update_labels()
-        self.streamer_overlay.adv_simulation_stats.update_labels()
+        self.overlay_state.show_chances()
         if end_of_game:
-            self.overlay.hide_hero_rates()
-            self.overlay.disable_hovers()
-            self.overlay.turn_display.setVisible(False)
+            self.overlay_state.end_game()
 
     def get_comp(self, index: int):
         return self.comps[index]
@@ -661,8 +522,8 @@ class SBBTracker(QMainWindow):
     def update_round_num(self, round_number):
         self.round_indicator.setText(f"Turn {round_number} ({round_to_xp(round_number)})")
         self.round_indicator.update()
-        self.overlay.update_round(round_number)
-        self.overlay.hide_hero_rates()
+        self.overlay_state.set_round(round_number)
+        self.overlay_state.hide_hero_rates()
 
     def update_player(self, player, round_number):
         if player.current_player:
@@ -679,8 +540,8 @@ class SBBTracker(QMainWindow):
         comp = self.get_comp(index)
         comp.player = player
         comp.current_round = round_number
-        self.overlay.update_player(index, player.health, f"{player.level}.{player.experience}", round_number, player.place,
-                                   getattr(player, "gold", None), getattr(player, "heroid", None))
+        self.overlay_state.update_player(index, player.health, f"{player.level}.{player.experience}", round_number,
+                                         player.place, getattr(player, "gold", None), getattr(player, "heroid", None))
         self.update()
 
     def update_comp(self, state, round_number):
@@ -694,14 +555,10 @@ class SBBTracker(QMainWindow):
             # here, because the log and simulator threads read it at the same time)
             comp.composition = board
             comp.last_seen = round_number
-            self.overlay.update_comp(index, board, round_number)
-            self.streamer_overlay.update_comp(index, board, round_number)
+            self.overlay_state.update_comp(index, board, round_number)
             self.update()
 
-        self.overlay.simulation_stats.reset_chances()
-        self.overlay.adv_simulation_stats.reset_chances()
-        self.streamer_overlay.simulation_stats.reset_chances()
-        self.streamer_overlay.adv_simulation_stats.reset_chances()
+        self.overlay_state.reset_chances()
 
         self.most_recent_combat = state
         if settings.get(settings.enable_sim):
@@ -749,6 +606,17 @@ class SBBTracker(QMainWindow):
             if new_match and settings.get(settings.streamable_score_list):
                 self.streamable_scores.add_score(place)
 
+    def add_imported_games(self, found):
+        """Games read from the game's record files (on the UI thread: see settings_window.ImportThread)."""
+        try:
+            added = record_import.add_games(self.player_stats, found)
+        except Exception:
+            logging.exception("Couldn't add the games from the record files")
+            return []
+        if added:
+            self.refresh_stats_views()
+        return added
+
     def refresh_stats_views(self):
         """Everything that is drawn from the match history."""
         self.match_history.update_history_table()
@@ -766,10 +634,10 @@ class SBBTracker(QMainWindow):
         self.refresh_stats_views()
 
     def update_health(self, player):
-        # the same ordering rule as player updates (Overlay.set_place): one rule, so ties can't flip the hover
+        # the same ordering rule as player updates (OverlayState.set_place): one rule, so ties can't flip the hover
         index = self.get_player_index(player.playerid)
         if index is not None:
-            self.overlay.set_place(index, player.place)
+            self.overlay_state.set_place(index, player.place)
 
     def end_simulation(self, round_num, summary):
         self.sim_results[round_num] = summary
@@ -787,8 +655,7 @@ class SBBTracker(QMainWindow):
         lines = {tr("Revealed in their hand"): revealed,
                  tr("Win with it"): f"{percent_text(before['win-percent'])} > {percent_text(summary['win-percent'])}"
                  if 'win-percent' in before else percent_text(summary['win-percent'])}
-        for overlay in (self.overlay, self.streamer_overlay):
-            overlay.adv_simulation_stats.add_lines(lines)
+        self.overlay_state.add_adv_lines(lines)
 
     def simulation_error(self, error, round_num):
         self.sim_results[round_num] = {"error": error}
@@ -806,7 +673,7 @@ class SBBTracker(QMainWindow):
             self.streamable_scores.hide()
 
     def update_hero_discover(self, hero_ids):
-        self.hero_selection.update_heroes(hero_ids, self.player_stats, self.overlay)
+        self.hero_selection.update_heroes(hero_ids, self.player_stats, self.overlay_state)
         if settings.get(settings.auto_switch_to_hero_select):
             self.main_tabs.setCurrentIndex(1)
 
@@ -1406,7 +1273,7 @@ class HeroSelection(QWidget):
         for widget in self.heroes:
             layout.addWidget(widget)
 
-    def update_heroes(self, hero_ids, player_stats: stats.PlayerStats, overlay):
+    def update_heroes(self, hero_ids, player_stats: stats.PlayerStats, overlay_state):
         hero_names = []
         win_list, to_win_list = player_stats.generate_around_the_world_stats()  # once, not once per hero
         for i in range(0, min(4, len(hero_ids))):
@@ -1425,7 +1292,7 @@ class HeroSelection(QWidget):
                         win_status = f"{record[1]} attempts"
 
             self.heroes[i].update_hero(placement, matches, histogram, hero_id, win_status)
-            overlay.update_hero_rates(i, placement, matches, win_status)
+            overlay_state.update_hero_rates(i, placement, matches, win_status)
 
     def draw_when_shown(self):
         for widget in self.heroes:
