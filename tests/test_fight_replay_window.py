@@ -361,6 +361,47 @@ class WindowTest(unittest.TestCase):
         self.assertIn('step 8', w.rows[DIVERGING].toolTip())
 
 
+class EntryPointsTest(unittest.TestCase):
+    """How the main window opens the replay (with fakes: building the whole main window is for test_session_health)."""
+
+    def fake_window(self, replay_window, rows):
+        import pandas as pd
+        from types import SimpleNamespace
+        from sbbtracker.windows import main_windows as mw
+        fake = SimpleNamespace(player_stats=SimpleNamespace(df=pd.DataFrame(rows)), replay_window=lambda: replay_window)
+        fake.open_replay_game = lambda game, fight_no=None: mw.SBBTracker.open_replay_game(fake, game, fight_no)
+        return fake, mw
+
+    def test_a_fight_double_clicked_on_the_luck_tab_opens_at_that_game_and_fight(self):
+        from unittest import mock
+        window = frw.FightReplayWindow(background=False)
+        self.addCleanup(window.close)
+        game_id = 'game-1'
+        rows = [{'SessionId': game_id + ' ', 'Mode': 'Ranked', 'Timestamp': '2026-12-08 21:14:00', 'StartingHero': 'Mask',
+                 'EndingHero': 'Grandmother', 'Placement': '3'}]
+        fake, mw = self.fake_window(window, rows)
+        with mock.patch('sbbtracker.game_logs.find_game_log', return_value=TEXT) as find:
+            mw.SBBTracker.open_replay_fight(fake, game_id, 5)
+        find.assert_called_once_with(game_id)
+        self.assertEqual(window.model.fight_index, 5)  # (fight numbers are 0-based, like the replay's)
+        self.assertEqual(window.title_label.text(), 'Ranked · 2026-12-08 21:14 · Mask → Grandmother · 3')
+
+    def test_a_game_that_is_not_in_the_history_still_opens(self):
+        from unittest import mock
+        window = frw.FightReplayWindow(background=False)
+        self.addCleanup(window.close)
+        fake, mw = self.fake_window(window, [{'SessionId': 'other'}])
+        with mock.patch('sbbtracker.game_logs.find_game_log', return_value=None):
+            mw.SBBTracker.open_replay_fight(fake, 'unknown', 0)
+        self.assertIn('no longer available', window.message_label.text())
+
+    def test_the_luck_tab_is_connected_to_it(self):
+        import inspect
+        from sbbtracker.windows import main_windows as mw
+        self.assertIn('self.luck_tab.fight_activated.connect(self.open_replay_fight)',
+                      inspect.getsource(mw.SBBTracker.__init__))
+
+
 class FightFileTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

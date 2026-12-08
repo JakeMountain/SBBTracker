@@ -304,7 +304,8 @@ class StatsTest(unittest.TestCase):
         views = SimpleNamespace(update_history_table=mock.Mock(), update_stats_table=mock.Mock(),
                                 update_tables=mock.Mock(), update_graph=mock.Mock(), mark_stale=mock.Mock())
         window = SimpleNamespace(player_stats=player_stats, match_history=views, around_the_world=views,
-                                 stats_graph=views, unit_stats_tab=views)
+                                 stats_graph=views, unit_stats_tab=views,
+                                 luck_tab=SimpleNamespace(mark_stale=mock.Mock()))
         window.refresh_stats_views = lambda: mw.SBBTracker.refresh_stats_views(window)
         window.stats_edited = lambda: mw.SBBTracker.stats_edited(window)
         with mock.patch.object(mw.QMessageBox, "question", return_value=mw.QMessageBox.Yes):
@@ -314,6 +315,7 @@ class StatsTest(unittest.TestCase):
         for refresh in (views.update_history_table, views.update_stats_table, views.update_tables,
                         views.update_graph, views.mark_stale):  # (the Units tab reloads too)
             refresh.assert_called_once()
+        window.luck_tab.mark_stale.assert_called_once()  # (and so does the Luck tab)
 
     def test_match_numbers_stay_in_step_after_a_delete(self):
         player_stats = make_stats(random_matches(5))

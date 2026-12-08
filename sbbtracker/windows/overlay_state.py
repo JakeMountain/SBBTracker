@@ -46,6 +46,7 @@ class OverlayState(QObject):
     chances_shown = Signal()  # the fight is over: the odds that were held back can be shown
     sim_error = Signal(str, int)
     adv_lines_added = Signal(dict)
+    luck_changed = Signal(object)  # (this fight's luck, this game's average luck so far), or None when cleared
 
     def __init__(self, players: int = 8):
         super().__init__()
@@ -62,6 +63,7 @@ class OverlayState(QObject):
         self.in_brawl = False
         self.turn_display_visible = False
         self.sim_events = []  # what the odds panel was told since the last board, in order
+        self.luck = None  # (fight luck, game luck) of the fight just played, until the next board (docs/specs/luck.md)
 
     def new_game(self, show_turn_display: bool):
         self.player_places.clear()
@@ -154,12 +156,26 @@ class OverlayState(QObject):
         self.sim_error.emit(msg, round_num)
 
     def reset_chances(self):
+        """A board arrived (or a game began): the odds start again, and last fight's luck goes."""
+        self.clear_luck()
         self.sim_events.clear()
         self.chances_reset.emit()
 
     def show_chances(self):
         self.sim_events.append(("shown", ()))
         self.chances_shown.emit()
+
+    # The luck of the fight just played: shown under the odds through the shop phase, cleared with the next board
+    def show_luck(self, fight_luck: float, game_luck: float):
+        if not settings.get(settings.luck_meter):
+            return
+        self.luck = (fight_luck, game_luck)
+        self.luck_changed.emit(self.luck)
+
+    def clear_luck(self):
+        if self.luck is not None:
+            self.luck = None
+            self.luck_changed.emit(None)
 
     def add_adv_lines(self, lines: dict):
         self.sim_events.append(("lines", (lines,)))

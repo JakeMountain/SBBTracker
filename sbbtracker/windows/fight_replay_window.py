@@ -653,13 +653,13 @@ class FightReplayWindow(QMainWindow):
         self.stop_play()
         self.model.load_text(text, game=info, first=first)
 
-    def open_game(self, game_id: str, info=None):
+    def open_game(self, game_id: str, info=None, first=None):
         """The fights of a game from Match History: its saved log, else Player.log or Player-prev.log."""
         text = game_logs.find_game_log(game_id)
         if text is None:
             self.show_message(tr(NO_LOG_TEXT))
             return
-        self.open_text(text, info)
+        self.open_text(text, info, first=first)
 
     def open_current_game(self):
         """The game in progress (or the last one), cut from Player.log, at its latest fight."""
