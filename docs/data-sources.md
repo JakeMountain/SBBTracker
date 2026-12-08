@@ -55,8 +55,19 @@ far has `@0`.
 A **player reference** is the first 10 characters of the player's name, then `<U>` (you) or `<x>` (anyone else).
 A name shorter than 10 characters is padded with spaces, so references like `The Field <x>` happen. This 13-character
 token is the only player key in most events, and the tracker uses the 10-character part as the player id
-everywhere (`playerid`). Two players whose names share the first 10 characters would collide. That hasn't been
-seen yet.
+everywhere (`playerid`).
+
+Two players whose names share the first 10 characters would collide. That hasn't been seen yet, but since 4.22 the
+tracker tells them apart (`log_parser.PlayerIds`, per game):
+- `ActionAddPlayer`, `ActionEnterBrawlPhase` (both fighters) and `ActionEnterResultsPhase` carry the account id, so
+  each account gets its own player id. The first account keeps the bare reference, so ids only change on a
+  collision. The next one gets `reference#2`, and a warning is logged.
+- Cards (`ActionCreateCard`, `ActionUpdateCard`) and `ActionBrawlComplete` carry only the reference and the `<U>`
+  mark. That is enough: every fight in the log is between you and one opponent, so `<U>` is you and `<x>` is the
+  opponent named by the fight's `ActionEnterBrawlPhase`.
+- The lines that carry only a bare reference outside your fights can't be told apart: `ActionModifyXP`,
+  `ActionModifyNextLevelXP`, `ActionModifyGold` and the next opponent named by `ActionEnterShopPhase`. The tracker
+  doesn't read who they name.
 
 A full player block, as in `ActionAddPlayer`, `ActionEnterShopPhase`, `ActionEnterBrawlPhase` and
 `ActionEnterResultsPhase`:
@@ -106,7 +117,7 @@ Counts are from one 5-game, 25 MB log.
 | `ActionPresentHeroDiscover` | 1/game | The hero choices: `TheFates<uid>`, `Evella<uid>`, … | Hero pick stats on the hero selection screen |
 | `ActionAddPlayer` | about 8 per round | The full player block for every player: health, gold, XP, level, place, wins, treasure count, alignment, current hero | Health and XP graphs, leaderboard place (portrait order), names, heroes, gold (tie-break) |
 | `ActionEnterShopPhase` | 1/round | Your player block, your next opponent, `Round:N` | Round number |
-| `ActionEnterBrawlPhase` | 1/round | Both fighters' full blocks | Start of a fight: the next `CreateCard` lines are the two boards. Each fighter's `Level:` here is the hero level the simulator uses |
+| `ActionEnterBrawlPhase` | 1/round | Both fighters' full blocks | Start of a fight: the next `CreateCard` lines are the two boards. Each fighter's `Level:` here is the hero level the simulator uses. Their account ids tell apart players whose references collide |
 | `ActionCreateCard` | many | A card appearing. At fight start, every card of both boards (characters, treasures, the spell cast that turn, the opponent's hero) | **Fight boards** for the board view and the simulator. In the shop phase, your shop and hand |
 | `ActionUpdateCard` | many | A card's new stats, zone or slot | Your shop (debug window); your hand (Time Flies) |
 | `ActionMoveCard` | | `Name<uid> --> Zone[slot]` | Your hand |
@@ -125,11 +136,22 @@ Counts are from one 5-game, 25 MB log.
 | `ActionRoll`, `ActionUpdateLocked`, `ActionPlayFX`, `ActionPlayVO`, `ActionEmote`, `ActionUpdateEmotes`, `ActionShopkeeperText` | | Cosmetic | Not read |
 
 **How a fight board is gathered:** after `ActionEnterBrawlPhase`, every `ActionCreateCard` is added to one of the two
-boards. The first event of any other kind ends the board, except `ShopkeeperText`, `PlayVO`, `Emote` and
-`UpdateEmotes`, which are skipped (`COSMETIC_EVENTS`). In practice the event that ends it is usually `PlayFX` (about
-half of all fights), `Attack` or `BrawlComplete`. This is a denylist: a new cosmetic event that the server
-sends mid-board would cut every board short. Since 4.21 a board without a hero is logged as an error in
-`sbbtracker.log`, which is how that would show up.
+boards. In the 87 fights of the 0.74.16 logs checked, the cards always came as: the opponent's hero, one
+`ShopkeeperText`, then the rest. The first event after them was `Attack` (48 fights), `PlayFX` (37) or
+`BrawlComplete` (2, both boards empty). Nothing else ever came between the cards.
+
+Since 4.22 the rule is an allowlist (`log_parser.BOARD_END_EVENTS`):
+- The boards end at the first event of the fight (`FIGHT_EVENTS`: `PlayFX`, `Attack`, `DealDamage`, `Death`,
+  `CastSpell`, `UpdateCard`, `BrawlComplete` …).
+- They also end at any event that belongs between fights (`GAME_EVENTS`: a new round, player updates, the results …),
+  for a fight cut off by a disconnect. That event is then handled as usual.
+- `ShopkeeperText`, `PlayVO`, `Emote` and `UpdateEmotes` are skipped (`COSMETIC_EVENTS`).
+- **An event the parser doesn't know is skipped too**, and logged once as a warning in `sbbtracker.log`, so it can be
+  classified. Before 4.22 any unknown event ended the boards, so a new cosmetic event from the server would have cut
+  every board short. A test replay of a log with an unknown event inserted after every third card gave the same
+  boards and match data as the original log.
+
+A board without a hero is still logged as an error, as a last check.
 
 `ActionSummonCharacter`, `ActionSlayTrigger` and `ActionDeathTrigger` are named in the parser, but none appeared
 in 0.74.16 logs. Summons arrive as `ActionCreateCard` during the fight.

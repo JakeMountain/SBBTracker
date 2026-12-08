@@ -16,6 +16,7 @@ import numpy as np
 
 from sbbtracker import graphs, log_sharing, paths, plotting, settings, stats, updater, version
 from sbbtracker.branding import APP_TITLE
+from sbbtracker.game import Game, YOUR_PLAYER_ID
 from sbbtracker.languages import tr
 from sbbtracker.utils import hotkey
 from sbbtracker.utils.qt_utils import keep_on_screen, open_url
@@ -124,40 +125,6 @@ if not api_id:
 
 
 SimulationResults = namedtuple("SimulationResults", ["results", "adv_stats"])
-
-
-BOARD_FORMAT = 2  # matches/*.json boards: 2 = what the simulator was given (card ids, tribes, hero level)
-
-
-def fight_result(action) -> dict:
-    """An ActionBrawlComplete, from your side: {"result": "win" / "loss" / "draw", "damage": n}."""
-    if action.draw:
-        return {"result": "draw", "damage": 0}
-    if action.won or action.lost:
-        return {"result": "win" if action.won else "loss", "damage": action.damage}
-    return {}  # (a fight you weren't in: never seen)
-
-
-def record_fight_result(combats: list, action, round_number):
-    """Attach the result to the fight it ends: the latest one, if it was in this round and has none yet."""
-    if not combats:
-        return
-    combat = combats[-1]
-    if "result" in combat or combat.get("round") != round_number:
-        return  # (that fight's boards were never seen: don't put this result on an earlier one)
-    for player_id in (action.winner, action.loser):
-        if player_id is not None and player_id not in combat:
-            return
-    combat.update(fight_result(action))
-
-
-def fill_last_result(combats: list, placement, health):
-    """A guard for a game that ended without its last fight's result (a disconnect, a log cut short)."""
-    if combats and "result" not in combats[-1]:
-        if str(placement) == "1":
-            combats[-1].update({"result": "win", "result-source": "placement"})
-        elif health is not None and int(health) <= 0:
-            combats[-1].update({"result": "loss", "result-source": "placement"})
 
 
 def final_place(player) -> str:
@@ -329,117 +296,18 @@ class LogThread(QThread):
 
     def run(self):
         queue = Queue()
-        threading.Thread(target=log_parser.run,
-                         args=(
-                             queue,),
-                         daemon=True).start()
-        round_number = 0
-        current_player = None
-        states = graphs.LivePlayerStates()
-        matchmaking = None
-        matchmaking_queue = None
-        queue_name = None
-        after_first_combat = False
-        session_id = None
-        build_id = None
-        match_data = {}
-        combats = []
-        game_mode = None
-        bot_game = False
+        threading.Thread(target=log_parser.run, args=(queue,), daemon=True).start()
+        game = Game(tracker_id=api_id, tracker_version=version.__version__)
         while True:
             update = queue.get()
-            try:
-                job = update.job
-                state = update.state
-                if job == log_parser.JOB_MATCHMAKING:
-                    matchmaking = state.game_mode
-                    matchmaking_queue = getattr(state, "queue", None)
-                elif job == log_parser.JOB_NEWGAME:
-                    # Every game start has its own id (log_parser.GameIds). The same id again means the log is
-                    # being re-read from the start (Reattach): start that game over rather than add to it.
-                    states.clear()
-                    # new objects, not clear(): the last game's are still queued to the UI thread for its stats
-                    match_data = {}
-                    combats = []
-                    current_player = None
-                    round_number = 0
-                    self.new_game.emit(matchmaking)
-                    self.round_update.emit(0)
-                    game_mode = matchmaking
-                    queue_name = matchmaking_queue
-                    bot_game = False
-                    matchmaking = None
-                    matchmaking_queue = None
-                    after_first_combat = False
-                    session_id = state.session_id
-                    build_id = state.build_id
-                elif job == log_parser.JOB_HERODISCOVER:
-                    if round_number < 1:
-                        self.hero_discover.emit(state.choices)
-                elif job == log_parser.JOB_ROUNDINFO:
-                    round_number = state.round_num
-                    self.round_update.emit(round_number)
-                elif job == log_parser.JOB_PLAYERINFO:
-                    if str(getattr(state, "glg_id", "")).startswith("bot-"):
-                        bot_game = True
-                    self.player_update.emit(state, round_number)
-                    xp = f"{state.level}.{state.experience}"
-                    states.update_player(state.playerid, round_number, state.health, xp,
-                                         asset_utils.get_card_name(state.heroid), state.heroid)
-                    if state.current_player:
-                        current_player = state
-                        settings.set_(settings.player_id, state.playerid)
-                    self.player_info_update.emit(states)
-                    if after_first_combat:
-                        self.end_combat.emit(False)
-                    if not after_first_combat:
-                        after_first_combat = True
-                elif job == log_parser.JOB_HINDSIGHT:
-                    boards, revealed = state
-                    self.hindsight.emit(boards, revealed, round_number)
-                elif job == log_parser.JOB_BOARDINFO:
-                    self.comp_update.emit(state, round_number)
-
-                    # Saved as the simulator is given it (card ids, tribes, hero level), so it can be re-simulated.
-                    combat = sim_input.to_sim_input(state)  # (a copy: the boards are shared with other threads)
-                    combat["round"] = round_number
-                    combats.append(combat)
-                elif job == log_parser.JOB_FIGHTRESULT:
-                    record_fight_result(combats, state, round_number)
-                elif job == log_parser.JOB_ENDGAME:
-                    self.end_combat.emit(True)
-                    if state and current_player and session_id and build_id:
-                        match_data["tracker-id"] = api_id
-                        match_data["tracker-version"] = version.__version__
-                        match_data["player-id"] = current_player.playerid
-                        match_data["display-name"] = current_player.displayname
-                        match_data["match-id"] = session_id
-                        match_data["build-id"] = build_id
-                        match_data["board-format"] = BOARD_FORMAT
-                        if queue_name:
-                            match_data["queue"] = queue_name  # e.g. 8P_RANKED_Atlantis (the mode is read from it)
-                        fill_last_result(combats, state.place, state.health)
-                        match_data["combat-info"] = combats
-                        match_data["placement"] = state.place
-                        # a copy: the UI thread saves this while this thread keeps updating `states`
-                        match_data["players"] = copy.deepcopy(states.json_friendly())
-                        if bot_game:
-                            match_data["game-mode"] = stats.PRACTICE_MODE
-                        elif game_mode == "SBB99":
-                            match_data["game-mode"] = "SBB99"
-                        elif game_mode == "Normal":
-                            match_data["game-mode"] = "Ranked"
-                        else:
-                            # no matchmaker request and no bots: a group lobby
-                            match_data["game-mode"] = stats.GROUP_MODE
-                        self.stats_update.emit(states.ids_to_heroes[current_player.playerid][0], state, session_id, match_data)
-                elif job == log_parser.JOB_HEALTHUPDATE:
-                    self.health_update.emit(state)
-                elif job == log_parser.JOB_CARDUPDATE:
-                    self.update_card.emit(state)
-            except Exception:
-                # One bad line (an unknown card, a log format change) must not end tracking for the whole session
-                logging.exception(f"Error handling a {update.job} update")
+            for output in game.apply(update):
+                try:
+                    if output.signal == YOUR_PLAYER_ID:
+                        settings.set_(settings.player_id, *output.args)
+                    else:
+                        getattr(self, output.signal).emit(*output.args)
+                except Exception:
+                    logging.exception(f"Error handling a {update.job} update")
 
 
 class SBBTracker(QMainWindow):

@@ -5,10 +5,11 @@ import os
 import re
 import time
 from collections import Counter, defaultdict
-from enum import Enum
+from dataclasses import dataclass
 from os.path import exists
 from pathlib import Path
 from queue import Queue
+from typing import Optional
 
 from pygtail import Pygtail
 from sbbtracker.paths import logfile, offsetfile
@@ -53,10 +54,25 @@ EVENT_SPELL = 'Spell'
 EVENT_SHOPKEEPERTEXT = 'ActionShopkeeperText'
 EVENT_PLAYVO = 'ActionPlayVO'
 EVENT_EMOTE = 'ActionEmote'
+EVENT_TRANSFORMCARD = 'ActionTransformCard'
+EVENT_UPDATELOCKED = 'ActionUpdateLocked'
+EVENT_MATCHMAKING = 'RequestMatchmaker'  # (not a [RECV] line: "REQUEST MATCHMAKER FOR <queue>")
 
-# Cosmetic events that can arrive while the brawl boards are still being sent.
-# They must not end board gathering (the revived client sends ShopkeeperText
-# right after the opponent's hero card, which used to truncate every board).
+# Where a fight's boards end. After ActionEnterBrawlPhase the server sends both boards as ActionCreateCard lines, then
+# the fight. In the 87 fights of the 0.74.16 logs checked (Dec 2026) the boards were always: the opponent's hero, one
+# ShopkeeperText, the rest of the cards; and the first event after them was PlayFX (37), Attack (48) or
+# BrawlComplete (2, two empty boards). Nothing else ever came between the cards.
+# The boards end at the first event of the fight, or at any event between fights (a fight cut off by a disconnect).
+# Cosmetic events are skipped, and so is an event the parser doesn't know: the server adding a new kind mid-board
+# used to cut every board short (only ShopkeeperText, at first). An unknown one is logged once, to be classified.
+FIGHT_EVENTS = {EVENT_PLAYFX, EVENT_ATTACK, EVENT_DEALDAMAGE, EVENT_DEATH, EVENT_DEATHTRIGGER, EVENT_SLAYTRIGGER,
+                EVENT_SUMMONCHARACTER, EVENT_CASTSPELL, EVENT_TRANSFORMCARD, EVENT_UPDATECARD, EVENT_MOVECARD,
+                EVENT_REMOVECARD, EVENT_BRAWLCOMPLETE}
+GAME_EVENTS = {EVENT_MATCHMAKING, EVENT_CONNINFO, EVENT_ENTERINTROPHASE, EVENT_PRESENTHERODISCOVER, EVENT_ADDPLAYER,
+               EVENT_ENTERSHOPPHASE, EVENT_ENTERBRAWLPHASE, EVENT_ENTERRESULTSPHASE, EVENT_MODIFYGOLD, EVENT_MODIFYXP,
+               EVENT_MODIFYLEVEL, EVENT_MODIFYNEXTLEVELXP, EVENT_UPDATETURNTIMER, EVENT_ROLL, EVENT_UPDATELOCKED,
+               EVENT_PRESENTDISCOVER}
+BOARD_END_EVENTS = FIGHT_EVENTS | GAME_EVENTS
 COSMETIC_EVENTS = {EVENT_SHOPKEEPERTEXT, EVENT_PLAYVO, EVENT_EMOTE, EVENT_UPDATEEMOTES}
 
 TASK_ADDPLAYER = "AddPlayer"
@@ -225,13 +241,15 @@ def process_line(line, ifs):
 
         return dt
     elif event == EVENT_ENTERBRAWLPHASE:
-        player1id, _, _line = get_shortname(_line)
-        _, _, _line = process_fullname(_line)
+        player1id, player1_you, _line = get_shortname(_line)
+        _, player1_glg_id, _line = process_fullname(_line)
         player1_stats, _line = readuntil(_line, '--> ')
-        player2id, _, _line = get_shortname(_line)
+        player2id, player2_you, _line = get_shortname(_line)
+        player2_glg_id = process_fullname(_line)[1] if _line.startswith("=='") else ''
         # Each fighter's level at the start of the fight: the simulator needs it (a hero's level is its damage)
         levels = [_level(player1_stats), _level(_line)]
-        dt = {**dt, **{'player1id': player1id, 'player2id': player2id, 'levels': levels}}
+        dt = {**dt, **{'player1id': player1id, 'player2id': player2id, 'levels': levels,
+                       'glg_ids': (player1_glg_id, player2_glg_id), 'you': (player1_you, player2_you)}}
         return dt
     elif event == EVENT_BRAWLCOMPLETE:
         # Winner<x> --> damage --> Loser<U>, or a draw: "          <?> --> Draw:0 -->           <?>"
@@ -314,7 +332,7 @@ def process_line(line, ifs):
 
         dt = {**dt, **{'is_golden': is_golden, 'counter': counter, 'content_id': content_id, 'playerid': playerid,
                        'zone': zone, 'slot': slot, 'cardattack': cardattack, 'cardhealth': cardhealth,
-                       'subtypes': subtypes, 'cost': cost, 'card_uid': card_uid}}
+                       'subtypes': subtypes, 'cost': cost, 'card_uid': card_uid, 'current_player': currentplayer}}
         return dt
 
     elif event == EVENT_MOVECARD:
@@ -361,11 +379,8 @@ def parse(ifs):
     """
     for line in ifs:
         if 'REQUEST MATCHMAKER FOR' in line:
-            game_mode = "SBB99" if "100P" in line else "Normal"
-            action = Action(info=game_mode, game_state=GameState.MATCHMAKING)
-            action.queue = line.split('REQUEST MATCHMAKER FOR', 1)[1].strip()  # e.g. 8P_RANKED_Atlantis
-            action.attrs.append('queue')
-            yield action
+            yield Matchmaking(game_mode="SBB99" if "100P" in line else "Normal",
+                              queue=line.split('REQUEST MATCHMAKER FOR', 1)[1].strip())  # e.g. 8P_RANKED_Atlantis
         elif line.startswith('[RECV]'):
             _, line = readuntil(line, ' ')
             _, line = readuntil(line, ' ')
@@ -381,126 +396,180 @@ def parse(ifs):
                 yield action
 
 
-class GameState(Enum):
-    START = 1
-    END = 2
-    REAL_SHOP_PHASE = 3
-    MATCHMAKING = 4
-    UNKNOWN = 5
+# Typed events. One class per kind of line, keeping the attribute names the rest of the tracker has always read
+# (painters, sim_input, the overlays). Slotted, so a misspelt attribute fails where it is set, and every field must be
+# given, so a line read wrongly fails here rather than as an AttributeError in another thread later.
+_event = dataclass(eq=False, slots=True, kw_only=True)
 
 
-class Action:
-    def __init__(self, info, game_state=GameState.UNKNOWN):
-        if game_state == GameState.MATCHMAKING:
-            self.task = TASK_MATCHMAKING
-            self.game_mode = info
-            self.attrs = ['task', 'game_mode']
-            return
+@_event
+class Event:
+    """A line from the log the tracker has no use for, and the base of the others."""
+    action_type: str
+    task: Optional[str] = None
 
-        if info is not None:
 
-            self.action_type = info['event']
-            if self.action_type == EVENT_ADDPLAYER or self.action_type == EVENT_ENTERRESULTSPHASE:
-                self.task = TASK_ADDPLAYER
-                self.displayname = info['displayname'].strip()
-                self.heroid = info['heroid']
-                self.health = int(info['health'])
-                self.playerid = info.get("playerid", "")
-                self.place = info['place']
-                self.experience = info['experience']
-                self.level = info['level']
-                self.current_player = info["current_player"]
-                self.glg_id = info.get("glg_id", "")
-                try:
-                    self.gold = int(info.get("gold"))  # breaks ties on place in the portrait order
-                except (TypeError, ValueError):
-                    self.gold = None
-                self.attrs = ['displayname', 'playerid', 'health', 'heroid', 'place', 'level', 'experience', 'glg_id']
+@_event
+class Matchmaking(Event):
+    """REQUEST MATCHMAKER FOR <queue>: the next game's mode."""
+    action_type: str = EVENT_MATCHMAKING
+    task: str = TASK_MATCHMAKING
+    game_mode: str  # "SBB99" or "Normal"
+    queue: Optional[str] = None
 
-                if self.action_type == EVENT_ENTERRESULTSPHASE:
-                    self.task = TASK_ENDGAME
-                    self.mmr = info['mmr']
-                    # whether the server said the final place (Placement:), rather than it being the standings'
-                    self.placement_logged = info.get('placement_logged', False)
-                    self.attrs += ['mmr', 'placement_logged']
 
-            elif self.action_type == EVENT_PRESENTHERODISCOVER:
-                # TODO broken on glg side
-                self.attrs = []
-                self.task = TASK_HERODISCOVER
-                self.choices = info['choices']
-                self.attrs = ['choices']
+@_event
+class GameStart(Event):
+    """ActionConnectionInfo. `session_id` becomes the game's id (GameIds) once LogState has seen it."""
+    task: str = TASK_NEWGAME
+    session_id: str
+    build_id: str
 
-            elif self.action_type == EVENT_ENTERBRAWLPHASE:
-                self.task = TASK_GATHERIDS
-                self.player1 = info['player1id']
-                self.player2 = info['player2id']
-                levels = info.get('levels') or (None, None)
-                self.levels = {self.player1: levels[0], self.player2: levels[1]}
-                self.attrs = ['player1', 'player2', 'levels']
 
-            elif self.action_type in [EVENT_CREATECARD, EVENT_UPDATECARD]:
-                self.task = TASK_GETROUNDGATHER if self.action_type == EVENT_CREATECARD else TASK_UPDATECARD
-                cardinfo = info
+@_event
+class PlayerUpdate(Event):
+    """ActionAddPlayer: one player's health, XP, place and hero."""
+    task: str = TASK_ADDPLAYER
+    playerid: str
+    displayname: str
+    glg_id: str  # the account id: 32 hex, or bot-N
+    current_player: bool  # you
+    heroid: Optional[str]
+    health: int
+    place: Optional[str]
+    experience: Optional[str]
+    level: Optional[str]
+    gold: Optional[int] = None  # breaks ties on place in the portrait order
 
-                self.playerid = cardinfo['playerid']
-                self.cardattack = cardinfo['cardattack']
-                self.cardhealth = cardinfo['cardhealth']
-                self.is_golden = cardinfo['is_golden']
-                self.slot = cardinfo['slot']
-                self.zone = cardinfo['zone']
-                self.cost = cardinfo['cost']
-                self.subtypes = cardinfo['subtypes']
-                self.counter = cardinfo['counter']
 
-                self.content_id = info['content_id']
-                self.card_uid = info.get('card_uid')
-                self.attrs = ['cardattack', 'cardhealth', 'is_golden', 'slot', 'zone', 'cost', 'subtypes', 'counter',
-                              'content_id']
+@_event
+class GameResults(PlayerUpdate):
+    """ActionEnterResultsPhase: your final block."""
+    task: str = TASK_ENDGAME
+    mmr: object = 0
+    # whether the server said the final place (Placement:), rather than it being the standings'
+    placement_logged: bool = False
 
-            elif self.action_type in (EVENT_MOVECARD, EVENT_REMOVECARD) and info.get('card_uid'):
-                self.task = TASK_MOVECARD if self.action_type == EVENT_MOVECARD else TASK_REMOVECARD
-                self.card_uid = info['card_uid']
-                self.zone = info.get('zone')
-                self.slot = info.get('slot')
-                self.attrs = ['card_uid', 'zone', 'slot']
 
-            elif self.action_type in [EVENT_BRAWLCOMPLETE, EVENT_SUMMONCHARACTER, EVENT_ATTACK, EVENT_DEALDAMAGE]:
-                self.task = TASK_ENDROUNDGATHER
-                self.attrs = []
-                if self.action_type == EVENT_BRAWLCOMPLETE and 'draw' in info:
-                    # the fight's result: player ids of the winner and loser (None for a draw), from your side
-                    for key in ('draw', 'winner', 'loser', 'damage', 'won', 'lost'):
-                        setattr(self, key, info[key])
-                    self.attrs = ['draw', 'winner', 'loser', 'damage', 'won', 'lost']
+@_event
+class HeroDiscover(Event):
+    task: str = TASK_HERODISCOVER
+    choices: list
 
-            elif self.action_type == EVENT_ENTERSHOPPHASE:
-                self.task = TASK_GETROUND
-                self.round_num = int(info['round'])
-                self.attrs = ['round_num']
 
-            elif self.action_type == EVENT_UPDATETURNTIMER:
-                self.task = TASK_ENDCOMBAT
-                self.attrs = []
+@_event
+class FightStart(Event):
+    """ActionEnterBrawlPhase: the two fighters. Their boards follow."""
+    task: str = TASK_GATHERIDS
+    player1: str
+    player2: str
+    fighter_levels: tuple = (None, None)
+    glg_ids: tuple = ('', '')
+    you: tuple = (False, False)  # which fighter is you (<U>)
 
-            elif self.action_type == EVENT_CONNINFO:
-                self.task = TASK_NEWGAME
-                self.session_id = info['session_id']
-                self.build_id = info['build_id']
-                self.attrs = ['session_id', 'build_id']
+    @property
+    def levels(self) -> dict:
+        """Each fighter's level at the start of the fight."""
+        return {self.player1: self.fighter_levels[0], self.player2: self.fighter_levels[1]}
 
-            elif self.action_type == EVENT_MODIFYGOLD:
-                self.task = TASK_ENDPLAYERUPDATES
-                self.attrs = []
 
-            else:
-                self.task = None
-                self.attrs = []
+@_event
+class Card(Event):
+    """ActionCreateCard / ActionUpdateCard. Also a card on a fight board, and an assumed card in a hand."""
+    task: str = TASK_GETROUNDGATHER
+    playerid: str
+    content_id: str
+    zone: str
+    slot: str
+    cardattack: Optional[int]
+    cardhealth: Optional[int]
+    is_golden: bool
+    cost: str
+    subtypes: Optional[list]
+    counter: object  # the quest counter (a str), -1 when there is none
+    card_uid: Optional[str] = None
+    current_player: bool = False  # the owner is you (<U>)
+    level: Optional[int] = None  # a hero's level, on a fight board (set_hero_levels)
+    assumed: bool = False  # in a hand only because a fight revealed it (RevealedHands)
 
-            self.attrs.append("action_type")
 
-    def __repr__(self):
-        return json.dumps({k: getattr(self, k) for k in ['task', *self.attrs]}, sort_keys=True, indent=4)
+@_event
+class CardMove(Event):
+    """ActionMoveCard / ActionRemoveCard."""
+    task: str = TASK_MOVECARD
+    card_uid: str
+    zone: Optional[str] = None
+    slot: Optional[str] = None
+
+
+@_event
+class FightAction(Event):
+    """An attack, damage or summon during a fight, or an ActionBrawlComplete that couldn't be read."""
+    task: str = TASK_ENDROUNDGATHER
+
+
+@_event
+class FightResult(FightAction):
+    """ActionBrawlComplete: who won the fight just shown. Player ids of the winner and loser (None for a draw)."""
+    draw: bool
+    winner: Optional[str]
+    loser: Optional[str]
+    damage: int
+    won: bool  # from your side
+    lost: bool
+
+
+@_event
+class RoundStart(Event):
+    """ActionEnterShopPhase."""
+    task: str = TASK_GETROUND
+    round_num: int
+
+
+def Action(info) -> Event:
+    """The event for a line read by process_line."""
+    event = info['event']
+    if event in (EVENT_ADDPLAYER, EVENT_ENTERRESULTSPHASE):
+        try:
+            gold = int(info.get("gold"))
+        except (TypeError, ValueError):
+            gold = None
+        player = dict(action_type=event, playerid=info.get("playerid", ""), displayname=info['displayname'].strip(),
+                      glg_id=info.get("glg_id", ""), current_player=info["current_player"], heroid=info['heroid'],
+                      health=int(info['health']), place=info['place'], experience=info['experience'],
+                      level=info['level'], gold=gold)
+        if event == EVENT_ENTERRESULTSPHASE:
+            return GameResults(**player, mmr=info['mmr'], placement_logged=info.get('placement_logged', False))
+        return PlayerUpdate(**player)
+    if event == EVENT_PRESENTHERODISCOVER:
+        return HeroDiscover(action_type=event, choices=info['choices'])
+    if event == EVENT_ENTERBRAWLPHASE:
+        return FightStart(action_type=event, player1=info['player1id'], player2=info['player2id'],
+                          fighter_levels=tuple(info.get('levels') or (None, None)),
+                          glg_ids=info.get('glg_ids', ('', '')), you=info.get('you', (False, False)))
+    if event in (EVENT_CREATECARD, EVENT_UPDATECARD):
+        return Card(action_type=event, task=TASK_GETROUNDGATHER if event == EVENT_CREATECARD else TASK_UPDATECARD,
+                    playerid=info['playerid'], content_id=info['content_id'], zone=info['zone'], slot=info['slot'],
+                    cardattack=info['cardattack'], cardhealth=info['cardhealth'], is_golden=info['is_golden'],
+                    cost=info['cost'], subtypes=info['subtypes'], counter=info['counter'],
+                    card_uid=info.get('card_uid'), current_player=info.get('current_player', False))
+    if event in (EVENT_MOVECARD, EVENT_REMOVECARD) and info.get('card_uid'):
+        return CardMove(action_type=event, task=TASK_MOVECARD if event == EVENT_MOVECARD else TASK_REMOVECARD,
+                        card_uid=info['card_uid'], zone=info.get('zone'), slot=info.get('slot'))
+    if event == EVENT_BRAWLCOMPLETE and 'draw' in info:
+        return FightResult(action_type=event, draw=info['draw'], winner=info['winner'], loser=info['loser'],
+                           damage=info['damage'], won=info['won'], lost=info['lost'])
+    if event in (EVENT_BRAWLCOMPLETE, EVENT_SUMMONCHARACTER, EVENT_ATTACK, EVENT_DEALDAMAGE):
+        return FightAction(action_type=event)
+    if event == EVENT_ENTERSHOPPHASE:
+        return RoundStart(action_type=event, round_num=int(info['round']))
+    if event == EVENT_UPDATETURNTIMER:
+        return Event(action_type=event, task=TASK_ENDCOMBAT)
+    if event == EVENT_CONNINFO:
+        return GameStart(action_type=event, session_id=info['session_id'], build_id=info['build_id'])
+    if event == EVENT_MODIFYGOLD:
+        return Event(action_type=event, task=TASK_ENDPLAYERUPDATES)
+    return Event(action_type=event)
 
 
 class Update:
@@ -604,18 +673,9 @@ def add_missing_heroes(brawldt, last_hero_card, last_player_info):
             info = last_player_info.get(playerid)
             if info is None or not info.heroid:
                 continue
-            hero = Action(None)
-            hero.task = TASK_GETROUNDGATHER
-            hero.action_type = EVENT_CREATECARD
-            hero.content_id = info.heroid
-            hero.cardattack = 0
-            hero.cardhealth = info.health
-            hero.is_golden = False
-            hero.cost = '0'
-            hero.subtypes = None
-            hero.counter = -1
-            hero.attrs = ['cardattack', 'cardhealth', 'is_golden', 'slot', 'zone', 'cost', 'subtypes', 'counter',
-                          'content_id', 'action_type']
+            hero = Card(action_type=EVENT_CREATECARD, playerid=playerid, content_id=info.heroid, zone='Hero', slot='0',
+                        cardattack=0, cardhealth=info.health, is_golden=False, cost='0', subtypes=None, counter=-1,
+                        current_player=info.current_player)
         hero.playerid = playerid
         hero.zone = 'Hero'
         hero.slot = '0'
@@ -751,23 +811,10 @@ def assumed_cards(playerid, counts: Counter):
     cards = []
     for (content_id, golden), count in sorted(counts.items()):
         for _ in range(count):
-            card = Action(None)
-            card.task = TASK_GETROUNDGATHER
-            card.action_type = EVENT_CREATECARD
-            card.content_id = content_id
-            card.playerid = playerid
-            card.zone = 'Hand'
-            card.slot = str(len(cards))
-            card.is_golden = golden
-            card.cardattack, card.cardhealth = (4, 4) if golden else (2, 2)
-            card.cost = '4'
-            card.subtypes = None
-            card.counter = -1
-            card.card_uid = None
-            card.assumed = True
-            card.attrs = ['cardattack', 'cardhealth', 'is_golden', 'slot', 'zone', 'cost', 'subtypes', 'counter',
-                          'content_id', 'action_type']
-            cards.append(card)
+            stats = (4, 4) if golden else (2, 2)
+            cards.append(Card(action_type=EVENT_CREATECARD, playerid=playerid, content_id=content_id, zone='Hand',
+                              slot=str(len(cards)), cardattack=stats[0], cardhealth=stats[1], is_golden=golden,
+                              cost='4', subtypes=None, counter=-1, assumed=True))
     return cards
 
 
@@ -834,6 +881,87 @@ def log_was_replaced(ifs, log, size) -> bool:
         return False
 
 
+class PlayerIds:
+    """
+    One player id per player in a game. The log names players by a reference, the first 10 characters of their name,
+    and that is the player id everywhere (saved matches included). Two players whose names start alike would share it
+    and merge. Lines with an account id (AddPlayer, EnterBrawlPhase, EnterResultsPhase) say which player they mean.
+    Cards and fight results carry only the reference and the <U> mark, but that is enough: every fight the log shows
+    is between you and one opponent. The first account keeps the bare reference, so ids change only on a collision;
+    the next one is `reference#2`. What the tracker doesn't read (ModifyXP, the opponent named by EnterShopPhase) can't
+    be told apart.
+    """
+
+    def __init__(self):
+        self.ids = {}  # account id -> player id
+        self.accounts = defaultdict(list)  # reference -> the accounts using it, in the order seen
+        self.refs = {}  # player id -> reference
+        self.you = None
+        self.opponent = None  # in the latest fight
+
+    def player_id(self, ref: str, account: str) -> str:
+        if not account:
+            return ref
+        if account not in self.ids:
+            accounts = self.accounts[ref]
+            accounts.append(account)
+            player_id = ref if len(accounts) == 1 else f'{ref}#{len(accounts)}'
+            if len(accounts) == 2:
+                logger.warning('Two players in this game have names that start with the same 10 characters: '
+                               'telling them apart by account')
+            self.ids[account] = player_id
+            self.refs[player_id] = ref
+        return self.ids[account]
+
+    def _shared(self, ref) -> bool:
+        return len(self.accounts.get(ref, ())) > 1
+
+    def _by_mark(self, ref: str, you: bool) -> str:
+        """The player a reference shared by several players means, from the <U> mark: you, or your opponent."""
+        player_id = self.you if you else self.opponent
+        if player_id is not None and self.refs.get(player_id) == ref:
+            return player_id
+        return ref
+
+    def resolve(self, action):
+        """Give the action's player ids their game-wide meaning (unchanged unless names collide)."""
+        if isinstance(action, PlayerUpdate):
+            action.playerid = self.player_id(action.playerid, action.glg_id)
+            if action.current_player:
+                self.you = action.playerid
+        elif isinstance(action, FightStart):
+            fighters = [self.player_id(ref, account)
+                        for ref, account in zip((action.player1, action.player2), action.glg_ids)]
+            action.player1, action.player2 = fighters
+            for player_id, you in zip(fighters, action.you):
+                if you:
+                    self.you = player_id
+                else:
+                    self.opponent = player_id
+        elif isinstance(action, Card):
+            if self._shared(action.playerid):
+                action.playerid = self._by_mark(action.playerid, action.current_player)
+        elif isinstance(action, FightResult):
+            if action.winner is not None and self._shared(action.winner):
+                action.winner = self._by_mark(action.winner, action.won)
+            if action.loser is not None and self._shared(action.loser):
+                action.loser = self._by_mark(action.loser, action.lost)
+
+
+_unknown_in_board = set()
+
+
+def board_ends_at(action) -> bool:
+    """Whether this event, arriving while a fight's boards are read, ends them (see BOARD_END_EVENTS)."""
+    if action.action_type in BOARD_END_EVENTS:
+        return True
+    if action.action_type not in COSMETIC_EVENTS and action.action_type not in _unknown_in_board:
+        _unknown_in_board.add(action.action_type)
+        logger.warning(f'{action.action_type} arrived while a fight board was being read; skipped it. Add it to '
+                       f'log_parser.COSMETIC_EVENTS, or to FIGHT_EVENTS if it starts the fight.')
+    return False
+
+
 class LogState:
     """
     What the log has said so far about the game being read, and the Updates each action produces. No files, threads
@@ -852,6 +980,7 @@ class LogState:
         # A game that was left during the shop phase ends with player updates switched off, and the next game's
         # players were then taken for health updates: no heroes, names or graph points until its first fight.
         self.updating_players = True
+        self.players = PlayerIds()
         self.hands.reset()
         self.reveals.reset()
         self.last_hero_card = {}
@@ -876,16 +1005,26 @@ class LogState:
             self.new_game()
             out.append(Update(JOB_NEWGAME, action))
             return
+        self.players.resolve(action)
         if action.task == TASK_ENDGAME:
             out.append(Update(JOB_ENDGAME, action))
             return
 
-        if not self.inbrawl:
-            self.hands.observe(action)
-            ended = self.reveals.observe(action)
-            if ended is not None:
-                out.append(Update(JOB_HINDSIGHT, ended))
-        if not self.inbrawl and getattr(action, 'zone', None) == 'Hero':
+        if self.inbrawl:
+            if action.task == TASK_GETROUNDGATHER:
+                self.add_to_board(action)
+                return
+            if not board_ends_at(action):
+                return
+            out.append(Update(JOB_BOARDINFO, self.finish_boards()))
+            self.inbrawl = False
+            # (and the event that ended the boards is handled as usual)
+
+        self.hands.observe(action)
+        ended = self.reveals.observe(action)
+        if ended is not None:
+            out.append(Update(JOB_HINDSIGHT, ended))
+        if isinstance(action, Card) and action.zone == 'Hero':
             self.last_hero_card[action.playerid] = action
         elif action.task == TASK_ADDPLAYER:
             self.last_player_info[action.playerid] = action
@@ -894,31 +1033,13 @@ class LogState:
             out.append(Update(JOB_HERODISCOVER, action))
         elif action.task == TASK_ENDPLAYERUPDATES:
             self.updating_players = False
-        elif self.inbrawl and action.action_type in COSMETIC_EVENTS:
-            pass
-        elif action.task == TASK_ADDPLAYER and not self.updating_players:
-            out.append(Update(JOB_HEALTHUPDATE, action))
-        elif not self.inbrawl and action.task == TASK_ADDPLAYER and self.updating_players:
-            out.append(Update(JOB_PLAYERINFO, action))
-        elif not self.inbrawl and action.task == TASK_GATHERIDS:
+        elif action.task == TASK_ADDPLAYER:
+            out.append(Update(JOB_PLAYERINFO if self.updating_players else JOB_HEALTHUPDATE, action))
+        elif action.task == TASK_GATHERIDS:
             self.inbrawl = True
             self.brawldt = {action.player1: [], action.player2: []}
-            self.brawl_levels = dict(getattr(action, 'levels', {}))
+            self.brawl_levels = action.levels
             self.character_slots = defaultdict(set)
-        elif self.inbrawl and action.task == TASK_GETROUNDGATHER:
-            board = self.brawldt.get(action.playerid)
-            if board is None:
-                # a card of a player who isn't in this fight (this used to end the thread)
-                logger.debug(f'Card for {action.playerid}, who is not in this brawl')
-            elif action.zone == 'Char':
-                if action.slot not in self.character_slots[action.playerid]:
-                    self.character_slots[action.playerid].add(action.slot)
-                    board.append(action)
-            else:
-                board.append(action)
-        elif self.inbrawl and action.task != TASK_GETROUNDGATHER:
-            out.append(Update(JOB_BOARDINFO, self.finish_boards()))
-            self.inbrawl = False
         elif action.task == TASK_GETROUND:
             out.append(Update(JOB_ROUNDINFO, action))
             # The post-combat player snapshot follows the shop phase start. In ranked the turn timer (ENDCOMBAT)
@@ -929,11 +1050,23 @@ class LogState:
             self.updating_players = True
         elif action.task == TASK_MATCHMAKING:
             out.append(Update(JOB_MATCHMAKING, action))
-        elif not self.inbrawl and action.task == TASK_UPDATECARD:
+        elif action.task == TASK_UPDATECARD:
             out.append(Update(JOB_CARDUPDATE, action))
 
-        if getattr(action, 'action_type', None) == EVENT_BRAWLCOMPLETE and hasattr(action, 'draw'):
+        if isinstance(action, FightResult):
             out.append(Update(JOB_FIGHTRESULT, action))
+
+    def add_to_board(self, card):
+        board = self.brawldt.get(card.playerid)
+        if board is None:
+            # a card of a player who isn't in this fight (this used to end the thread)
+            logger.debug(f'Card for {card.playerid}, who is not in this brawl')
+        elif card.zone == 'Char':
+            if card.slot not in self.character_slots[card.playerid]:
+                self.character_slots[card.playerid].add(card.slot)
+                board.append(card)
+        else:
+            board.append(card)
 
     def finish_boards(self):
         """The fight's two boards, complete. They are not changed after this: three threads read them."""
