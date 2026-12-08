@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 from sbbtracker import settings
 from sbbtracker.languages import tr
 from sbbtracker.utils import asset_utils, sbb_logic_utils
-from sbbtracker.utils.portrait_order import PortraitReader
+from sbbtracker.utils.portrait_order import PortraitReader, forget_art
 from sbbtracker.utils.qt_utils import open_url
 from sbbtracker.utils.sbb_window_utils import get_sbb_rect
 from sbbtracker.utils.sbb_logic_utils import round_to_xp
@@ -287,6 +287,7 @@ class OverlayWindow(QMainWindow):
         self.player_gold.clear()
         self.player_heroes.clear()
         self.portrait_generation += 1
+        forget_art()  # the last game's heroes
         self.places[:] = list(range(0, 8))
         if self.stream_overlay is not None:
             self.stream_overlay.reset_places()

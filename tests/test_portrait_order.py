@@ -47,6 +47,22 @@ class ReadStripTest(unittest.TestCase):
         scores = po.score_matrix(strip, CLIENT_HEIGHT, ART, 8)
         self.assertEqual(po.match_order(scores, list(HEROES)), STRIPS['portraits_turn6.png'][:6] + [None, None])
 
+    def test_after_narrowing_the_other_strips_still_read(self):
+        # once a hero is read with certainty only its best crops are kept (memory: 34 MB -> about 2 MB a game)
+        po.forget_art()
+        try:
+            strip = Image.open(FIXTURES / 'portraits_turn6.png').convert('RGB')
+            portraits = po.portrait_vectors(strip, CLIENT_HEIGHT, 8)
+            for slot, index in enumerate(STRIPS['portraits_turn6.png']):
+                po.hero_bank(ART[index])  # (built before any read, as in the tracker)
+                po._narrow(ART[index], portraits[slot])
+            self.assertTrue(all(len(po.hero_bank(path)) == po.KEEP_CROPS for path in ART))
+            for name in ('portraits_turn4.png', 'portraits_turn7.png'):
+                scores = po.score_matrix(Image.open(FIXTURES / name).convert('RGB'), CLIENT_HEIGHT, ART, 8)
+                self.assertEqual(po.match_order(scores, list(HEROES)), STRIPS[name], name)
+        finally:
+            po.forget_art()
+
     def test_something_else_on_screen_gives_no_order(self):
         blank = Image.new('RGB', (1080, 100), (90, 70, 50))
         self.assertIsNone(po.match_order(po.score_matrix(blank, CLIENT_HEIGHT, ART, 8), list(HEROES)))
