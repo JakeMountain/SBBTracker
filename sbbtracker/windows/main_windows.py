@@ -5,9 +5,7 @@ import datetime
 import json
 import logging
 import os
-import sys
 import threading
-import time
 import uuid
 from collections import Counter, namedtuple
 from datetime import date
@@ -15,8 +13,6 @@ from pathlib import Path
 from queue import Empty, Queue
 
 import numpy as np
-import pandas as pd
-import requests
 
 from sbbtracker import graphs, log_sharing, paths, plotting, settings, stats, updater, version
 from sbbtracker.branding import APP_TITLE
@@ -30,9 +26,8 @@ from sbbtracker.windows.overlays import BoardComp, OverlayWindow, StreamableMatc
 from sbbtracker.windows.settings_window import SettingsWindow
 from sbbtracker.windows.shop_display import ShopDisplay
 
-from PySide6.QtCore import QByteArray, QEvent, QSize, QThread, QTimer, QUrl, Qt, Signal
-from PySide6.QtGui import QAction, QDesktopServices, QFont, QIcon, \
-    QPixmap
+from PySide6.QtCore import QByteArray, QEvent, QSize, QThread, QTimer, Qt, Signal
+from PySide6.QtGui import QAction, QFont, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication,
     QComboBox, QDialog, QFileDialog, QHBoxLayout,
@@ -49,7 +44,7 @@ from PySide6.QtWidgets import (
 from sbbtracker.utils import asset_utils
 from sbbtracker.parsers import log_parser
 
-from sbbbattlesim import from_state
+from sbbtracker import sim_input
 from sbbbattlesim.simulate import simulate_brawl
 from sbbbattlesim.stats import finalize_adv_stats
 from sbbtracker.utils.sim_worker import watch_parent
@@ -131,6 +126,57 @@ if not api_id:
 SimulationResults = namedtuple("SimulationResults", ["results", "adv_stats"])
 
 
+BOARD_FORMAT = 2  # matches/*.json boards: 2 = what the simulator was given (card ids, tribes, hero level)
+
+
+def fight_result(action) -> dict:
+    """An ActionBrawlComplete, from your side: {"result": "win" / "loss" / "draw", "damage": n}."""
+    if action.draw:
+        return {"result": "draw", "damage": 0}
+    if action.won or action.lost:
+        return {"result": "win" if action.won else "loss", "damage": action.damage}
+    return {}  # (a fight you weren't in: never seen)
+
+
+def record_fight_result(combats: list, action, round_number):
+    """Attach the result to the fight it ends: the latest one, if it was in this round and has none yet."""
+    if not combats:
+        return
+    combat = combats[-1]
+    if "result" in combat or combat.get("round") != round_number:
+        return  # (that fight's boards were never seen: don't put this result on an earlier one)
+    for player_id in (action.winner, action.loser):
+        if player_id is not None and player_id not in combat:
+            return
+    combat.update(fight_result(action))
+
+
+def fill_last_result(combats: list, placement, health):
+    """A guard for a game that ended without its last fight's result (a disconnect, a log cut short)."""
+    if combats and "result" not in combats[-1]:
+        if str(placement) == "1":
+            combats[-1].update({"result": "win", "result-source": "placement"})
+        elif health is not None and int(health) <= 0:
+            combats[-1].update({"result": "loss", "result-source": "placement"})
+
+
+def final_place(player) -> str:
+    """Your final place. The results line's Placement: is the server's word. Without it (older logs), the
+    standings' place is used when you were knocked out, and 1st otherwise."""
+    if getattr(player, "placement_logged", False):
+        return player.place
+    return player.place if int(player.health) <= 0 else "1"
+
+
+def attach_sim_results(match_data: dict, sim_results: dict):
+    """Save each round's odds with that round's fight. Matched on the fight's round, not its place in the list: a
+    fight the tracker didn't see (started mid-game, a disconnect) would have shifted every later round's odds onto the
+    wrong fight."""
+    for combat in match_data.get("combat-info", ()):
+        if combat.get("round") in sim_results:
+            combat["sim-results"] = sim_results[combat["round"]]
+
+
 def revealed_text(revealed: dict) -> str:
     """'Time Flies x2' for {playerid: Counter({('TimeFlies', golden): 2})}."""
     counts = Counter()
@@ -193,8 +239,7 @@ class SimulationThread(QThread):
 
         if playerid is None:
             playerid = settings.get(settings.player_id)
-        simulator_board = asset_utils.replace_template_ids(board)
-        from_stated = from_state(simulator_board)
+        from_stated = sim_input.to_sim_input(board)
         notes = hand_notes(board, from_stated, playerid)
 
         if all([from_stated[player_id]['level'] != 0 for player_id in from_stated]):
@@ -290,9 +335,10 @@ class LogThread(QThread):
                          daemon=True).start()
         round_number = 0
         current_player = None
-        counter = 0
         states = graphs.LivePlayerStates()
         matchmaking = None
+        matchmaking_queue = None
+        queue_name = None
         after_first_combat = False
         session_id = None
         build_id = None
@@ -307,6 +353,7 @@ class LogThread(QThread):
                 state = update.state
                 if job == log_parser.JOB_MATCHMAKING:
                     matchmaking = state.game_mode
+                    matchmaking_queue = getattr(state, "queue", None)
                 elif job == log_parser.JOB_NEWGAME:
                     # Every game start has its own id (log_parser.GameIds). The same id again means the log is
                     # being re-read from the start (Reattach): start that game over rather than add to it.
@@ -319,8 +366,10 @@ class LogThread(QThread):
                     self.new_game.emit(matchmaking)
                     self.round_update.emit(0)
                     game_mode = matchmaking
+                    queue_name = matchmaking_queue
                     bot_game = False
                     matchmaking = None
+                    matchmaking_queue = None
                     after_first_combat = False
                     session_id = state.session_id
                     build_id = state.build_id
@@ -351,11 +400,12 @@ class LogThread(QThread):
                 elif job == log_parser.JOB_BOARDINFO:
                     self.comp_update.emit(state, round_number)
 
-                    combat = from_state(state)
+                    # Saved as the simulator is given it (card ids, tribes, hero level), so it can be re-simulated.
+                    combat = sim_input.to_sim_input(state)  # (a copy: the boards are shared with other threads)
                     combat["round"] = round_number
                     combats.append(combat)
-                elif job == log_parser.JOB_ENDCOMBAT:
-                    counter = 0
+                elif job == log_parser.JOB_FIGHTRESULT:
+                    record_fight_result(combats, state, round_number)
                 elif job == log_parser.JOB_ENDGAME:
                     self.end_combat.emit(True)
                     if state and current_player and session_id and build_id:
@@ -365,6 +415,10 @@ class LogThread(QThread):
                         match_data["display-name"] = current_player.displayname
                         match_data["match-id"] = session_id
                         match_data["build-id"] = build_id
+                        match_data["board-format"] = BOARD_FORMAT
+                        if queue_name:
+                            match_data["queue"] = queue_name  # e.g. 8P_RANKED_Atlantis (the mode is read from it)
+                        fill_last_result(combats, state.place, state.health)
                         match_data["combat-info"] = combats
                         match_data["placement"] = state.place
                         # a copy: the UI thread saves this while this thread keeps updating `states`
@@ -636,17 +690,8 @@ class SBBTracker(QMainWindow):
             if index is None:
                 continue
             comp = self.get_comp(index)
-
-            player = comp.player
-            board_player = None
-            for char in board:
-                if char.zone == "Hero":
-                    board_player = char
-                    break
-            if player and board_player:
-                board_player.level = player.level
-            elif board_player:
-                board_player.level = 0
+            # (the hero's level is on the board already: log_parser.set_hero_levels. The board isn't written to
+            # here, because the log and simulator threads read it at the same time)
             comp.composition = board
             comp.last_seen = round_number
             self.overlay.update_comp(index, board, round_number)
@@ -672,10 +717,8 @@ class SBBTracker(QMainWindow):
                                   settings.get(settings.number_threads, 3), round_number, healths))
 
     def update_stats(self, starting_hero: str, player, session_id: str, match_data):
-        for round_num in self.sim_results:
-            index = round_num - 1
-            if "combat-info" in match_data and index < len(match_data["combat-info"]):
-                match_data["combat-info"][index]["sim-results"] = self.sim_results[round_num]
+        if match_data:
+            attach_sim_results(match_data, self.sim_results)
         if settings.get(settings.share_game_logs) and match_data and session_id not in self.shared_games:
             self.shared_games.add(session_id)
             threading.Thread(target=log_sharing.upload_game, args=(copy.deepcopy(match_data), session_id),
@@ -690,7 +733,7 @@ class SBBTracker(QMainWindow):
         else:
             save = True
         if settings.get(settings.save_stats, True) and save:
-            place = player.place if int(player.health) <= 0 else "1"
+            place = final_place(player)
             # Reattaching reports every game in the log again. One that is already in the history (or that can't
             # be added) is not a new score, and its saved details (which hold the simulator's odds from when it
             # was played) are kept.
@@ -770,8 +813,7 @@ class SBBTracker(QMainWindow):
     def export_last_comp(self):
         if self.most_recent_combat:
             with open(paths.sbbtracker_folder.joinpath("last_combat.json"), "w") as file:
-                json.dump(from_state(asset_utils.replace_template_ids(self.most_recent_combat)),
-                          file, default=lambda o: o.__dict__)
+                json.dump(sim_input.to_sim_input(self.most_recent_combat), file)
 
     def open_discord(self):
         open_url(self, 'https://discord.com/invite/2AJctfj239')
@@ -1384,7 +1426,6 @@ class HeroSelection(QWidget):
 
             self.heroes[i].update_hero(placement, matches, histogram, hero_id, win_status)
             overlay.update_hero_rates(i, placement, matches, win_status)
-        overlay.update_data_url(hero_names)
 
     def draw_when_shown(self):
         for widget in self.heroes:

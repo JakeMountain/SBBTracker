@@ -1,5 +1,4 @@
 import hashlib
-import json
 import logging
 import os
 import subprocess
@@ -9,7 +8,7 @@ from pathlib import Path
 from urllib.request import urlopen
 
 import requests
-from PySide6.QtCore import QObject, QThread, Signal
+from PySide6.QtCore import QThread, Signal
 from packaging import version as vs
 
 from sbbtracker.version import __version__
@@ -18,6 +17,37 @@ os_name = platform.system()
 
 GITHUB_REPO = "JakeMountain/SBBTracker"
 latest_release_url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+releases_url = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
+
+
+def beta_updates() -> bool:
+    try:
+        from sbbtracker import settings
+        return bool(settings.get(settings.beta_updates))
+    except Exception:
+        return False
+
+
+def newest(releases: list) -> dict:
+    """The newest published release (pre-releases included), by version."""
+    published = [release for release in releases if not release.get("draft") and release.get("tag_name")]
+
+    def version_of(release):
+        try:
+            return vs.parse(release["tag_name"])
+        except vs.InvalidVersion:
+            return vs.parse("0")
+    return max(published, key=version_of)
+
+
+def latest_release(beta: bool = None) -> dict:
+    """The release to update to: the latest full release, or with beta updates on, the newest release of any kind.
+    (GitHub's releases/latest never returns a pre-release.)"""
+    if beta is None:
+        beta = beta_updates()
+    if beta:
+        return newest(requests.get(releases_url, params={"per_page": 30}, timeout=15).json())
+    return requests.get(latest_release_url, timeout=15).json()
 
 
 def check_for_update():
@@ -25,8 +55,7 @@ def check_for_update():
     try:
         # (inside the try: with no network this raised, which ended the update thread for the session and made
         # the "Check for Updates" button do nothing)
-        r = requests.get(latest_release_url, timeout=15)
-        response = json.loads(r.text)
+        response = latest_release()
         tag = response["tag_name"]
         current_version = __version__.replace("v", "")
         update_available = vs.parse(tag) > vs.parse(current_version)
@@ -78,7 +107,7 @@ def self_update(progress_handler) -> bool:
     corrupted or swapped downloads; it can't help if the release itself was published by someone else.)
     """
     try:
-        response = requests.get(latest_release_url, timeout=15).json()
+        response = latest_release()
         asset = next((a for a in response.get("assets", []) if a.get("name") == INSTALLER), None)
         if asset is None:
             logging.warning("Couldn't find the installer on the release page")

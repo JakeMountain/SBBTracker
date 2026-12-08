@@ -76,11 +76,35 @@ SHARE_LOGS_TEXT = """Would you like to share your game logs with the SBBTracker 
 After each game, the tracker would send that game's log. It's used to fix bugs, check the battle
 simulator's accuracy, and possibly build community hero stats.
 
-* Your game session ticket is removed before anything is sent.
-* Logs include the boards, heroes and names of the players in your lobby.
+* Your game session ticket and account id are removed before anything is sent.
+* Logs include the boards and heroes of the players in your lobby. Their names and account ids are
+  replaced with stand-ins like "Player3".
 * Nothing is made public.
 
 You can change this any time in Settings > Data."""
+
+
+FAILED_START_TEXT = """SBBTracker couldn't start.
+
+The error is saved in %APPDATA%\\SBBTracker\\sbbtracker.log."""
+
+
+def recover_from_failed_start():
+    """The main window couldn't be built. Offer a newer release if there is one, else the issues page."""
+    from PySide6.QtWidgets import QMessageBox
+    from sbbtracker import updater
+    available, _, reached = updater.check_for_update()
+    if available and QMessageBox.question(
+            None, APP_TITLE, FAILED_START_TEXT + "\n\nA newer version is available. Install it now?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes:
+        if updater.self_update(lambda *args: None):
+            return  # the installer is running, and restarts the tracker when it's done
+        QMessageBox.warning(None, APP_TITLE, "The update couldn't be downloaded or didn't pass its integrity check.")
+    reply = QMessageBox.critical(None, APP_TITLE, FAILED_START_TEXT + "\n\nOpen the issues page to report it?",
+                                 QMessageBox.Yes | QMessageBox.No)
+    if reply == QMessageBox.Yes:
+        import webbrowser
+        webbrowser.open(f"https://github.com/{updater.GITHUB_REPO}/issues")
 
 
 def main():
@@ -120,38 +144,32 @@ def main():
     logging.getLogger().addHandler(logging.StreamHandler())
     sys.excepthook = log_uncaught
     threading.excepthook = log_uncaught_in_thread
-    # (matplotlib is not imported here: the main window loads it in the background once it is showing)
-    from qt_material import apply_stylesheet
-    from sbbtracker import stats, settings
-    from sbbtracker.windows.main_windows import SBBTracker
+    try:
+        # (matplotlib is not imported here: the main window loads it in the background once it is showing)
+        from qt_material import apply_stylesheet
+        from sbbtracker import stats, settings
+        from sbbtracker.windows.main_windows import SBBTracker
 
-    apply_stylesheet(app, theme='dark_teal.xml')
-    stylesheet = app.styleSheet()
-    stylesheet = stylesheet.replace("""QTabBar::tab {
+        apply_stylesheet(app, theme='dark_teal.xml')
+        stylesheet = app.styleSheet()
+        stylesheet = stylesheet.replace("""QTabBar::tab {
       color: #ffffff;
       border: 0px;
     }""", """QTabBar::tab {
       border: 0px;
     }""") + "QTabBar{ text-transform: none; }"
-    app.setStyleSheet(stylesheet)
+        app.setStyleSheet(stylesheet)
 
-    stats.backup_stats()
-
-    # TODO: uncomment this when the updater doesn't require input
-
-    #     if settings.silent_updates not in settings:
-    #         reply = QMessageBox.question(None, "Enable silent updates?",
-    #                                      f"""Would you like to enable silent updates?
-    # This will allow the application to update automatically
-    # when you open it (if there's an update).
-    #
-    # You can change this setting at any time at:
-    # settings > Updates > Enable silent updates
-    # """)
-    #         settings.set(settings.silent_updates, reply == QMessageBox.Yes)
-    #         settings.save()
-
-    main_window = SBBTracker()
+        stats.backup_stats()
+        main_window = SBBTracker()
+    except Exception:
+        # A release that can't start can't reach its own update check (it runs from the main window), so every user
+        # would be stuck on it. Offer the fix from here.
+        logging.exception("The tracker couldn't start")
+        splash.close()
+        recover_from_failed_start()
+        logging.shutdown()
+        os._exit(1)
     main_window.show()
     splash.finish(main_window)
     if not settings.get(settings.shown_welcome):

@@ -39,7 +39,8 @@ skin_mapping = { # mapping of the skin names to hero, manually collected...
     "FrozenPhoenix": "WonderWaddle"
 }
 # headers:
-# Id|InPool|Name|Cost|Level|Attack|Health|Game Text|Golden or regular|Type|Subtypes|Keywords
+# UUID|Id|InPool|Name|Cost|Level|Attack|Health|Game Text|Golden or regular|Type|Subtypes|Keywords
+# Keyed by Name without spaces: that's how the game's log names cards (docs/data-sources.md).
 with open(get_asset("CardFile.txt"), "r") as card_file:
     cardfile_df = pd.read_csv(card_file, delimiter='|')
     for index, row in cardfile_df.iterrows():
@@ -122,8 +123,6 @@ def replace_template_ids(state):
         for character in copied[playerid]:
             templateid = character.content_id
             character.content_id = get_card_content_id(templateid)
-            if hasattr(character, "health") and character.health <= 0:
-                character.content_id = ""
             if character.subtypes is None:
                 character.subtypes = get_subtypes(templateid)
     return copied

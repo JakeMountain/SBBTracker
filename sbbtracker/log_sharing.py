@@ -8,7 +8,9 @@ Two ways in, both off unless the user acts:
 
 The game logs its session ticket and uses the same value as each game's SessionId. Before anything leaves the
 machine, every ticket is replaced with a one-way hash, so games stay distinguishable but the ticket is never sent.
-The server is in server/log-upload.
+The same goes for the account's PlayFab id, which the game logs once at login (it is in a bug-report bundle, which
+sends the whole log, but not in a single game's log, which starts after it). See docs/data-sources.md for what else
+the log holds. The server is in server/log-upload.
 """
 import copy
 import gzip
@@ -28,7 +30,7 @@ UPLOAD_URL = "https://sbbtracker-logs.pages.dev/api/v1/upload"
 PRIVACY_URL = "https://sbbtracker-logs.pages.dev/"
 PART_SIZE = 1_400_000  # the server takes parts up to 1.5 MB
 
-_TICKET = re.compile(r'(?:Session Ticket: |SessionId:|SessionID\[)(\w{16,})')
+_TICKET = re.compile(r'(?:Session Ticket: |SessionId:|SessionID\[|PlayFabID: )(\w{16,})')
 _CONNECTION = re.compile(rb'\[ActionConnectionInfo\] SessionId:(\w+)')
 
 
@@ -58,8 +60,9 @@ def redact(text: str) -> str:
     return text
 
 
-def game_log(game_id: str, log: Path = None) -> str:
-    """The part of Player.log for one game: from its ConnectionInfo line up to the next game's, redacted."""
+def game_log(game_id: str, log: Path = None, redacted=True) -> str:
+    """The part of Player.log for one game: from its ConnectionInfo line up to the next game's, redacted (unless
+    `redacted` is False: for anonymize.Anonymizer, which redacts it itself)."""
     log = log or paths.logfile
     base, _, index = game_id.partition("-")
     wanted = int(index or 0)
@@ -71,7 +74,8 @@ def game_log(game_id: str, log: Path = None) -> str:
     begin = data.rfind(b"\n", 0, starts[wanted]) + 1
     later = _CONNECTION.search(data, starts[wanted] + 1)
     end = data.rfind(b"\n", 0, later.start()) + 1 if later else len(data)
-    return redact(data[begin:end].decode('utf-8', errors='replace'))
+    text = data[begin:end].decode('utf-8', errors='replace')
+    return redact(text) if redacted else text
 
 
 def match_summary(match_data: dict) -> dict:
@@ -95,20 +99,34 @@ def _post(kind: str, ref: str, name: str, payload: bytes):
         for attempt in range(3):
             try:
                 response = requests.post(UPLOAD_URL, data=part, headers=headers, timeout=60)
-                if response.status_code in (200, 429):
-                    break
             except requests.RequestException:
                 if attempt == 2:
                     raise
+                continue
+            if response.status_code == 429:
+                # rate-limited: the server is fine, this upload just waits for another game (it used to raise here)
+                logging.info("Log sharing is rate-limited; skipped this upload")
+                return
+            if response.status_code == 200:
+                break
         response.raise_for_status()
+
+
+def anonymized_game(match_data: dict, game_id: str, log: Path = None):
+    """(match summary, game log) as they are sent: player names, account ids and the server IP replaced, the same
+    way in both (sbbtracker/anonymize.py)."""
+    from sbbtracker.anonymize import Anonymizer
+    anonymizer = Anonymizer()
+    text = anonymizer.text(game_log(game_id, log, redacted=False))  # first: it learns the names
+    return anonymizer.match(match_summary(match_data)), text
 
 
 def upload_game(match_data: dict, game_id: str):
     """Upload one finished game. Runs on a background thread; never raises."""
     try:
         ref = anonymize_game_id(game_id)
-        _post("game", ref, "match.json", json.dumps(match_summary(match_data)).encode())
-        text = game_log(game_id)
+        summary, text = anonymized_game(match_data, game_id)
+        _post("game", ref, "match.json", json.dumps(summary).encode())
         if text:
             _post("game", ref, "Player.log", text.encode())
         logging.info(f"Shared game {ref}")
@@ -124,18 +142,24 @@ def bundle_files():
     return [(name, path) for name, path in candidates if path.exists()]
 
 
+def bundle_text(path: Path) -> str:
+    """A log file as it leaves the machine: redacted and anonymized (each file on its own)."""
+    from sbbtracker.anonymize import Anonymizer
+    return Anonymizer().text(path.read_text(encoding='utf-8', errors='replace'))
+
+
 def send_bundle() -> str:
     """Upload the current logs. Returns the reference to quote when reporting the problem."""
     ref = "b-" + uuid.uuid4().hex[:8]
     for name, path in bundle_files():
-        _post("bundle", ref, name, redact(path.read_text(encoding='utf-8', errors='replace')).encode())
+        _post("bundle", ref, name, bundle_text(path).encode())
     return ref
 
 
 def save_bundle(folder: Path) -> Path:
-    """Write the current logs, redacted, to a zip for attaching to a GitHub issue."""
+    """Write the current logs, redacted and anonymized, to a zip for attaching to a GitHub issue."""
     target = Path(folder).joinpath("SBBTracker-logs.zip")
     with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for name, path in bundle_files():
-            archive.writestr(name, redact(path.read_text(encoding='utf-8', errors='replace')))
+            archive.writestr(name, bundle_text(path))
     return target

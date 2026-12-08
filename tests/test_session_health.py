@@ -496,8 +496,18 @@ class UpdaterTest(unittest.TestCase):
 
     def test_release_without_notes(self):
         with mock.patch.object(updater.requests, "get") as get:
-            get.return_value.text = json.dumps({"tag_name": "v999.0.0", "body": None})
+            get.return_value.json.return_value = {"tag_name": "v999.0.0", "body": None}
             self.assertEqual(updater.check_updates(), (True, ""))
+
+    def test_beta_updates_take_the_newest_release_of_any_kind(self):
+        releases = [{"tag_name": "v4.20.0"}, {"tag_name": "v4.22.0-beta.1", "prerelease": True},
+                    {"tag_name": "v4.21.0"}, {"tag_name": "v9.0.0", "draft": True}]
+        with mock.patch.object(updater.requests, "get") as get:
+            get.return_value.json.return_value = releases
+            self.assertEqual(updater.latest_release(beta=True)["tag_name"], "v4.22.0-beta.1")
+            self.assertEqual(get.call_args.args[0], updater.releases_url)
+            updater.latest_release(beta=False)
+            self.assertEqual(get.call_args.args[0], updater.latest_release_url)
 
     def test_download_passes_a_timeout_and_reports_progress(self):
         import io

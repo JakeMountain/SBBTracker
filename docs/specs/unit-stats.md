@@ -1,6 +1,7 @@
 # Spec: unit win-rate stats
 
-Status: proposed, not started. Written 2026-12-06.
+Status: Part 1 (record fight results) done in 4.21.0, along with boards saved in the simulator's format
+(`"board-format": 2`). Parts 2–4 not started. Written 2026-12-06.
 
 ## Goal
 
@@ -33,7 +34,10 @@ Each finished game is saved to `%APPDATA%\SBBTracker\matches\<game id>.json`, ab
 [ActionBrawlComplete] Mountain23<U> --> 3 --> Todgers039<x>
 ```
 
-A tie is logged as `Draw:0`. The game's final fight has no `BrawlComplete` line.
+A tie is logged as `Draw:0`. Every fight has one, including the game's final fight. (This spec first said the
+final fight had none; a check of 6 games and 78 fights in December 2026 found one per fight.) `BrawlComplete` can
+also arrive while the boards are still being gathered, so the new task has to end board gathering as well as
+record the result.
 
 ## Part 1: record fight results
 
@@ -45,7 +49,8 @@ A tie is logged as `Draw:0`. The game's final fight has no `BrawlComplete` line.
 2. **Log thread** (`main_windows.py`, the `JOB_ENDGAME` path):
    - Attach the result to the matching `combat-info` entry as `"result": "win" | "loss" | "draw"`, from your
      point of view, plus `"damage": int`.
-   - The game's last fight has no `BrawlComplete` line. Fill it in from the game's outcome:
+   - As a guard, if a fight still has no result when the game ends (a disconnect, a log cut short), fill it in
+     from the game's outcome:
      - placement 1 → `win`;
      - knocked out (health ≤ 0 at the end) → `loss`;
      - otherwise leave `result` unset.

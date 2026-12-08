@@ -407,9 +407,17 @@ class PlayerStats:
                 i += 1
 
     def save_match_info(self, match_info, session_id):
+        # written next to it and swapped in (see save): a crash mid-write left a cut-off file
         match_file = paths.matches_dir.joinpath(f"{session_id}.json")
-        with open(match_file, 'w') as f:
-            json.dump(match_info, f)
+        with NamedTemporaryFile(delete=False, mode='w', dir=str(paths.matches_dir), prefix="match-",
+                                suffix=".tmp") as temp_file:
+            json.dump(match_info, temp_file)
+            temp_name = temp_file.name
+        try:
+            os.replace(temp_name, match_file)
+        finally:
+            if os.path.exists(temp_name):
+                os.remove(temp_name)
 
 
 def extract_endgame_stats_from_record_file(filename):

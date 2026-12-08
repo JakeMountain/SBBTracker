@@ -9,8 +9,9 @@ with Functions, and a D1 database that stores the gzip-compressed uploads. https
 - `functions/api/v1/admin/`: lists, downloads and deletes uploads. Requests need `Authorization: Bearer <ADMIN_TOKEN>`.
 - `schema.sql`: the `uploads` table.
 
-The tracker side is `sbbtracker/log_sharing.py`. It replaces the game's session ticket with a hash before
-anything is sent.
+The tracker side is `sbbtracker/log_sharing.py`. It replaces the game's session ticket and the account's PlayFab
+id with a hash before anything is sent. `public/index.html` is the privacy notice that the tracker links to. Keep
+it in step with what `log_sharing.py` sends (see `docs/data-sources.md`), and redeploy after changing it.
 
 ## Deploy
 Needs a Cloudflare API token with Pages and D1 edit rights in `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.

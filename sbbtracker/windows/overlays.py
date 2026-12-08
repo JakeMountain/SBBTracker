@@ -1,9 +1,8 @@
-import logging
 import operator
 
-from PySide6 import QtCore, QtGui
+from PySide6 import QtGui
 from PySide6.QtCore import QObject, QPoint, QRect, QSize, QTimer, Qt, Signal
-from PySide6.QtGui import QColor, QCursor, QFont, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap, QRegion
+from PySide6.QtGui import QColor, QCursor, QFont, QGuiApplication, QPainter, QPainterPath, QPen, QRegion
 from PySide6.QtWidgets import (
     QBoxLayout, QFrame,
     QGridLayout, QHBoxLayout,
@@ -16,13 +15,11 @@ from PySide6.QtWidgets import (
 
 from sbbtracker import settings
 from sbbtracker.languages import tr
-from sbbtracker.utils import asset_utils, sbb_logic_utils
 from sbbtracker.utils.portrait_order import PortraitReader, forget_art
-from sbbtracker.utils.qt_utils import open_url
 from sbbtracker.utils.sbb_window_utils import get_sbb_rect
 from sbbtracker.utils.sbb_logic_utils import round_to_xp
 from sbbtracker.windows.board_comps import BoardComp
-from sbbtracker.windows.constants import default_bg_color, default_bg_color_rgb
+from sbbtracker.windows.constants import default_bg_color_rgb
 
 
 def get_hover_size(resolution: (int, int)):
@@ -51,10 +48,6 @@ def get_hero_discover_location(resolution: (int, int), location: int):
 
 def get_hero_discover_size(resolution: (int, int)):
     return int(resolution[1] * 14 / 64), int(resolution[1] * 0.075)
-
-def get_data_button_location(resolution: (int, int)):
-    fourth_hero = get_hero_discover_location(resolution, 3)
-    return fourth_hero[0] + 50, resolution[1] - resolution[1] / 10
 
 hover_size = (100, 100)
 p1_loc = (38, 247)
@@ -148,13 +141,6 @@ class OverlayWindow(QMainWindow):
         self.pin_comp = False
 
         self.show_hide = True
-
-        self.data_button = QPushButton(tr("SBBTracker Ratings"), main_widget)
-        self.data_button.clicked.connect(self.open_data_page)
-        self.data_button.setFont(QFont("Roboto", 14))
-        self.data_button.resize(self.data_button.sizeHint().width(), self.data_button.sizeHint().height())
-        self.data_button.setVisible(False)
-        self.data_url = 'https://sbbtracker.com/data'
 
         self.comp_widget = OverlayCompWidget(self)
         self.places = list(range(0, 8))
@@ -399,7 +385,6 @@ class OverlayWindow(QMainWindow):
             self.turn_display.label.setFont(QFont("Roboto", int(settings.get(settings.turn_display_font_size))))
             self.turn_display.update()
 
-            self.data_button.move(*get_data_button_location(self.sbb_rect.size().toTuple()))
 
             for i, widget in enumerate(self.hero_rates):
                 widget.setFixedSize(*get_hero_discover_size(self.sbb_rect.size().toTuple()))
@@ -467,20 +452,11 @@ class OverlayWindow(QMainWindow):
                 self.stream_overlay.update_hero_rates(index, placement, matches, win_status)
 
     def hide_hero_rates(self):
-        self.data_button.setVisible(False)
         for rate in self.hero_rates:
             rate.setVisible(False)
         if self.stream_overlay is not None:
             self.stream_overlay.hide_hero_rates()
         self.update()
-
-    def update_data_url(self, hero_names):
-        # sbbtracker.com (community hero ratings) is offline, so the ratings button stays hidden.
-        if settings.get(settings.enable_hero_stats):
-            self.data_url = 'https://www.sbbtracker.com/data?dataset=mythic&heroes=' + ','.join(hero_names)
-
-    def open_data_page(self):
-        open_url(self, self.data_url)
 
 
 class StreamerOverlayWindow(OverlayWindow):

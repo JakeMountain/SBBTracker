@@ -9,8 +9,8 @@
 <h2>What is sent</h2>
 <ul>
 <li>Only if you turn on <em>Share my game logs</em> in the tracker's settings, or press <em>Send logs to the developer</em>.</li>
-<li>For each finished game: that game's part of the game log, and the tracker's match summary (heroes, health, boards, placements and the simulator's odds). If you press <em>Send logs</em>, the log files you chose to send. Logs contain the names of the players in your lobby.</li>
-<li>Before sending, the tracker replaces the game's session ticket with a one-way hash, everywhere it appears.</li>
+<li>For each finished game: that game's part of the game log, and the tracker's match summary (heroes, health, boards, placements and the simulator's odds). If you press <em>Send logs</em>: the game's current and previous log and the tracker's own log. Game logs contain the boards and heroes of the players in your lobby.</li>
+<li>Before sending, the tracker replaces the game's session ticket and your account's PlayFab id with a one-way hash, replaces every player's name with a stand-in ("Me", "Player1", ...) and their game account id with a one-way hash, and removes the game server's address. (Tracker versions up to 4.20.0 sent names, game account ids and the server address as they were.)</li>
 <li>Your tracker version and a random id made by your install. A salted hash of your IP address is kept only for rate limiting.</li>
 </ul>
 <h2>Who can see it</h2>
