@@ -134,3 +134,12 @@ def get_subtypes(template_id):
     except TypeError:
         _warn_unknown(template_id)
         return ""
+
+
+@lru_cache(maxsize=1)
+def character_tiers() -> dict:
+    """{display name: tier (the card file's Level)} of the characters that can be bought (golden copies share the
+    regular copy's tier)."""
+    regular = cardfile_df[(cardfile_df["Type"] == "Character") & (cardfile_df["Golden or regular"] == "Regular")
+                          & (cardfile_df["InPool"] == True)]  # noqa: E712 (a pandas comparison)
+    return {name: int(level) for name, level in zip(regular["Name"], regular["Level"])}

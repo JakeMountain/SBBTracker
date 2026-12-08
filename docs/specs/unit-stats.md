@@ -1,7 +1,32 @@
 # Spec: unit win-rate stats
 
-Status: Part 1 (record fight results) done in 4.21.0, along with boards saved in the simulator's format
-(`"board-format": 2`). Parts 2–4 not started. Written 2026-12-06.
+Status: Parts 1-4 built (Part 1 item 1-2 in 4.21.0 along with boards saved in the simulator's format,
+`"board-format": 2`; the rest in the change that adds the Units tab). Written 2026-12-06.
+
+**How it differs from what is written below** (the spec was written before the history index existed):
+
+- **No `unit_stats_cache.json`.** The numbers are computed from the SQLite index (`sbbtracker/history_index.py`,
+  `history.db`), which is derived from `stats.csv` and `matches/*.json` and rebuilt at start-up. Its schema version is
+  2: `fights.result_source` / `opponent_kind` are filled for old matches too, and a `finals` table holds every
+  final board with its place. `unit_stats.compute()` and `conditional()` take the index, not raw matches.
+- **Inferred results (Part 1 item 3) live in the index, not in the JSON.** A match with no `result` at all gets them
+  worked out when it is indexed (`sbbtracker/fight_results.py`), stored with `result_source = 'inferred'`. The match
+  files are never rewritten. The Units tab says how many results were recorded and how many inferred. Rules: your
+  health drops: loss; theirs drops: win; neither: draw; both, or a missing number: skipped. Two additions: a ghost's
+  health can't drop, so a fight against a ghost with no health lost by you counts as a win (a draw looks the same, and
+  skipping those would keep only the losses); the last fight has no later health number, so your placement says it
+  (1st: win, otherwise a loss).
+- **`opponent-kind` (item 4)** is saved on each fight when a game ends (`game.record_opponent_kinds`) and worked out
+  from the health history for older matches. Ghost fights count (there is no filter for them yet).
+- **Health alignment** (measured on 125 fights of 9 matches, and checked against the 25 fights of the fixture logs, where
+  the inferred and logged results agree on every one): the health lost in round R's fight shows at `healths[R + 1]`.
+- **The minimum sample** is one spin box (fights; a unit also qualifies with a quarter of that many endgame games).
+  Partner view: its own minimum (games with both units).
+- **Part 4 places** come from `fight_results.final_places`: your placement is fixed, everyone else is ordered by the
+  round they were knocked out, ties and the players still alive in the last record share the average of the places they
+  fill. An opponent's final board is the last one you saw up to their knockout round (or the game's end), if that was at
+  most 2 rounds before it.
+- `conditional()` returns the rows; `anchor_summary()` gives the header's game count and AVP.
 
 ## Goal
 
@@ -112,9 +137,10 @@ def compute(matches: Iterable[dict], *, mode=stats.ALL_MODES, start=None, end=No
 
 **Performance:** 1,000 games is about 35 MB of JSON.
 - Load the matches in a background thread the first time the tab is opened.
-- Keep a cache, `unit_stats_cache.json`, with one compact summary per game (units per fight, result, final
-  board, placement, mode, date). Key it by file name and mtime, so later opens read only new games.
-- Recompute when a game is saved.
+- ~~Keep a cache, `unit_stats_cache.json`~~: the history index does this job (see the top). Measured on a made-up
+  1,000-game history: index rebuild 2.6 s (once, at start-up, in the background), `compute()` 0.2 s,
+  `conditional()` 0.2 s.
+- Recompute when a game is saved (the tab marks itself stale and reloads when it is shown).
 
 ## Part 3: show it
 

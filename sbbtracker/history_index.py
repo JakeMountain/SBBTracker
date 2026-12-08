@@ -18,13 +18,19 @@ Tables (schema version `SCHEMA_VERSION`; a change rebuilds the whole file):
                 game has no JSON), player_id, in_history (a stats.csv row exists), has_details (a readable JSON
                 exists), tracker_version
     fights      session_id, fight_no (0-based order in the game), round, opponent_id, opponent_hero, opponent_hero_name,
-                result ('win' / 'loss' / 'draw' from your side, NULL when unknown), result_source, damage,
-                win_pct, tie_pct, loss_pct (the simulator's odds; NULL without `sim-results`), opponent_kind,
+                result ('win' / 'loss' / 'draw' from your side, NULL when unknown), result_source (NULL: recorded by
+                the log; 'placement': the last fight, filled in from the placement; 'inferred': worked out here from the
+                health history of a match saved without results, see fight_results.py), damage,
+                win_pct, tie_pct, loss_pct (the simulator's odds; NULL without `sim-results`), opponent_kind ('player' or
+                'ghost': already knocked out; recorded, or worked out from the health history),
                 is_last (your last fight of the game: its board is the final board)
     boards      session_id, fight_no, side ('me' / 'opponent'), player_id, hero, hero_name, hero_level, json
                 (the board exactly as saved)
     board_units session_id, fight_no, side, kind ('character' / 'treasure'), unit_id, unit_name (the display name;
                 the same for both board formats), golden, position, attack, health, tier
+    finals      session_id, player_id, side, fight_no, place (REAL: tied eliminations share the average place): the
+                final board of every player whose board was seen late enough, yours included, for unit-stats Part 4
+                ("what goes with this unit"). Its units are the `board_units` rows of (session_id, fight_no, side)
 
 Matches whose JSON is missing or unreadable still get a `matches` row from stats.csv. A JSON file without a
 stats.csv row (a match deleted from the history before its file was deleted too) is stored with `in_history = 0`:
@@ -48,9 +54,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Optional
 
-from sbbtracker import paths
+from sbbtracker import fight_results, paths
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2: inferred results and opponent kinds, `finals`
 DB_NAME = "history.db"
 BOARD_FORMAT_LEGACY = 1  # a match saved without "board-format"
 # The same as stats.UNCOUNTED_MODES (tests keep them equal). Not imported: stats pulls in pandas.
@@ -75,11 +81,14 @@ CREATE TABLE board_units (
     session_id TEXT NOT NULL, fight_no INTEGER NOT NULL, side TEXT NOT NULL, kind TEXT NOT NULL, unit_id TEXT,
     unit_name TEXT, golden INTEGER NOT NULL DEFAULT 0, position INTEGER, attack INTEGER, health INTEGER,
     tier INTEGER);
+CREATE TABLE finals (
+    session_id TEXT NOT NULL, player_id TEXT NOT NULL, side TEXT NOT NULL, fight_no INTEGER NOT NULL,
+    place REAL NOT NULL, PRIMARY KEY (session_id, player_id));
 CREATE INDEX board_units_unit ON board_units (unit_name, side, kind);
 CREATE INDEX board_units_fight ON board_units (session_id, fight_no, side);
 CREATE INDEX matches_mode ON matches (mode, timestamp);
 """
-_DATA_TABLES = ("board_units", "boards", "fights", "matches", "meta")
+_DATA_TABLES = ("board_units", "boards", "finals", "fights", "matches", "meta")
 
 _names = {}
 
@@ -151,26 +160,39 @@ def _parse_details(session_id: str, data) -> dict:
     if not isinstance(data, dict) or not isinstance(data.get("combat-info"), list):
         raise ValueError("no combat-info")
     player_id = str(data.get("player-id") or "").strip()
-    fights, boards, units = [], [], []
-    last_fight = None
+    placement = _int(data.get("placement"))
+    healths = fight_results.player_healths(data)
+    entries = []  # (combat, your board, opponent id, opponent board)
     for combat in data["combat-info"]:
         if not isinstance(combat, dict):
             continue
-        sides = {str(key).strip(): value for key, value in combat.items()
-                 if isinstance(value, dict) and isinstance(value.get("characters"), list)}
-        mine = sides.pop(player_id, None)
-        if mine is None:
-            continue  # a fight we can't place on a side isn't indexed
-        fight_no = len(fights)
-        opponent_id, theirs = next(iter(sides.items()), (None, None))
+        mine, opponent_id, theirs = fight_results.fight_sides(combat, player_id)
+        if mine is not None:  # a fight we can't place on a side isn't indexed
+            entries.append((combat, mine, opponent_id, theirs))
+    # a match saved with results has them (and its last fight's filled in from the placement); one saved without any
+    # (before 4.21) gets them worked out from the health history
+    inferred = []
+    if not any(combat.get("result") in RESULTS for combat, *_ in entries):
+        inferred = fight_results.infer_results(healths, player_id, [(opponent_id, _int(combat.get("round")))
+                                                                    for combat, _, opponent_id, _ in entries],
+                                               placement)
+    fights, boards, units = [], [], []
+    for fight_no, (combat, mine, opponent_id, theirs) in enumerate(entries):
+        round_number = _int(combat.get("round"))
         sim = combat.get("sim-results") if isinstance(combat.get("sim-results"), dict) else {}
         hero = theirs.get("hero") if theirs else None
-        fights.append((session_id, fight_no, _int(combat.get("round")), opponent_id, hero,
-                       display_name(hero) if hero else None,
-                       combat.get("result") if combat.get("result") in RESULTS else None,
-                       combat.get("result-source"), _int(combat.get("damage")), _float(sim.get("win-percent")),
-                       _float(sim.get("tie-percent")), _float(sim.get("loss-percent")), combat.get("opponent-kind")))
-        last_fight = fight_no
+        result, source, damage = combat.get("result"), combat.get("result-source"), _int(combat.get("damage"))
+        if result not in RESULTS:
+            result = None
+        guess = inferred[fight_no] if inferred else None
+        if guess:
+            result, source, damage = guess["result"], "inferred", guess["damage"]
+        kind = combat.get("opponent-kind")
+        if kind not in ("player", "ghost"):
+            kind = "ghost" if fight_results.is_ghost(healths, opponent_id, round_number) else "player"
+        fights.append((session_id, fight_no, round_number, opponent_id, hero, display_name(hero) if hero else None,
+                       result, source, damage, _float(sim.get("win-percent")), _float(sim.get("tie-percent")),
+                       _float(sim.get("loss-percent")), kind))
         for side, name, board in (("me", player_id, mine), ("opponent", opponent_id, theirs)):
             if board is None:
                 continue
@@ -188,10 +210,46 @@ def _parse_details(session_id: str, data) -> dict:
                 if isinstance(treasure, str) and treasure:
                     units.append((session_id, fight_no, side, "treasure", treasure, display_name(treasure), 0,
                                   None, None, None, None))
+    last_fight = len(entries) - 1 if entries else None
     return {"fights": fights, "boards": boards, "units": units, "last_fight": last_fight,
+            "finals": _finals(player_id, placement, healths, fights),
             "match": {"player_id": player_id, "board_format": _int(data.get("board-format"), BOARD_FORMAT_LEGACY),
-                      "placement": _int(data.get("placement")), "mode": data.get("game-mode"),
+                      "placement": placement, "mode": data.get("game-mode"),
                       "queue": data.get("queue"), "tracker_version": data.get("tracker-version")}}
+
+
+# A player's last board counts as their final one if it was seen at most this many rounds before they were knocked
+# out (or before the game ended, for those who outlasted you).
+FINAL_BOARD_MAX_AGE = 2
+
+
+def _finals(player_id, placement, healths, fights) -> list:
+    """The `finals` rows: yours (the last fight's board, your placement) and each opponent's last board seen late
+    enough, with their place from the order everyone was knocked out (fight_results.final_places)."""
+    if not fights:
+        return []
+    rows = []
+    if placement is not None:
+        rows.append((fights[0][0], player_id, "me", len(fights) - 1, float(placement)))
+    places = fight_results.final_places(healths, player_id, placement)
+    game_end = max((fight[2] for fight in fights if fight[2] is not None), default=None)
+    seen = {}  # opponent id -> (fight_no, round) of the fights, in order
+    for fight in fights:
+        if fight[3]:
+            seen.setdefault(fight[3], []).append((fight[1], fight[2]))
+    for opponent, place in places.items():
+        if opponent == player_id or opponent not in seen:
+            continue
+        end = fight_results.elimination_round(healths, opponent)
+        end = game_end if end is None else end
+        if end is None:
+            continue
+        # the board of their last fight up to the round that knocked them out (a ghost's board is the same)
+        candidates = [(fight_no, round_number) for fight_no, round_number in seen[opponent]
+                      if round_number is not None and round_number <= end]
+        if candidates and end - candidates[-1][1] <= FINAL_BOARD_MAX_AGE:
+            rows.append((fights[0][0], opponent, "opponent", candidates[-1][0], place))
+    return rows
 
 
 class HistoryIndex:
@@ -203,6 +261,8 @@ class HistoryIndex:
         self.matches_dir = Path(matches_dir) if matches_dir else Path(paths.matches_dir)
         self._local = threading.local()
         self._synced = False  # ensure_current has finished once: only then may signatures be refreshed
+        self._ready = threading.Event()  # set with _synced, for readers that would rather wait than see half a build
+        self.syncing = False  # start_background_sync is running (or ran): there is something to wait for
 
     # ----- connections and schema -----
 
@@ -266,6 +326,13 @@ class HistoryIndex:
             self._local.con = None
             con.close()
 
+    def wait_until_current(self, timeout: float) -> bool:
+        """Wait for the start-up sync (start_background_sync) to finish, for a reader that needs the whole history.
+        False if it hadn't by `timeout` seconds (it failed). Returns at once when no sync was started."""
+        if not self.syncing:
+            return self._ready.is_set()
+        return self._ready.wait(timeout)
+
     # ----- signatures -----
 
     def stats_signature(self) -> str:
@@ -306,6 +373,7 @@ class HistoryIndex:
         """Rebuild unless the index matches its sources. Meant for a background thread at start-up."""
         if self.is_current():
             self._synced = True
+            self._ready.set()
             return BuildReport()
         return self.rebuild()
 
@@ -366,6 +434,7 @@ class HistoryIndex:
             raise
         report.seconds = time.perf_counter() - start
         self._synced = True
+        self._ready.set()
         if report.skipped:
             shown = "; ".join(f"{name} ({why})" for name, why in list(report.skipped.items())[:5])
             logging.warning(f"history index: left out {len(report.skipped)} match file(s): {shown}")
@@ -391,6 +460,7 @@ class HistoryIndex:
         con.execute("DELETE FROM board_units WHERE session_id = ?", (session_id,))
         con.execute("DELETE FROM boards WHERE session_id = ?", (session_id,))
         con.execute("DELETE FROM fights WHERE session_id = ?", (session_id,))
+        con.execute("DELETE FROM finals WHERE session_id = ?", (session_id,))
         con.execute("INSERT OR REPLACE INTO matches (session_id, starting_hero, ending_hero, placement, timestamp, mmr,"
                     " mode, queue, board_format, player_id, in_history, has_details, tracker_version)"
                     " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -408,6 +478,8 @@ class HistoryIndex:
                         (session_id, details["last_fight"]))
         con.executemany("INSERT INTO boards (session_id, fight_no, side, player_id, hero, hero_name, hero_level, json)"
                         " VALUES (?, ?, ?, ?, ?, ?, ?, ?)", details["boards"])
+        con.executemany("INSERT INTO finals (session_id, player_id, side, fight_no, place) VALUES (?, ?, ?, ?, ?)",
+                        details["finals"])
         con.executemany("INSERT INTO board_units (session_id, fight_no, side, kind, unit_id, unit_name, golden,"
                         " position, attack, health, tier) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", details["units"])
         if report is not None:
@@ -450,7 +522,7 @@ class HistoryIndex:
         con = self._conn()
         con.execute("BEGIN IMMEDIATE")
         try:
-            for table in ("board_units", "boards", "fights", "matches"):
+            for table in ("board_units", "boards", "finals", "fights", "matches"):
                 con.execute(f"DELETE FROM {table} WHERE session_id = ?", (session_id,))
             con.execute("COMMIT")
         except BaseException:
@@ -462,7 +534,7 @@ class HistoryIndex:
         con = self._conn()
         con.execute("BEGIN IMMEDIATE")
         try:
-            for table in ("board_units", "boards", "fights", "matches"):
+            for table in ("board_units", "boards", "finals", "fights", "matches"):
                 con.execute(f"DELETE FROM {table}")
             con.execute("COMMIT")
         except BaseException:
@@ -472,13 +544,15 @@ class HistoryIndex:
 
     # ----- queries -----
     # Shared parameters: `mode` None means every mode except practice and group games (like stats.ALL_MODES);
-    # "Group" also matches the older "Other". `start` / `end` are "YYYY-MM-DD", inclusive. `golden` None counts a
-    # unit golden or not, True only golden copies, False only plain ones. `min_board_format=2` leaves out games
-    # saved before 4.21, whose boards have no hero level and mostly no tribes. A unit counts once per board,
-    # however many copies it has. Only your own board ("me") is queried; games deleted from the history never count.
+    # "Group" also matches the older "Other". `start` / `end` are "YYYY-MM-DD", inclusive. `session_ids`, when given,
+    # limits the games to those (the tracker's "this session" filter). `golden` None counts a unit golden or not,
+    # True only golden copies, False only plain ones; `split_golden` gives golden and plain copies a row each.
+    # `min_board_format=2` leaves out games saved before 4.21, whose boards have no hero level and mostly no tribes.
+    # A unit counts once per board, however many copies it has. Only your own board ("me") is queried (except in
+    # `final_boards`); games deleted from the history never count.
 
     @staticmethod
-    def _match_filter(mode, start, end, min_board_format):
+    def _match_filter(mode, start, end, min_board_format, session_ids=None):
         clauses, args = ["m.in_history = 1"], []
         if mode is None:
             clauses.append(f"m.mode NOT IN ({','.join('?' * len(UNCOUNTED_MODES))})")
@@ -498,6 +572,10 @@ class HistoryIndex:
         if min_board_format:
             clauses.append("m.board_format >= ?")
             args.append(min_board_format)
+        if session_ids is not None:
+            session_ids = list(session_ids)
+            clauses.append(f"m.session_id IN ({','.join('?' * len(session_ids))})")
+            args += session_ids
         return clauses, args
 
     @staticmethod
@@ -512,51 +590,89 @@ class HistoryIndex:
         return clauses, args
 
     def fight_results_by_unit(self, unit: Optional[str] = None, *, mode=None, start=None, end=None, golden=None,
-                              min_board_format=None) -> list:
+                              min_board_format=None, session_ids=None) -> list:
         """Unit-stats "fight win rate": for each unit (or just `unit`) on your board at the start of fights, the
         number of `fights`, `wins`, `losses`, `draws` and `win_rate` (wins / (wins + losses), None if neither).
         Fights with no result are left out. Most fights first."""
-        match_clauses, match_args = self._match_filter(mode, start, end, min_board_format)
+        result = []
+        for row in self.fight_results_by_unit_round(unit, mode=mode, start=start, end=end, golden=golden,
+                                                    min_board_format=min_board_format, session_ids=session_ids,
+                                                    by_round=False):
+            decided = row["wins"] + row["losses"]
+            result.append(dict(row, win_rate=row["wins"] / decided if decided else None))
+        return result
+
+    def fight_results_by_unit_round(self, unit: Optional[str] = None, *, mode=None, start=None, end=None,
+                                    golden=None, split_golden=False, min_board_format=None, session_ids=None,
+                                    by_round=True) -> list:
+        """The fight results of each unit (or just `unit`) as dicts of `unit`, `golden` (0 / 1 when split_golden),
+        `round` (when by_round), `fights`, `wins`, `losses`, `draws`: the building block of the stage rates and of the
+        "vs. your average" column. Most fights first."""
+        match_clauses, match_args = self._match_filter(mode, start, end, min_board_format, session_ids)
         unit_clauses, unit_args = self._unit_filter(unit, golden)
+        golden_column = ", bu.golden AS golden" if split_golden else ""
+        group = ["u.unit_name"] + (["u.golden"] if split_golden else []) + (["f.round"] if by_round else [])
         rows = self._conn().execute(
-            "SELECT u.unit_name AS unit, COUNT(*) AS fights, SUM(f.result = 'win') AS wins,"
+            "SELECT u.unit_name AS unit" + (", u.golden AS golden" if split_golden else "")
+            + (", f.round AS round" if by_round else "") + ", COUNT(*) AS fights, SUM(f.result = 'win') AS wins,"
             " SUM(f.result = 'loss') AS losses, SUM(f.result = 'draw') AS draws FROM"
-            " (SELECT DISTINCT bu.session_id, bu.fight_no, bu.unit_name FROM board_units bu"
+            f" (SELECT DISTINCT bu.session_id, bu.fight_no, bu.unit_name{golden_column} FROM board_units bu"
             f"  WHERE {' AND '.join(unit_clauses)}) u"
             " JOIN fights f ON f.session_id = u.session_id AND f.fight_no = u.fight_no"
             " JOIN matches m ON m.session_id = u.session_id"
             f" WHERE f.result IS NOT NULL AND {' AND '.join(match_clauses)}"
-            " GROUP BY u.unit_name ORDER BY fights DESC, unit", unit_args + match_args).fetchall()
-        result = []
-        for row in rows:
-            decided = row["wins"] + row["losses"]
-            result.append({"unit": row["unit"], "fights": row["fights"], "wins": row["wins"],
-                           "losses": row["losses"], "draws": row["draws"],
-                           "win_rate": row["wins"] / decided if decided else None})
-        return result
+            f" GROUP BY {', '.join(group)} ORDER BY fights DESC, unit", unit_args + match_args).fetchall()
+        return [dict(row) for row in rows]
+
+    def fight_results_by_round(self, *, mode=None, start=None, end=None, min_board_format=None,
+                               session_ids=None) -> list:
+        """Your results in every fight with one, by round: dicts of `round`, `wins`, `losses`, `draws`."""
+        match_clauses, match_args = self._match_filter(mode, start, end, min_board_format, session_ids)
+        rows = self._conn().execute(
+            "SELECT f.round AS round, SUM(f.result = 'win') AS wins, SUM(f.result = 'loss') AS losses,"
+            " SUM(f.result = 'draw') AS draws FROM fights f JOIN matches m ON m.session_id = f.session_id"
+            f" WHERE f.result IS NOT NULL AND {' AND '.join(match_clauses)} GROUP BY f.round ORDER BY f.round",
+            match_args).fetchall()
+        return [dict(row) for row in rows]
+
+    def fight_result_counts(self, *, mode=None, start=None, end=None, min_board_format=None,
+                            session_ids=None) -> dict:
+        """How many fights have a result: `recorded` (by the log, or filled in from the placement), `inferred` (from
+        the health history), `games` that have any, and `fights` in all."""
+        match_clauses, match_args = self._match_filter(mode, start, end, min_board_format, session_ids)
+        row = self._conn().execute(
+            "SELECT COUNT(*) AS fights, SUM(f.result IS NOT NULL AND f.result_source IS NOT 'inferred') AS recorded,"
+            " SUM(f.result_source = 'inferred' AND f.result IS NOT NULL) AS inferred,"
+            " COUNT(DISTINCT CASE WHEN f.result IS NOT NULL THEN f.session_id END) AS games FROM fights f"
+            f" JOIN matches m ON m.session_id = f.session_id WHERE {' AND '.join(match_clauses)}",
+            match_args).fetchone()
+        return {key: row[key] or 0 for key in ("fights", "recorded", "inferred", "games")}
 
     def endgame_by_unit(self, unit: Optional[str] = None, *, mode=None, start=None, end=None, golden=None,
-                        min_board_format=None) -> list:
+                        split_golden=False, min_board_format=None, session_ids=None) -> list:
         """Unit-stats "endgame AVP": for each unit (or just `unit`) on your final board, the number of `games`, the
         average placement `avp`, `top4` games and `wins` (first places). Most games first."""
-        match_clauses, match_args = self._match_filter(mode, start, end, min_board_format)
+        match_clauses, match_args = self._match_filter(mode, start, end, min_board_format, session_ids)
         unit_clauses, unit_args = self._unit_filter(unit, golden)
+        golden_column = ", bu.golden AS golden" if split_golden else ""
         rows = self._conn().execute(
-            "SELECT u.unit_name AS unit, COUNT(*) AS games, AVG(m.placement) AS avp,"
+            "SELECT u.unit_name AS unit" + (", u.golden AS golden" if split_golden else "")
+            + ", COUNT(*) AS games, AVG(m.placement) AS avp,"
             " SUM(m.placement <= 4) AS top4, SUM(m.placement = 1) AS wins FROM"
-            " (SELECT DISTINCT bu.session_id, bu.unit_name FROM board_units bu"
+            f" (SELECT DISTINCT bu.session_id, bu.unit_name{golden_column} FROM board_units bu"
             "  JOIN fights f ON f.session_id = bu.session_id AND f.fight_no = bu.fight_no AND f.is_last = 1"
             f"  WHERE {' AND '.join(unit_clauses)}) u"
             " JOIN matches m ON m.session_id = u.session_id"
             f" WHERE m.placement IS NOT NULL AND {' AND '.join(match_clauses)}"
-            " GROUP BY u.unit_name ORDER BY games DESC, unit", unit_args + match_args).fetchall()
+            f" GROUP BY u.unit_name{', u.golden' if split_golden else ''} ORDER BY games DESC, unit",
+            unit_args + match_args).fetchall()
         return [dict(row) for row in rows]
 
     def games_with_unit_on_final_board(self, unit: str, *, mode=None, start=None, end=None, golden=None,
-                                       min_board_format=None) -> list:
+                                       min_board_format=None, session_ids=None) -> list:
         """The games (`session_id`, `placement`, `timestamp`, `ending_hero`), oldest first, whose final board has
-        `unit`. The building block of the conditional AVP of unit-stats Part 4."""
-        match_clauses, match_args = self._match_filter(mode, start, end, min_board_format)
+        `unit`."""
+        match_clauses, match_args = self._match_filter(mode, start, end, min_board_format, session_ids)
         unit_clauses, unit_args = self._unit_filter(unit, golden)
         rows = self._conn().execute(
             "SELECT m.session_id, m.placement, m.timestamp, m.ending_hero FROM matches m WHERE m.placement IS NOT NULL"
@@ -566,10 +682,33 @@ class HistoryIndex:
             f"  WHERE {' AND '.join(unit_clauses)}) ORDER BY m.timestamp, m.session_id", match_args + unit_args)
         return [dict(row) for row in rows.fetchall()]
 
+    def final_boards(self, anchor: str, *, include_opponents=True, mode=None, start=None, end=None,
+                     min_board_format=None, session_ids=None) -> list:
+        """The final boards that have the character `anchor` (golden or not), yours and, with include_opponents, the
+        opponents' you saw late enough (see `finals`), as dicts of `session_id`, `player_id`, `side`, `place` and
+        `units` (the set of display names on the board). The building block of unit-stats Part 4."""
+        match_clauses, match_args = self._match_filter(mode, start, end, min_board_format, session_ids)
+        side = "" if include_opponents else " AND fi.side = 'me'"
+        rows = self._conn().execute(
+            "SELECT fi.session_id, fi.player_id, fi.side, fi.place, bu.unit_name FROM finals fi"
+            " JOIN matches m ON m.session_id = fi.session_id"
+            " JOIN board_units bu ON bu.session_id = fi.session_id AND bu.fight_no = fi.fight_no AND bu.side = fi.side"
+            " AND bu.kind = 'character'"
+            f" WHERE {' AND '.join(match_clauses)}{side} AND EXISTS (SELECT 1 FROM board_units a"
+            "  WHERE a.session_id = fi.session_id AND a.fight_no = fi.fight_no AND a.side = fi.side"
+            "  AND a.kind = 'character' AND a.unit_name = ?)", match_args + [anchor]).fetchall()
+        boards = {}
+        for row in rows:
+            board = boards.setdefault((row["session_id"], row["player_id"]),
+                                      {"session_id": row["session_id"], "player_id": row["player_id"],
+                                       "side": row["side"], "place": row["place"], "units": set()})
+            board["units"].add(row["unit_name"])
+        return list(boards.values())
+
     def counts(self) -> dict:
         con = self._conn()
         return {table: con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-                for table in ("matches", "fights", "boards", "board_units")}
+                for table in ("matches", "fights", "boards", "board_units", "finals")}
 
 
 # ----- the tracker's index, and the hooks stats.py calls -----
@@ -602,6 +741,7 @@ def start_background_sync():
             logging.exception("Couldn't build the history index")
 
     try:
+        default_index().syncing = True
         threading.Thread(target=run, name="history-index", daemon=True).start()
     except Exception:
         logging.exception("Couldn't start the history index")
