@@ -1,5 +1,5 @@
 """Simulator results -> the numbers the overlay shows. No Qt, so it can be tested on its own."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from statistics import mean
 
 
@@ -18,7 +18,13 @@ def summarize_simulation(results, playerid, healths=None):
     loss_damages = aggregated_results[opponents.pop()] if opponents else []
 
     total = len(results)
+    # every run's margin from your side (damage dealt, 0, minus damage taken) and how often it came up: the luck meter
+    # (luck.py) ranks the real fight among them. About 30 entries a fight.
+    margins = Counter()
+    for result in results:
+        margins[0 if result.win_id is None else result.damage if result.win_id == playerid else -result.damage] += 1
     summary = {
+        "margins": {int(margin): count for margin, count in sorted(margins.items())},
         "win-percent": round(len(win_damages) / total * 100, 2),
         "tie-percent": round(len(tie_damages) / total * 100, 2),
         "loss-percent": round(len(loss_damages) / total * 100, 2),

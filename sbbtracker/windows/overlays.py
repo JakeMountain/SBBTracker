@@ -1,7 +1,7 @@
 import operator
 
 from PySide6 import QtGui
-from PySide6.QtCore import QObject, QPoint, QRect, QSize, QTimer, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, QTimer, Qt, Signal
 from PySide6.QtGui import QColor, QCursor, QFont, QGuiApplication, QPainter, QPainterPath, QPen, QRegion
 from PySide6.QtWidgets import (
     QBoxLayout, QFrame,
@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from sbbtracker import settings
+from sbbtracker import luck as luck_module, settings
 from sbbtracker.languages import tr
 from sbbtracker.utils.portrait_order import PortraitReader, forget_art
 from sbbtracker.utils.sbb_window_utils import get_sbb_rect
@@ -122,6 +122,8 @@ class OverlayWindow(QMainWindow):
             range(0, 8)]
         self.simulation_stats = SimulatorStats(main_widget)
         self.simulation_stats.setVisible(settings.get(settings.enable_sim))
+        self.luck_line = LuckLine(main_widget)
+        self.simulation_stats.installEventFilter(self)  # the luck line sits under the odds wherever they are
         self.adv_simulation_stats = AdvSimulatorStats(main_widget)
         self.adv_simulation_stats.setVisible(settings.get(settings.enable_adv_sim_stats))
         self.turn_display = TurnDisplay(main_widget)
@@ -175,6 +177,7 @@ class OverlayWindow(QMainWindow):
         state.chances_shown.connect(self.show_chances)
         state.sim_error.connect(self.show_sim_error)
         state.adv_lines_added.connect(self.add_adv_lines)
+        state.luck_changed.connect(self.show_luck)
         self.attach_portrait_reading()
 
     def attach_portrait_reading(self):
@@ -205,6 +208,31 @@ class OverlayWindow(QMainWindow):
                   "lines": self.add_adv_lines}
         for name, args in state.sim_events:
             events[name](*args)
+        self.show_luck(state.luck)
+
+    def show_luck(self, luck):
+        """The luck line under the odds: (this fight's, this game's) or None to take it away."""
+        self.luck_line.set_luck(luck)
+        self.place_luck_line()
+
+    def place_luck_line(self):
+        """Under the odds, as wide as they are; above them when there is no room below."""
+        odds, line = self.simulation_stats, self.luck_line
+        line.setFixedWidth(max(odds.width(), line.sizeHint().width()))
+        line.adjustSize()
+        parent = line.parentWidget()
+        below = odds.y() + odds.height()
+        y = below if parent is None or parent.height() <= 0 or below + line.height() <= parent.height() \
+            else max(0, odds.y() - line.height())
+        line.move(odds.x(), y)
+        line.raise_()
+
+    def eventFilter(self, obj, event):
+        if obj is getattr(self, "simulation_stats", None) and event.type() in (
+                QEvent.Move, QEvent.Resize, QEvent.Show, QEvent.Hide):
+            if getattr(self, "luck_line", None) is not None:
+                self.place_luck_line()
+        return super().eventFilter(obj, event)
 
     def init_hover_thread(self):
         self.hover_thread = MouseDetectionPoller(self.hover_regions, self)
@@ -441,6 +469,8 @@ class OverlayWindow(QMainWindow):
         self.simulation_stats.resize(*simulator_size(self.px_scale))
         self.simulation_stats.setStyleSheet(simulator_style(sim_alpha, self.px_scale))
         keep_inside_parent(self.simulation_stats)
+        self.luck_line.restyle(sim_alpha, self.px_scale)
+        self.place_luck_line()
         self.adv_simulation_stats.apply_style(sim_alpha, self.px_scale)
         keep_inside_parent(self.adv_simulation_stats)
 
@@ -642,6 +672,41 @@ def simulator_style(alpha, px_scale=1):
     return (f"* {{ background-color: rgba({default_bg_color_rgb}, {alpha}); }} "
             f"QLabel#odds-title {{ font-size: {max(1, round(title * scale))}px; }} "
             f"QLabel#odds-value {{ font-size: {max(1, round(value * scale))}px; font-weight: bold; }}")
+
+
+class LuckLine(QLabel):
+    """Under the win odds, after a fight: "Luck +0.62 · game +0.18", coloured from red through grey to green
+    (docs/specs/luck.md). Hidden until a fight has a luck, and again when the next board arrives."""
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setObjectName("luck-line")
+        self.setAlignment(Qt.AlignCenter)
+        self.setTextFormat(Qt.RichText)
+        self.px_scale = 1
+        self.alpha = 1
+        self.luck = None
+        self.setVisible(False)
+
+    def set_luck(self, luck):
+        """`luck`: (this fight's, this game's so far) or None."""
+        self.luck = luck
+        if luck is None or not settings.get(settings.luck_meter):
+            self.setVisible(False)
+            return
+        fight, game = luck
+        self.setText(f"{tr('Luck')} <b><span style='color:{luck_module.color_for(fight)}'>{luck_module.signed(fight)}"
+                     f"</span></b> &middot; {tr('game')} <b><span style='color:{luck_module.color_for(game)}'>"
+                     f"{luck_module.signed(game)}</span></b>")
+        self.restyle()
+        self.setVisible(True)
+
+    def restyle(self, alpha=None, px_scale=None):
+        self.alpha = self.alpha if alpha is None else alpha
+        self.px_scale = self.px_scale if px_scale is None else px_scale
+        scale = settings.get(settings.simulator_scale) / 100 * self.px_scale
+        self.setStyleSheet(f"QLabel#luck-line {{ background-color: rgba({default_bg_color_rgb}, {self.alpha}); "
+                           f"font-size: {max(1, round(17 * scale))}px; padding: 2px 8px; }}")
+        self.adjustSize()
 
 
 def keep_inside_parent(widget):

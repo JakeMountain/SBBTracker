@@ -240,6 +240,11 @@ and Lunco
         general_layout.addRow(tr("Don't save group lobbies"), matchmaking_only_checkbox)
         general_layout.addRow(tr("Graph color palette"), self.graph_color_chooser)
         general_layout.addRow(tr("Auto Switch to Hero Select"), auto_switch_hero_select_checkbox)
+        luck_meter_checkbox = SettingsCheckbox(settings.luck_meter)
+        luck_meter_checkbox.setToolTip(tr("How lucky your fights were against the simulator's odds: a line in the "
+                                          "overlay, the Luck tab and a Match History column"))
+        luck_meter_checkbox.stateChanged.connect(lambda _: getattr(main_window, "luck_meter_changed", lambda: None)())
+        general_layout.addRow(tr("Luck meter"), luck_meter_checkbox)
         general_layout.addRow(tr("Get beta updates (test versions)"), SettingsCheckbox(settings.beta_updates))
         general_layout.addRow(check_for_updates_button)
 
