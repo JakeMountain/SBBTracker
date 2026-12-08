@@ -1,6 +1,6 @@
 # Spec: luck meter
 
-Status: approved to build, 2026-12-08. It is opt-in and off by default (Settings › General › "Luck meter").
+Status: approved to build, 2026-12-08. It is on by default for everyone; Settings › General › "Luck meter" turns it off.
 
 ## Goal
 
@@ -75,7 +75,7 @@ example, "+6" means the fight went 6 health better than expected.
   Hero Stats.
 - "This session" means games recorded since the tracker started (`stats.session_games`).
 
-## Where it shows (only with the setting on)
+## Where it shows (unless the setting is turned off)
 
 1. **Overlay, after each fight:** under the win odds, one line: "Luck **+0.62** · game **+0.18**". The colour runs
    from red through grey to green. It stays up through the shop phase and is cleared when the next fight's board
@@ -133,4 +133,5 @@ example, "+6" means the fight went 6 health better than expected.
   - the tab builds and shows an empty state;
   - the cards and tables fill from synthetic data;
   - the overlay line appears after a fight result and clears on the next board;
-  - nothing shows with the setting off.
+  - nothing shows with the setting off;
+  - a fresh settings file has the setting on.

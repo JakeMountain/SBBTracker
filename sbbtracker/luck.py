@@ -21,10 +21,6 @@ RESULTS = ("win", "loss", "draw")
 # The luck of a fair fight is spread evenly over -1...+1: standard deviation 1/sqrt(3).
 LUCK_SD = 1 / math.sqrt(3)
 
-# Labels of one fight: (the value it must be above, label), best first.
-FIGHT_LABELS = ((0.6, "very lucky"), (0.2, "lucky"), (-0.2, "about even"), (-0.6, "unlucky"))
-FIGHT_LOWEST_LABEL = "very unlucky"
-
 
 @dataclass(frozen=True)
 class FightLuck:
@@ -136,10 +132,15 @@ def fight_label(luck: Optional[float]) -> str:
     """"very unlucky" ... "very lucky" for one fight's luck."""
     if luck is None:
         return ""
-    for floor, label in FIGHT_LABELS:
-        if luck > floor:
-            return label
-    return FIGHT_LOWEST_LABEL
+    if luck > 0.6:
+        return "very lucky"
+    if luck > 0.2:
+        return "lucky"
+    if luck >= -0.2:
+        return "about even"
+    if luck >= -0.6:
+        return "unlucky"
+    return "very unlucky"
 
 
 def z_label(z: Optional[float]) -> str:

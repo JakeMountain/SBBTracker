@@ -155,9 +155,8 @@ class Card(QFrame):
         self.title = QLabel(title)
         self.title.setStyleSheet("color: #aab2ba;")
         self.number = QLabel("-")
-        font = QFont("Roboto", 30)
-        font.setBold(True)
-        self.number.setFont(font)
+        self.number.setObjectName("luck-number")
+        self._number_style("")
         self.gauge = Gauge()
         self.verdict = QLabel()
         self.verdict.setFont(QFont("Roboto", 13))
@@ -170,12 +169,16 @@ class Card(QFrame):
         for widget in (self.title, self.number, self.gauge, self.verdict, self.percentile, self.health, self.fights):
             layout.addWidget(widget)
 
+    def _number_style(self, color: str):
+        # (in the style sheet: the app's theme sets a font size on every label, which overrides setFont)
+        self.number.setStyleSheet(f"QLabel#luck-number {{ font-size: 40px; font-weight: bold; {color} }}")
+
     def show_aggregate(self, aggregate: luck.Aggregate, title: Optional[str] = None):
         if title:
             self.title.setText(title)
         if not aggregate.n:
             self.number.setText("-")
-            self.number.setStyleSheet("")
+            self._number_style("")
             self.gauge.set_value(None)
             self.verdict.setText(tr("No fights yet"))
             self.percentile.setText("")
@@ -183,7 +186,7 @@ class Card(QFrame):
             self.fights.setText(tr("{0} fights").format(0))
             return
         self.number.setText(luck.signed(aggregate.mean))
-        self.number.setStyleSheet(f"color: {luck.color_for(aggregate.mean)};")
+        self._number_style(f"color: {luck.color_for(aggregate.mean)};")
         self.gauge.set_value(aggregate.mean)
         self.verdict.setText(tr(aggregate.label).capitalize())
         self.percentile.setText(percentile_line(aggregate))
@@ -505,7 +508,8 @@ class LuckTab(QWidget):
         games = games_series(rows)
         if games:
             means = [game[2] for game in games]
-            ax.bar(range(1, len(games) + 1), means, color=[luck.color_for(mean) for mean in means], width=0.8)
+            ax.bar(range(1, len(games) + 1), means, color=[luck.color_for(mean) for mean in means], width=0.8,
+                   linewidth=0)
             if len(games) > 1:
                 ax.plot(range(1, len(games) + 1), rolling(means), color="white", linewidth=1.8,
                         label=tr("{0}-game average").format(ROLLING_GAMES))
@@ -526,7 +530,8 @@ class LuckTab(QWidget):
         counts = luck.histogram((row["luck"] for row in rows), HISTOGRAM_BINS)
         width = 2 / HISTOGRAM_BINS
         centers = [-1 + width * (number + 0.5) for number in range(HISTOGRAM_BINS)]
-        ax.bar(centers, counts, width=width * 0.9, color=[luck.color_for(center) for center in centers])
+        ax.bar(centers, counts, width=width * 0.9, color=[luck.color_for(center) for center in centers],
+               linewidth=0)
         if rows:
             ax.axhline(len(rows) / HISTOGRAM_BINS, color="white", linestyle="--", linewidth=1.2,
                        label=tr("A fair simulator"))
@@ -534,7 +539,7 @@ class LuckTab(QWidget):
         ax.set_xlim(-1, 1)
         ax.set_xlabel(tr("Luck of a fight"))
         ax.set_ylabel(tr("Fights"))
-        self.hist_canvas.figure.tight_layout()
+        self.hist_canvas.figure.tight_layout(pad=1.5)
         self.hist_canvas.draw()
         self.fair_note.setText(tr("If the simulator is right about you, the bars are as high as the dashed line. A "
                                   "lump at one end means luck, or a simulator that's off."))
