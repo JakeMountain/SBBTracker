@@ -177,16 +177,28 @@ def percentile_text(aggregate_: Aggregate) -> str:
     kind, percent = percentile_parts(aggregate_)
     if kind is None:
         return ""
-    return f"{'Luckier' if kind == 'luckier' else 'Less lucky'} than {percent}% of runs like this"
+    if percent > PERCENT_CAP:
+        return f"More than {PERCENT_CAP}% of runs like this are {'less lucky' if kind == 'luckier' else 'luckier'}"
+    return f"{'Luckier' if kind == 'luckier' else 'Less lucky'} than {percent_str(percent)}% of runs like this"
+
+
+PERCENT_CAP = 99.9  # a verdict is never 100% (or 0%): nothing is certain
+
+
+def percent_str(percent: float) -> str:
+    """A percent for the verdict: whole numbers, one decimal from 99% (99.4) and below 1% (0.4), and never above
+    99.9 or below 0.1 ("more than" / "less than" are the caller's words; this clamps)."""
+    percent = max(0.1, min(PERCENT_CAP, percent))
+    return f"{percent:.1f}" if percent >= 99 or percent < 1 else f"{round(percent)}"
 
 
 def percentile_parts(aggregate_: Aggregate):
-    """("luckier" or "less", whole percent) of an aggregate; (None, None) without fights."""
+    """("luckier" or "less", percent 0...100 of runs it beats) of an aggregate; (None, None) without fights."""
     if aggregate_.percentile is None:
         return None, None
     if aggregate_.z >= 0:
-        return "luckier", round(aggregate_.percentile * 100)
-    return "less", round((1 - aggregate_.percentile) * 100)
+        return "luckier", aggregate_.percentile * 100
+    return "less", (1 - aggregate_.percentile) * 100
 
 
 LOW_COLOR, MID_COLOR, HIGH_COLOR = (0xE3, 0x36, 0x5C), (0x9A, 0xA0, 0xA6), (0x4C, 0xC3, 0x7A)  # red, grey, green

@@ -91,8 +91,8 @@ class LuckTabTest(unittest.TestCase):
         self.assertIn("of runs like this", tab.lifetime_card.percentile.text())
         self.assertIn("health vs expected", tab.lifetime_card.health.text())
         self.assertEqual(tab.lifetime_card.gauge.value, mean)
-        self.assertEqual(tab.session_card.fights.text(), "24 fights")  # three games of eight (if none is practice)
-        self.assertEqual(tab.game_card.fights.text(), "8 fights")  # the newest game
+        self.assertEqual(tab.session_card.fights.text(), f"{len(self.index.luck_fights(session_ids=['luck-00054', 'luck-00058', 'luck-00059']))} fights")
+        self.assertEqual(tab.game_card.fights.text(), "8 fights")  # the newest game, whatever its mode
         self.assertIn("fights in", tab.header.text())
         self.assertIn("by win, draw or loss only", tab.header.text())  # older games rank by outcome
         for table in (tab.best_table, tab.worst_table):
@@ -103,6 +103,25 @@ class LuckTabTest(unittest.TestCase):
         self.assertEqual(worst, sorted(worst))
         self.assertGreaterEqual(min(best), max(worst))
         self.assertIn(" vs ", tab.best_table.item(0, 2).text())
+
+    def test_heroes_show_their_display_names(self):
+        from sbbtracker.windows.luck_tab import hero_name, percentile_line
+        self.assertEqual(hero_name("SBB_HERO_GEPETTO"), "Geppetto")  # an SBB_ id
+        self.assertEqual(hero_name("Geppetto"), "Geppetto")  # an old log name or a display name
+        self.assertEqual(hero_name("SBB_HERO_NOSUCHHERO"), "Nosuchhero")  # unknown: never the raw id
+        tab = self.make()
+        for table in (tab.best_table, tab.worst_table):
+            for row in range(table.rowCount()):
+                self.assertNotIn("SBB_", table.item(row, 2).text())
+        tab.best_table.show_rows([dict(tab.best_table.rows[0], hero="SBB_HERO_GANDALF", opponent_hero="BigBadWolf")])
+        self.assertEqual(tab.best_table.item(0, 2).text(), "Pup the Magic Dragon vs Big Bad Wolf")
+        # the verdict reads "more than 99.9%", never 100%
+        self.assertNotIn("100", percentile_line(luck.aggregate([luck.FightLuck(0.9, "margin")] * 50)))
+        self.assertIn("More than 99.9%", percentile_line(luck.aggregate([luck.FightLuck(0.9, "margin")] * 50)))
+
+    def test_the_graphs_use_a_layout_that_follows_the_size(self):
+        tab = self.make()
+        self.assertEqual(type(tab.hist_canvas.figure.get_layout_engine()).__name__, "ConstrainedLayoutEngine")
 
     def test_the_graphs_are_drawn(self):
         tab = self.make()

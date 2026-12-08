@@ -198,9 +198,20 @@ def percentile_line(aggregate: luck.Aggregate) -> str:
     kind, percent = luck.percentile_parts(aggregate)
     if kind is None:
         return ""
+    if percent > luck.PERCENT_CAP:  # never "100%": nothing is certain
+        return (tr("More than {0}% of runs like this are less lucky") if kind == "luckier"
+                else tr("More than {0}% of runs like this are luckier")).format(luck.PERCENT_CAP)
     if kind == "luckier":
-        return tr("Luckier than {0}% of runs like this").format(percent)
-    return tr("Less lucky than {0}% of runs like this").format(percent)
+        return tr("Luckier than {0}% of runs like this").format(luck.percent_str(percent))
+    return tr("Less lucky than {0}% of runs like this").format(luck.percent_str(percent))
+
+
+def hero_name(hero) -> str:
+    """A hero's display name from an SBB_ id or the log's name (Match History's names already are display names)."""
+    name = history_index.display_name(hero) if hero else ""
+    if name.startswith("SBB_HERO_"):  # a hero the card data doesn't know
+        name = name[len("SBB_HERO_"):].replace("_", " ").title()
+    return name
 
 
 class FightTable(QTableWidget):
@@ -229,7 +240,7 @@ class FightTable(QTableWidget):
             odds = "{} / {} / {}".format(*(f"{row[key]:.0f}" if row[key] is not None else "-"
                                            for key in ("win_pct", "tie_pct", "loss_pct")))
             values = [row["timestamp"], str(row["round"] if row["round"] is not None else "-"),
-                      f"{row['hero'] or '?'} {tr('vs')} {row['opponent_hero'] or '?'}", odds, result_text(row),
+                      f"{hero_name(row['hero']) or '?'} {tr('vs')} {hero_name(row['opponent_hero']) or '?'}", odds, result_text(row),
                       luck.signed(row["luck"]), luck.signed(row["health_luck"], 0)]
             for column, value in enumerate(values):
                 item = QTableWidgetItem(value)
@@ -493,7 +504,9 @@ class LuckTab(QWidget):
 
     def _canvas(self, holder, name):
         """Make a graph's canvas the first time it is needed (matplotlib is loaded in the background at start-up)."""
-        canvas, ax = plotting.new_canvas(figsize=(8, 3))
+        # (constrained layout is redone on every resize: tight_layout kept the margins of the first, smaller size, which
+        # cut the y axis label off)
+        canvas, ax = plotting.new_canvas(figsize=(8, 3), layout="constrained")
         canvas.setMinimumHeight(220)
         holder.addWidget(canvas)
         setattr(self, f"{name}_canvas", canvas)
@@ -518,7 +531,6 @@ class LuckTab(QWidget):
         ax.set_ylim(-1, 1)
         ax.set_xlabel(tr("Game (oldest first)"))
         ax.set_ylabel(tr("Average luck"))
-        self.bar_canvas.figure.tight_layout()
         self.bar_canvas.draw()
 
     def _draw_histogram(self, rows):
@@ -539,7 +551,6 @@ class LuckTab(QWidget):
         ax.set_xlim(-1, 1)
         ax.set_xlabel(tr("Luck of a fight"))
         ax.set_ylabel(tr("Fights"))
-        self.hist_canvas.figure.tight_layout(pad=1.5)
         self.hist_canvas.draw()
         self.fair_note.setText(tr("If the simulator is right about you, the bars are as high as the dashed line. A "
                                   "lump at one end means luck, or a simulator that's off."))

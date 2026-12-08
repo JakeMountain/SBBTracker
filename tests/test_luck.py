@@ -115,7 +115,20 @@ class AggregateTest(unittest.TestCase):
         result = luck.aggregate([Fake(-0.8)] * 9)
         self.assertLess(result.z, -3)
         self.assertEqual(result.label, "very unlucky")
-        self.assertIn("Less lucky than 100% of runs", luck.percentile_text(result))
+        self.assertEqual(luck.percentile_text(result), "More than 99.9% of runs like this are luckier")
+
+    def test_the_percentile_is_never_100_or_0(self):
+        cases = {0.5: "50", 0.874: "87", 0.99: "99.0", 0.994: "99.4", 0.9994: "99.9", 0.999999: "99.9"}
+        for share, text in cases.items():
+            self.assertEqual(luck.percent_str(share * 100), text, share)
+        self.assertEqual(luck.percent_str(0.01), "0.1")  # (clamped: it can't read 0)
+        self.assertEqual(luck.percent_str(0.4), "0.4")
+        mild = luck.aggregate([Fake(0.0)] * 20 + [Fake(0.27)] * 4)  # z ~ 1.6: about 94%... a decimal only from 99%
+        self.assertNotIn(".", luck.percentile_text(mild))
+        strong = luck.aggregate([Fake(0.5)] * 20)  # z = 3.9: 99.995%
+        self.assertEqual(luck.percentile_text(strong), "More than 99.9% of runs like this are less lucky")
+        near = luck.aggregate([Fake(0.35)] * 16)  # z = 2.42: 99.2%
+        self.assertEqual(luck.percentile_text(near), "Luckier than 99.2% of runs like this")
 
     def test_one_fight(self):
         result = luck.aggregate([Fake(0.6)])

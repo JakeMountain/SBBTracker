@@ -13,7 +13,7 @@ from pathlib import Path
 from sbbtracker.utils.sim_summary import summarize_simulation
 
 STATS_HEADER = "StartingHero,EndingHero,Placement,Timestamp,+/-MMR,SessionId,Mode\n"
-HEROES = ["SBB_HERO_LOKI", "SBB_HERO_MERLIN", "SBB_HERO_GWEN", "SBB_HERO_ZEUS"]
+HEROES = ["SBB_HERO_GEPETTO", "SBB_HERO_GANDALF", "SBB_HERO_KRAMPUS", "SBB_HERO_BIGBADWOLF"]
 RUNS = 400  # simulated runs per fight
 
 
@@ -42,8 +42,8 @@ def make_fight(rng, round_number, bias=0.0, with_margins=True):
         del summary["margins"]
     real = draw_run(rng, min(0.99, win_chance + bias), round_number)
     result = "draw" if real.win_id is None else "win" if real.win_id == "Me" else "loss"
-    board = {"characters": [], "treasures": [], "hero": "SBB_HERO_LOKI", "spells": [], "level": 3, "hand": []}
-    return {"Me": board, "Opp": dict(board, hero="SBB_HERO_ZEUS"), "round": round_number, "result": result,
+    board = {"characters": [], "treasures": [], "hero": rng.choice(HEROES), "spells": [], "level": 3, "hand": []}
+    return {"Me": board, "Opp": dict(board, hero=rng.choice(HEROES)), "round": round_number, "result": result,
             "damage": real.damage, "sim-results": summary}
 
 
@@ -65,7 +65,7 @@ def write_history(folder, games=100, seed=1, bias=0.0, fights=10, old_share=0.0,
         data = {"tracker-version": "4.21.0", "player-id": "Me", "match-id": session_id, "combat-info": combat,
                 "placement": str(placement), "players": [], "game-mode": mode, "board-format": 2}
         (folder / "matches" / f"{session_id}.json").write_text(json.dumps(data))
-        hero = rng.choice(["Loki", "Merlin", "Gwen", "Zeus"])
+        hero = rng.choice(["Geppetto", "Gandalf", "Krampus", "Big Bad Wolf"])
         rows.append(f"{hero},{hero},{placement},{day},{(5 - placement) * 10},{session_id},{mode}\n")
     (folder / "stats.csv").write_text(STATS_HEADER + "".join(rows))
 
