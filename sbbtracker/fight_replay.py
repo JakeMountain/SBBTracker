@@ -63,14 +63,17 @@ def sim_card_id(content_id: str) -> str:
     return _ALIASES.get(content_id, content_id)
 
 
+_names = {}  # card id -> name, built on first use
+
+
 def card_name(content_id: str) -> str:
     """A readable name for an id from card_id()/sim_card_id()."""
     if content_id.startswith('name:'):
         return content_id[5:]
-    for name, data in asset_utils.content_id_lookup.items():
-        if data['Id'] == content_id:
-            return data['Name']
-    return content_id
+    if not _names:
+        for data in asset_utils.content_id_lookup.values():
+            _names.setdefault(data['Id'], data['Name'])
+    return _names.get(content_id, content_id)
 
 
 # --- what the log says ------------------------------------------------------------------------------------------
@@ -90,6 +93,7 @@ class Step:
     hints: list = field(default_factory=list)  # (key, source card id) of single-target effects (PlayFX, CastSpell)
     hint_ids: list = field(default_factory=list)  # (the cards created: summons, and spells cast at random)
     causes: dict = field(default_factory=dict)  # key -> card ids that targeted it with an effect (PlayFX)
+    events: list = field(default_factory=list)  # (simulator only) what happened, as tuples for sim_event_text()
 
 
 @dataclass
@@ -103,6 +107,10 @@ class LoggedFight:
     winner: Optional[str] = None  # player id, None for a draw
     damage: int = 0
     result: Optional[str] = None  # 'win', 'tie', 'loss' from your side, None if the log has none
+    # where it sits in the log (1-based line numbers: to show the real events, and to cut the fight out)
+    lines: list = field(default_factory=list, repr=False)  # every line of the log, shared by its fights
+    brawl_line: int = 0  # the ActionEnterBrawlPhase line
+    end_line: int = 0  # the last line of the fight's events
 
 
 class _LogCard:
@@ -241,18 +249,28 @@ _RECV = re.compile(r'^\[RECV\] @\d+ \[(Action\w+)\] ?(.*)$')
 def read_fights(log) -> list:
     """Every fight in a game log (.log or .log.gz), as LoggedFight. The boards are read the tracker's own way
     (log_parser.LogState, sim_input), the fight's events by _FightReader."""
+    return read_fights_text(read_log_text(log), Path(log).name)
+
+
+def read_log_text(log) -> str:
+    """A log file's text (.log or .log.gz)."""
     import gzip
     log = Path(log)
     data = log.read_bytes()
     if log.suffix == '.gz':
         data = gzip.decompress(data)
-    lines = data.replace(b'\r\n', b'\n').decode('utf-8', errors='replace').splitlines()
+    return data.replace(b'\r\n', b'\n').decode('utf-8', errors='replace')
+
+
+def read_fights_text(text: str, name: str = '') -> list:
+    """read_fights for a log already in memory."""
+    lines = text.splitlines()
     state = log_parser.LogState()
-    fights, me, rnd, reader, start_line = [], None, 0, None, ''
+    fights, me, rnd, reader, start_line, brawl_line = [], None, 0, None, '', 0
     for line_no, line in enumerate(lines, 1):
         recv = _RECV.match(line) if line.startswith('[RECV]') else None
         if recv and recv.group(1) == log_parser.EVENT_ENTERBRAWLPHASE:
-            start_line = recv.group(2)
+            start_line, brawl_line = recv.group(2), line_no
         for action in log_parser.parse([line + '\n']):
             for update in state.handle(action):
                 if update.job == log_parser.JOB_PLAYERINFO and update.state.current_player:
@@ -262,8 +280,8 @@ def read_fights(log) -> list:
                 elif update.job == log_parser.JOB_BOARDINFO:
                     reader = _FightReader(update.state, start_line)
                     reader.steps[0].line = line_no
-                    fights.append(LoggedFight(log.name, len(fights), rnd, me, sim_input.to_sim_input(update.state),
-                                              []))
+                    fights.append(LoggedFight(name, len(fights), rnd, me, sim_input.to_sim_input(update.state),
+                                              [], lines=lines, brawl_line=brawl_line))
                 elif update.job == log_parser.JOB_FIGHTRESULT and fights and fights[-1].result is None:
                     result = update.state
                     fights[-1].result = 'tie' if result.draw else 'win' if result.won else 'loss' if result.lost \
@@ -273,15 +291,18 @@ def read_fights(log) -> list:
         if reader is not None and recv:
             if recv.group(1) == log_parser.EVENT_BRAWLCOMPLETE:
                 fights[-1].steps = reader.finish()
+                fights[-1].end_line = line_no
                 reader = None
             elif recv.group(1) in (log_parser.EVENT_ENTERSHOPPHASE, log_parser.EVENT_CONNINFO,
                                    log_parser.EVENT_ENTERBRAWLPHASE):
                 fights[-1].steps = reader.finish()  # (cut off: no BrawlComplete)
+                fights[-1].end_line = line_no - 1
                 reader = None
             else:
                 reader.event(recv.group(1), recv.group(2), line_no)
     if reader is not None:
         fights[-1].steps = reader.finish()
+        fights[-1].end_line = len(lines)
     return fights
 
 
@@ -306,16 +327,25 @@ class _Recorder:
         step = self.steps[-1]
         if kind == 'attack':
             step.stats = self.snapshot()
-            self.steps.append(Step(len(self.steps), attack=(_sim_key(d['attacker']), _sim_key(d['defender']))))
+            attack = (_sim_key(d['attacker']), _sim_key(d['defender']))
+            self.steps.append(Step(len(self.steps), attack=attack, events=[('attack',) + attack]))
         elif kind == 'death':
             step.deaths.append(_sim_key(d['character']))
+            step.events.append(('death', step.deaths[-1]))
         elif kind == 'summon':
             step.summons.append(_sim_key(d['character']))
+            step.events.append(('summon', step.summons[-1]))
         elif kind == 'transform':
             step.summons.append(_sim_key(d['new']))
+            step.events.append(('transform', _sim_key(d['old']), step.summons[-1]))
         elif kind == 'damage':
             source = d['source']
             step.damage.append((_sim_key(d['target']), d['amount'], sim_card_id(getattr(source, 'id', '') or '')))
+            step.events.append(('damage', step.damage[-1][2], step.damage[-1][0], d['amount']))
+        elif kind == 'spell':
+            target = d.get('target')
+            step.events.append(('spell', d['player'].id, sim_card_id(str(d['spell'])),
+                                _sim_key(target) if hasattr(target, 'position') else None))
 
     def finish(self):
         self.steps[-1].stats = self.snapshot()
@@ -558,12 +588,17 @@ def replay_fight(fight: LoggedFight, data: dict = None, tries: int = 5) -> Repla
     """Replays one logged fight, steering the simulator's random choices to the log. `data` replaces the logged
     boards (the simulator's input) to check what a change would do. Of `tries` replays with different seeds for the
     choices that can't be steered, the one that got furthest counts."""
+    return replay_with_steps(fight, data, tries)[0]
+
+
+def replay_with_steps(fight: LoggedFight, data: dict = None, tries: int = 5):
+    """(replay_fight's Replay, the simulator's Steps of the replay it reports: [] if the fight was skipped)."""
     from sbbbattlesim.combat import fight as sim_fight
     from sbbbattlesim.player import Player
     replay = Replay(fight.log, fight.index, fight.round, 'skipped', reason=skip_reason(fight),
                     steps=len(fight.steps), heroes={p.strip(): v['hero'] for p, v in fight.data.items()})
     if replay.reason:
-        return replay
+        return replay, []
     data = data if data is not None else fight.data
     best = None
     for seed in range(tries):
@@ -574,20 +609,20 @@ def replay_fight(fight: LoggedFight, data: dict = None, tries: int = 5) -> Repla
             result = sim_fight(*players, rng=rng, observer=recorder)
         except Exception as e:  # (a simulator crash is a finding too, but not a divergence)
             replay.reason = f'simulator error: {type(e).__name__}: {str(e)[:80]}'
-            return replay
+            return replay, []
         sim_steps = recorder.finish()
         divergence, damage_note = compare(fight, sim_steps, result.win_id, result.damage)
         rank = (divergence is None, divergence.step if divergence else 0,
                 ASPECTS.index(divergence.aspect) if divergence and divergence.aspect in ASPECTS else len(ASPECTS))
         if best is None or rank > best[0]:
             best = (rank, divergence, damage_note, len(sim_steps), rng.steered, rng.unsteered,
-                    dict(rng.unsteered_at), seed)
+                    dict(rng.unsteered_at), seed, sim_steps)
         if divergence is None or not rng.unsteered:
             break  # (clean, or nothing left to chance: another seed would do the same)
-    (_, replay.divergence, replay.damage_note, replay.sim_steps, replay.steered, replay.unsteered,
-     replay.unsteered_at, replay.seed) = best
+    (replay.divergence, replay.damage_note, replay.sim_steps, replay.steered, replay.unsteered,
+     replay.unsteered_at, replay.seed, sim_steps) = best[1:]
     replay.status = 'clean' if replay.divergence is None else 'diverged'
-    return replay
+    return replay, sim_steps
 
 
 def replay_log(log, tries: int = 5) -> list:
@@ -607,3 +642,245 @@ def summarize(replays: list, top: int = 15) -> dict:
                 skip_reasons=dict(Counter(r.reason for r in replays if r.status == 'skipped')),
                 aspects=dict(aspects), damage_notes=sum(1 for r in replays if r.damage_note),
                 cards=cards.most_common(top), causes=causes.most_common(top))
+
+
+# --- the detailed view: both sides of a fight, step by step, for the fight replay window and its reports -----------
+
+LABEL_ME, LABEL_OPPONENT = 'Me', 'Opponent'
+
+_ASPECT_WORDS = {'attack': 'who attacked whom', 'summons': 'which characters appeared',
+                 'deaths': 'which characters died', 'stats': "the characters' attack and health",
+                 'result': "the fight's result", 'damage': 'the damage dealt'}
+
+
+@dataclass
+class CharView:
+    """A character on a board at the end of a step (alive, or dead earlier in the fight and kept for display)."""
+    player: str
+    slot: int  # 1-7
+    id: str
+    name: str
+    attack: int
+    health: int
+    alive: bool = True
+    golden: bool = False
+
+    @property
+    def key(self):
+        return (self.player, self.slot, self.id)
+
+
+@dataclass
+class PlayerView:
+    id: str
+    label: str  # 'Me' or 'Opponent'
+    hero: str  # card ids
+    hero_name: str
+    level: int
+    treasures: list
+    spells: list
+    start: list  # [CharView]: the board when the fight starts
+
+    def treasure_names(self):
+        return [card_name(t) for t in self.treasures]
+
+    def spell_names(self):
+        return [card_name(s) for s in self.spells]
+
+
+@dataclass
+class SideStep:
+    """One side's (the log's or the simulator's) view of a step."""
+    index: int
+    events: list  # readable text lines
+    board: dict  # player id -> [CharView] by slot, at the end of the step, the dead included (alive=False)
+    attack: Optional[tuple] = None  # (attacker key, defender key)
+    summons: list = field(default_factory=list)  # keys
+    deaths: list = field(default_factory=list)  # keys
+
+
+@dataclass
+class DetailedStep:
+    index: int
+    log: Optional[SideStep]  # None when the simulator did more steps than the log
+    sim: Optional[SideStep]  # None when the simulator stopped short
+    differences: dict = field(default_factory=dict)  # character key -> the ASPECTS in which it differs, this step
+
+
+@dataclass
+class DetailedReplay:
+    fight: LoggedFight
+    replay: Replay
+    players: dict  # player id -> PlayerView
+    steps: list  # [DetailedStep], one per index up to the longer of the two sides
+    log_steps: int
+    sim_steps: int
+
+    @property
+    def divergence(self):
+        return self.replay.divergence
+
+    def label(self, player: str) -> str:
+        return self.players[player].label if player in self.players else player.strip()
+
+    def describe_key(self, key) -> str:
+        player, slot, cid = key
+        return f'{self.label(player)} slot {slot} {card_name(cid)}'
+
+
+def _labels(fight: LoggedFight) -> dict:
+    return {p: (LABEL_ME if p == fight.me else LABEL_OPPONENT) for p in fight.data}
+
+
+def _golden_by_key(data: dict) -> dict:
+    return {(p, c['position'], sim_card_id(c['id'])): bool(c.get('golden'))
+            for p, board in data.items() for c in board['characters']}
+
+
+def _start_chars(player: str, board: dict) -> list:
+    return [CharView(player, c['position'], sim_card_id(c['id']), card_name(sim_card_id(c['id'])), c['attack'],
+                     c['health'], True, bool(c.get('golden'))) for c in sorted(board['characters'],
+                                                                                   key=lambda c: c['position'])]
+
+
+def _boards_by_step(steps: list, data: dict, golden: dict) -> list:
+    """Each step's boards, from the stats at its end. A character that is gone from the stats is dead, and stays on
+    the board greyed out until another takes its slot."""
+    prev = {(p, c['position'], sim_card_id(c['id'])): (c['attack'], c['health'])
+            for p, board in data.items() for c in board['characters']}
+    dead, out = {}, []
+    for step in steps:
+        alive = step.stats
+        for key, stats in prev.items():
+            if key not in alive:
+                dead[key] = stats
+        for key in alive:
+            dead.pop(key, None)
+        taken = {(k[0], k[1]) for k in alive}
+        dead = {k: v for k, v in dead.items() if (k[0], k[1]) not in taken}
+        board = {}
+        for player in data:
+            views = [CharView(k[0], k[1], k[2], card_name(k[2]), a, h, True, golden.get(k, False))
+                     for k, (a, h) in alive.items() if k[0] == player]
+            views += [CharView(k[0], k[1], k[2], card_name(k[2]), a, h, False, golden.get(k, False))
+                      for k, (a, h) in dead.items() if k[0] == player]
+            board[player] = sorted(views, key=lambda v: (v.slot, not v.alive))
+        out.append(board)
+        prev = alive
+    return out
+
+
+_UID = re.compile(r'<[0-9a-fA-F]{8}>')
+_FULL_NAME = re.compile(r"=='.*?'==(?:[0-9A-Fa-f]{32}|bot-\d+)")
+_RECV_PREFIX = re.compile(r'^\[RECV\] @\d+ \[(\w+)\] ?')
+
+
+def log_event_text(line: str, labels: dict) -> str:
+    """A log line of a fight, readable: the event name and what it says, without the uids, and the players' names
+    replaced by Me and Opponent."""
+    m = _RECV_PREFIX.match(line)
+    text = f'{m.group(1)[len("Action"):]}: {line[m.end():]}' if m else line
+    text = _FULL_NAME.sub('', text)
+    for player, label in labels.items():
+        text = re.sub(re.escape(player) + r'<[Ux?]>', label, text)
+    return _UID.sub('', text).strip()
+
+
+def _log_events(fight: LoggedFight) -> list:
+    """[[text]] per log step: the log's lines from where the step starts up to the next step's."""
+    labels = _labels(fight)
+    starts = [fight.brawl_line or fight.steps[0].line] + [s.line for s in fight.steps[1:]] + [fight.end_line + 1]
+    return [[log_event_text(line, labels) for line in fight.lines[starts[i] - 1:starts[i + 1] - 1]
+             if line.startswith('[RECV]')] for i in range(len(fight.steps))]
+
+
+def sim_event_text(event: tuple, describe) -> str:
+    """One of the recorder's events as a text line; `describe` turns a character key into words."""
+    kind = event[0]
+    if kind == 'attack':
+        return f'Attack: {describe(event[1])} attacks {describe(event[2])}'
+    if kind == 'damage':
+        source = card_name(event[1]) if event[1] else 'An effect'
+        return f'Damage: {source} deals {event[3]} to {describe(event[2])}'
+    if kind == 'death':
+        return f'Death: {describe(event[1])}'
+    if kind == 'summon':
+        return f'Summon: {describe(event[1])}'
+    if kind == 'transform':
+        return f'Transform: {describe(event[1])} becomes {describe(event[2])}'
+    if kind == 'spell':
+        target = f' on {describe(event[3])}' if event[3] else ''
+        return f'Spell: {card_name(event[2])}{target}'
+    return str(event)
+
+
+def _side_steps(steps, boards, events) -> list:
+    return [SideStep(s.index, events[i], boards[i], s.attack, list(s.summons), list(s.deaths))
+            for i, s in enumerate(steps)]
+
+
+def detail_replay(fight: LoggedFight, data: dict = None, tries: int = 5) -> DetailedReplay:
+    """Replays a fight (replay_fight) and lays the log's steps and the simulator's side by side, aligned by index (the
+    simulator's may be shorter or longer). A skipped fight has its log side only. `data` replaces the logged boards,
+    as for replay_fight, to try what a change would do."""
+    replay, sim_steps = replay_with_steps(fight, data, tries)
+    labels = _labels(fight)
+    data = data if data is not None else fight.data
+    golden = _golden_by_key(fight.data)
+    players = {p: PlayerView(p, labels[p], sim_card_id(b['hero'] or ''), card_name(sim_card_id(b['hero'] or '')),
+                             b['level'], list(b['treasures']), list(b['spells']), _start_chars(p, b))
+               for p, b in fight.data.items()}
+
+    def describe(key):
+        return f'{labels.get(key[0], key[0].strip())} slot {key[1]} {card_name(key[2])}'
+
+    log_side = _side_steps(fight.steps, _boards_by_step(fight.steps, fight.data, golden), _log_events(fight)) \
+        if fight.steps else []
+    sim_side = _side_steps(sim_steps, _boards_by_step(sim_steps, data, golden),
+                           [[sim_event_text(e, describe) for e in s.events] for s in sim_steps])
+    steps = []
+    for i in range(max(len(log_side), len(sim_side))):
+        log = log_side[i] if i < len(log_side) else None
+        sim = sim_side[i] if i < len(sim_side) and sim_steps else None
+        differences = {}
+        if sim_steps:  # (a skipped fight has nothing to compare with)
+            log_step = fight.steps[i] if i < len(fight.steps) else Step(i)
+            for aspect, _, _, keys in compare_step(log_step, sim_steps[i] if i < len(sim_steps) else None):
+                if aspect in ASPECTS:
+                    for key in keys:
+                        differences.setdefault(key, [])
+                        if aspect not in differences[key]:
+                            differences[key].append(aspect)
+        steps.append(DetailedStep(i, log, sim, differences))
+    return DetailedReplay(fight, replay, players, steps, len(fight.steps), len(sim_steps))
+
+
+def describe_divergence(detail: DetailedReplay) -> str:
+    """The replay's divergence in plain words (empty if the fight replays cleanly or was skipped)."""
+    d = detail.replay.divergence
+    if d is None:
+        return ''
+    if d.aspect == 'result':
+        by_name = {p.strip(): v.label for p, v in detail.players.items()}  # (winner ids are stripped)
+
+        def winner(name):
+            return by_name.get(name, name) if name else 'nobody'
+        return (f'After the last step the simulator ends the fight differently. The log: {winner(d.logged[0])} '
+                f'won, {d.logged[1]} damage. The simulator: {winner(d.simulated[0])} won, {d.simulated[1]} damage.')
+    words = _ASPECT_WORDS.get(d.aspect, d.aspect)
+
+    def relabel(items):
+        text = '; '.join(map(str, items)) or 'nothing'
+        for player, view in detail.players.items():
+            text = text.replace(f'{player.strip()} slot', f'{view.label} slot')
+        return text
+    out = [f'At step {d.step} the simulator first differs from the log, on {words}.',
+           f'Log: {relabel(d.logged)}.', f'Simulator: {relabel(d.simulated)}.']
+    if d.cards:
+        out.append('Cards involved: ' + ', '.join(card_name(c) for c in d.cards) + '.')
+    if d.causes:
+        out.append('Possible culprits (cards the log shows acting on them this step): '
+                   + ', '.join(card_name(c) for c in d.causes) + '.')
+    if d.also:
+        out.append('Also different in this step: ' + ', '.join(_ASPECT_WORDS.get(a, a) for a in d.also) + '.')
+    return ' '.join(out)
