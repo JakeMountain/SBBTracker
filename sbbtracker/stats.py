@@ -9,12 +9,9 @@ from tempfile import NamedTemporaryFile
 
 import numpy as np
 import pandas as pd
-from construct import GreedyRange
-
+from sbbtracker import history_index
 from sbbtracker.utils import asset_utils
-from sbbtracker.parsers import log_parser
 import sbbtracker.paths as paths
-from sbbtracker.parsers.record_parser import STRUCT_ACTION, id_to_action_name
 from sbbtracker.paths import backup_dir, statsfile, stats_format
 
 
@@ -217,6 +214,7 @@ class PlayerStats:
                 df = pd.read_csv(file)
             if set(stats_columns).issubset(df.columns):
                 os.replace(temp_name, statsfile)
+                history_index.on_stats_saved()
         except:
             logging.exception("Couldn't save stats correctly")
         finally:
@@ -227,6 +225,7 @@ class PlayerStats:
                     pass
 
     def delete(self):
+        history_index.on_history_cleared(self.df['SessionId'].tolist())  # backs up, then deletes the match files
         self.df = pd.DataFrame(columns=stats_columns)
 
     def history(self):
@@ -389,22 +388,22 @@ class PlayerStats:
         index = len(history.index) - row - 1 if reverse else row
         if not 0 <= index < len(history.index):
             return  # an empty row of the table: a negative index would delete a match from the other end
+        session_id = self.df.loc[history.index[index], 'SessionId']
         # renumbered: the All Hero Challenge reads a match's number in the history from its row label
         self.df = self.df.drop(history.index[index]).reset_index(drop=True)
+        history_index.on_match_deleted(session_id)  # its match file and index entry go too
 
-    def import_matches(self, progress_handler=None):
-        save_dir = paths.sbb_root
-        filenames = save_dir.glob("record_*.txt")
-        sorted_by_recent = sorted(filenames, key=os.path.getctime)
-        i = 0
-        for game in sorted_by_recent:
-            match = extract_endgame_stats_from_record_file(game)
-            if match:
-                # print(match)
-                self.update_stats(*match)
-            if progress_handler:
-                progress_handler(i, len(sorted_by_recent) - 1)
-                i += 1
+    def import_matches(self, found, options):
+        """Add the games read from the game's record files (record_import.find_games) that aren't in the history
+        yet, each at its place in date order, and save once. Returns (record file -> outcome, ids added)."""
+        from sbbtracker import record_import
+        df, outcomes, added = record_import.merge(self.df, found, options)
+        if added:
+            self.df = normalize_types(df).reset_index(drop=True)
+            self.save()
+            # (they have no match file, so the index's save hook alone wouldn't add them)
+            history_index.on_matches_imported(self.df[self.df['SessionId'].isin(added)].to_dict("records"))
+        return outcomes, added
 
     def save_match_info(self, match_info, session_id):
         # written next to it and swapped in (see save): a crash mid-write left a cut-off file
@@ -418,43 +417,6 @@ class PlayerStats:
         finally:
             if os.path.exists(temp_name):
                 os.remove(temp_name)
+        rows = self.df[self.df['SessionId'] == session_id]
+        history_index.on_match_saved(session_id, match_info, rows.iloc[-1].to_dict() if len(rows) else None)
 
-
-def extract_endgame_stats_from_record_file(filename):
-    with open(filename, 'rb') as f:
-        result = GreedyRange(STRUCT_ACTION).parse_stream(f)
-        remaining_binary_contents = f.read()
-    if len(remaining_binary_contents) != 0:
-        return
-    starting_hero = None
-    ending_hero = None
-    mmr_change = 0
-    game_over = False
-    session_id = None
-    placement = None
-    player_id = None
-    timestamp = datetime.fromtimestamp(os.path.getmtime(filename))
-    player_names = set()
-    hero_names = set()
-    bot_game = False
-
-    for record in result:
-        action_name = id_to_action_name[record.action_id]
-        if action_name in log_parser.EVENT_ADDPLAYER:
-            hero_names.add(asset_utils.get_card_name(str(record.template_id)))
-            player_names.add(record.player_name)
-            bot_game = len(hero_names.intersection(player_names)) == 7
-        if action_name in log_parser.EVENT_CONNINFO:
-            session_id = record.session_id
-        if not game_over and action_name in log_parser.EVENT_ADDPLAYER and starting_hero is None:
-            starting_hero = asset_utils.get_card_name(str(record.template_id))
-            player_id = record.player_id
-        if action_name in log_parser.EVENT_ENTERRESULTSPHASE:
-            game_over = True
-            mmr_change = record.rank_reward
-        if game_over and action_name in log_parser.EVENT_ADDPLAYER and player_id == record.player_id:
-            ending_hero = asset_utils.get_card_name(str(record.template_id))
-            placement = record.place
-    results = (starting_hero, ending_hero, placement, mmr_change, session_id, timestamp)
-    if all(result is not None and results != "" for result in results) and not bot_game:
-        return results
