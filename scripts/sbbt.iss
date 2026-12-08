@@ -4,7 +4,10 @@
 ; MyAppName names the install folder, shortcuts and startup entry; keep it. MyAppDisplayName is only shown.
 #define MyAppName "SBBTracker"
 #define MyAppDisplayName "SBBTracker: Revival Edition"
-#define MyAppVersion "4.21.0"
+; MyAppVersion comes from sbbtracker/version.py via build-windows.ps1 (/DMyAppVersion=...); this is only a fallback.
+#ifndef MyAppVersion
+  #define MyAppVersion "0.0.0"
+#endif
 #define MyAppPublisher "SBBTracker (community fork)"
 #define MyAppURL "https://github.com/JakeMountain/SBBTracker"
 #define MyAppExeName "SBBTracker.exe"

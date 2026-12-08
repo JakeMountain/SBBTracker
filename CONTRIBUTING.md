@@ -4,6 +4,20 @@ Bug reports and pull requests are welcome at https://github.com/JakeMountain/SBB
 
 - **Setup and running from source:** see [Running from source](README.md#running-from-source-windows-python-310) in the README.
 - **Building the installer:** see [Building a release](README.md#building-a-release).
+- **Releasing:** push a `v<version>` tag (`./scripts/release.sh patch`); CI builds the installer and portable zip and
+  creates a **draft** GitHub release. The maintainer writes the notes and publishes it; nothing reaches users until
+  then. Details in the README.
+- **Card art:** the game's card images aren't in git. The build downloads a pinned zip from the `card-art-N`
+  GitHub release (`scripts/card-art.json` holds its URL and SHA-256; `scripts/fetch-card-art.ps1` fetches and verifies
+  it). That release is a build input, never an app release: it is a pre-release and not marked latest, and the updater
+  ignores releases without `SBBTracker_installer.exe`. When the game's art changes, with the new images in `cards\`:
+  ```powershell
+  tar -a -c -f cards-2.zip -C cards .    # PNGs at the zip's top level, no cards\ folder inside
+  (Get-FileHash cards-2.zip).Hash.ToLower()
+  gh release create card-art-2 cards-2.zip --prerelease --latest=false --target main --title "Card art 2 (build input, not an app release)" --notes "..."
+  ```
+  then put the new URL and hash in `scripts/card-art.json` and open a PR (it triggers a test build). Keep older
+  `card-art-N` releases so old tags still build.
 - **What the tracker reads:** [docs/data-sources.md](docs/data-sources.md) documents what the game's log
   contains and what it leaves out, what is read off the screen, and what data and art the repo provides itself.
   Update it when you change any of that.

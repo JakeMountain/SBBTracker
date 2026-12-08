@@ -18,6 +18,7 @@ os_name = platform.system()
 GITHUB_REPO = "JakeMountain/SBBTracker"
 latest_release_url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 releases_url = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
+INSTALLER = "SBBTracker_installer.exe"
 
 
 def beta_updates() -> bool:
@@ -29,8 +30,12 @@ def beta_updates() -> bool:
 
 
 def newest(releases: list) -> dict:
-    """The newest published release (pre-releases included), by version."""
-    published = [release for release in releases if not release.get("draft") and release.get("tag_name")]
+    """The newest published release (pre-releases included), by version. Releases without the installer (like the
+    card art one the build downloads) are not app releases and are skipped."""
+    published = [release for release in releases if not release.get("draft") and release.get("tag_name")
+                 and any(a.get("name") == INSTALLER for a in release.get("assets") or [])]
+    if not published:
+        raise ValueError("no release with an installer")
 
     def version_of(release):
         try:
@@ -68,9 +73,6 @@ def check_for_update():
 def check_updates():
     update_available, release_notes, _ = check_for_update()
     return update_available, release_notes
-
-
-INSTALLER = "SBBTracker_installer.exe"
 
 
 def sha256_of(path: Path) -> str:
