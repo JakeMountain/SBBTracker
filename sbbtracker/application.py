@@ -147,7 +147,7 @@ def main():
     try:
         # (matplotlib is not imported here: the main window loads it in the background once it is showing)
         from qt_material import apply_stylesheet
-        from sbbtracker import stats, settings
+        from sbbtracker import stats, settings, history_index
         from sbbtracker.windows.main_windows import SBBTracker
 
         apply_stylesheet(app, theme='dark_teal.xml')
@@ -161,6 +161,7 @@ def main():
         app.setStyleSheet(stylesheet)
 
         stats.backup_stats()
+        history_index.start_background_sync()  # backs up the match files and updates history.db, off this thread
         main_window = SBBTracker()
     except Exception:
         # A release that can't start can't reach its own update check (it runs from the main window), so every user
