@@ -54,7 +54,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Optional
 
-from sbbtracker import fight_results, paths
+from sbbtracker import fight_results, game_logs, paths
 
 SCHEMA_VERSION = 2  # 2: inferred results and opponent kinds, `finals`
 DB_NAME = "history.db"
@@ -763,14 +763,15 @@ def on_matches_imported(stats_rows):
 
 
 def on_match_deleted(session_id):
-    """A match was deleted from the history: its file goes (a copy is in the daily backup) and so does its index
-    entry."""
+    """A match was deleted from the history: its file and saved log go (a copy is in the daily backup) and so does
+    its index entry."""
     try:
         if session_id and str(session_id).strip():
             try:
                 paths.matches_dir.joinpath(f"{str(session_id).strip()}.json").unlink()
             except FileNotFoundError:
                 pass
+            game_logs.delete_game_log(session_id)
         default_index().remove_match(str(session_id).strip())
     except Exception:
         logging.exception("Couldn't remove the match from the history index")
@@ -789,6 +790,7 @@ def on_history_cleared(session_ids: Iterable = ()):
                     paths.matches_dir.joinpath(f"{session_id}.json").unlink()
                 except FileNotFoundError:
                     pass
+                game_logs.delete_game_log(session_id)
         default_index().clear()
     except Exception:
         logging.exception("Couldn't clear the history index")

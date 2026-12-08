@@ -98,6 +98,69 @@ class FightReplayTest(unittest.TestCase):
         self.assertIn('35/14', d.logged[0])
 
 
+class DetailedReplayTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.fights = fr.read_fights(FIXTURE)
+        cls.diverging = fr.detail_replay(cls.fights[21])
+        cls.clean = fr.detail_replay(cls.fights[24])
+
+    def test_both_step_lists_are_aligned_by_index(self):
+        d = self.diverging
+        self.assertEqual((d.log_steps, d.sim_steps, len(d.steps)), (13, 15, 15))  # (the simulator goes on)
+        self.assertEqual([s.index for s in d.steps], list(range(15)))
+        self.assertTrue(all(s.log and s.sim for s in d.steps[:13]))
+        self.assertTrue(all(s.log is None and s.sim for s in d.steps[13:]))
+        self.assertEqual(self.clean.log_steps, self.clean.sim_steps)
+
+    def test_a_clean_fight_has_no_differences(self):
+        self.assertEqual(self.clean.replay.status, 'clean')
+        self.assertTrue(all(not s.differences for s in self.clean.steps))
+        self.assertEqual(fr.describe_divergence(self.clean), '')
+
+    def test_the_divergence_step_marks_the_differing_character(self):
+        d = self.diverging
+        self.assertEqual(d.divergence.step, 8)
+        self.assertEqual([s.index for s in d.steps if s.differences][0], 8)  # (nothing differs before)
+        faeries = ('Player13  ', 6, 'SBB_CHARACTER_GOODANDEVILSISTERS')
+        self.assertEqual(d.steps[8].differences, {faeries: ['stats']})
+        log = {c.key: c for c in d.steps[8].log.board['Player13  ']}[faeries]
+        sim = {c.key: c for c in d.steps[8].sim.board['Player13  ']}[faeries]
+        self.assertEqual((log.attack, log.health, sim.attack, sim.health), (35, 14, 16, 14))
+        text = fr.describe_divergence(d)
+        self.assertIn('step 8', text)
+        self.assertIn('Opponent slot 6 Shoulder Faeries 35/14', text)
+        self.assertNotIn('Player13', text)
+
+    def test_board_state_at_a_step(self):
+        step = self.diverging.steps[8].log
+        me = {c.slot: c for c in step.board['Me        ']}
+        self.assertEqual((me[2].name, me[2].attack, me[2].health, me[2].alive, me[2].golden),
+                         ('Water Wraith', 44, 17, True, True))
+        self.assertFalse(me[3].alive)  # (Nian died this step: kept on the board, greyed out)
+        self.assertEqual(step.attack[0][1:], (6, 'SBB_CHARACTER_WOMBATSINDISGUISE'))
+        self.assertEqual(step.deaths[0], ('Player13  ', 6, 'SBB_CHARACTER_WOMBATSINDISGUISE'))
+        self.assertEqual([c.alive for c in self.diverging.steps[0].log.board['Me        ']], [True] * 6)
+        opponent = self.diverging.players['Player13  ']
+        self.assertEqual((opponent.label, opponent.hero_name, len(opponent.start)), ('Opponent', 'Skip, the Time Skipper', 7))
+        self.assertEqual(self.diverging.players['Me        '].treasure_names(), ['Power Orb', 'Noble Steed', 'Treasure Map'])
+
+    def test_each_side_has_its_events_as_text(self):
+        step = self.diverging.steps[8]
+        self.assertTrue(step.log.events[0].startswith('Attack: Wombats'))
+        self.assertTrue(any('ShoulderFaeries Opponent:Char[5] 35/14' in line for line in step.log.events))
+        self.assertEqual(step.sim.events[0],
+                         'Attack: Opponent slot 6 Wombats in Disguise attacks Me slot 3 Nian, Sea Terror')
+        self.assertIn('Summon: Opponent slot 6 Shoulder Faeries', step.sim.events)
+        text = '\n'.join(line for s in self.diverging.steps if s.log for line in s.log.events)
+        self.assertNotIn('Player13', text)
+        self.assertNotIn('==', text)  # (no full names or account ids)
+        self.assertFalse(self.diverging.steps[14].log)
+
+    def test_replay_fight_is_unchanged(self):
+        self.assertEqual(fr.replay_fight(self.fights[21]).to_dict(), self.diverging.replay.to_dict())
+
+
 class ScriptedRandomTest(unittest.TestCase):
     def test_unmatched_choices_fall_back_to_the_seed(self):
         recorder = fr._Recorder([])

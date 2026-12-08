@@ -1,5 +1,5 @@
 """
-A daily backup of the match files (`matches/*.json`), next to the daily backups of stats.csv (stats.backup_stats).
+A daily backup of the match files (`matches/*.json`, and the games' saved logs `matches/*.log.gz`), next to the daily backups of stats.csv (stats.backup_stats).
 
 One zip per day in the backups folder, `matches_YYYY-MM-DD.zip`, holding every match file. The newest
 `KEEP` zips are kept, like the stats backups. A zip is written under a temporary name and moved into place, so a
@@ -13,7 +13,7 @@ from datetime import date
 from pathlib import Path
 from typing import Optional
 
-from sbbtracker import paths
+from sbbtracker import game_logs, paths
 
 KEEP = 7
 PREFIX = "matches_"
@@ -27,7 +27,7 @@ def backup_matches(force=False, matches_dir: Optional[Path] = None, backup_dir: 
     target = backup_dir.joinpath(f"{PREFIX}{date.today().strftime('%Y-%m-%d')}.zip")
     if target.exists() and not force:
         return None
-    files = sorted(matches_dir.glob("*.json"))
+    files = sorted(matches_dir.glob("*.json")) + sorted(matches_dir.glob(f"*{game_logs.SUFFIX}"))
     if not files:
         return None
     temp = target.with_suffix(".tmp")
