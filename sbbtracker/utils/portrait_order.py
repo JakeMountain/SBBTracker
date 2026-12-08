@@ -43,8 +43,39 @@ def _vec(image):
     return a / (np.linalg.norm(a) + 1e-6)
 
 
-@lru_cache(maxsize=64)
+# card path -> crops of that hero's art (rows of unit vectors). The full set for a hero is about 4 MB (34 MB for a
+# game's eight heroes), so once a hero has been read with certainty only its best-matching crops are kept (KEEP_CROPS:
+# about 0.2 MB), and a new game starts afresh (forget_art).
+_banks = {}
+_banks_lock = threading.Lock()
+KEEP_CROPS = 64
+
+
+def forget_art():
+    with _banks_lock:
+        _banks.clear()
+
+
 def hero_bank(card_path: str):
+    with _banks_lock:
+        bank = _banks.get(card_path)
+    if bank is None:
+        bank = _build_bank(card_path)
+        with _banks_lock:
+            bank = _banks.setdefault(card_path, bank)
+    return bank
+
+
+def _narrow(card_path: str, portrait):
+    """Keep the crops that match this hero's portrait best: the rest only ever matched worse."""
+    with _banks_lock:
+        bank = _banks.get(card_path)
+        if bank is not None and len(bank) > KEEP_CROPS:
+            best = np.argsort(bank @ portrait)[-KEEP_CROPS:]
+            _banks[card_path] = bank[np.sort(best)]
+
+
+def _build_bank(card_path: str):
     """Crops of the hero's card art over the range of zooms and positions the game's portraits use."""
     art = Image.open(card_path).convert('RGB')
     art = art.resize((art.width // 2, art.height // 2), Image.BILINEAR)
@@ -158,12 +189,19 @@ def read_order(rect, heroes: dict):
     strip = capture_strip(left, top, right, bottom)
     players = list(paths)
     count = len(heroes)
-    scores = score_matrix(strip, bottom - top, [paths[index] for index in players], count)
+    portraits = portrait_vectors(strip, bottom - top, count)
+    banks = [hero_bank(paths[index]) for index in players]
+    scores = np.array([[float((bank @ portrait).max()) for bank in banks] for portrait in portraits])
     if unknown:
         # the slot nobody matches belongs to the player with no art
         scores = np.hstack([scores, np.full((count, 1), MIN_SCORE + MIN_MARGIN)])
         players.append(unknown[0])
-    return match_order(scores, players)
+    order = match_order(scores, players)
+    if order is not None and None not in order:
+        for slot, index in enumerate(order):
+            if index in paths:
+                _narrow(paths[index], portraits[slot])
+    return order
 
 
 class PortraitReader:
