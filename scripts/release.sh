@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Release in two steps (main only takes changes through pull requests, and only admins can create v* tags).
 # Git Bash, from the repo root:
-#   ./scripts/release.sh patch      (or minor / major / a part bumpversion knows)
+#   ./scripts/release.sh patch      (or minor / major / a part bump-my-version knows)
 #       tests, bumps sbbtracker/version.py on a release-bump branch, pushes it and opens a PR. Merge that PR.
 #   ./scripts/release.sh tag
 #       after the merge: tags origin/main's tip v<version> and pushes the tag.
@@ -22,6 +22,6 @@ venv/Scripts/python -m pip install --no-deps ./sbbtracker/SBBBattleSim
 ./scripts/test.sh
 git fetch origin main
 git switch -C release-bump origin/main  # (-C: last release's local branch may still be here)
-venv/Scripts/bumpversion "$1"
+venv/Scripts/bump-my-version bump "$1"
 git push -u origin release-bump
 gh pr create --base main --head release-bump --title "Release $(git log -1 --format=%s)" --body "Version bump. After merging, run ./scripts/release.sh tag."

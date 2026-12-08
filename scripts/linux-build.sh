@@ -1,6 +1,6 @@
 #!/bin/bash
 
-version=$(grep "current_version" .bumpversion.cfg | sed s,"current_version = ",,)
+version=$(sed -n 's/.*"\([^"]*\)".*/\1/p' sbbtracker/version.py | head -n1)
 rm -rf ./dist
 . venv/bin/activate
 cd sbbtracker/SBBBattleSim

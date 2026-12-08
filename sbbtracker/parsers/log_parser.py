@@ -580,26 +580,27 @@ class Update:
 
 class SBBPygtail(Pygtail):
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._written_offset = self._offset
+        self._written_offset = None  # (set first: the base class may rewrite the offset file while it initializes)
         self.unsaved_offset = None  # where the log was read up to, when that couldn't be written to the offset file
+        super().__init__(*args, **kwargs)
+        self._written_offset = self.offset
 
     def _check_rotated_filename_candidates(self):
         return self.filename
 
-    def _update_offset_file(self):
+    def update_offset_file(self):
         # pygtail rewrites the offset file every time it reaches the end of the log, even when nothing was read
         offset = self._filehandle().tell()
-        if offset == self._written_offset and os.path.exists(self._offset_file):
-            self._since_update = 0
+        if offset == self._written_offset and os.path.exists(self.offset_file):
+            self.since_update = 0
             return
         try:
-            super()._update_offset_file()
+            super().update_offset_file()
         except OSError:
             # (e.g. another program has the file open for a moment.) Raising here abandoned the pass after its
             # events had gone out, and the same lines were then read again. run() carries the position instead.
             self.unsaved_offset = offset
-            self._since_update = 0
+            self.since_update = 0
             log_error_limited('saving the log position', "Couldn't save the position in the game's log")
             return
         self.unsaved_offset = None
@@ -609,7 +610,7 @@ class SBBPygtail(Pygtail):
         """Close the log now. Dropping the last reference isn't enough while an exception that passed through
         this object is still being handled: its traceback keeps the object, and the open file, alive, and on
         Windows the game can't replace a Player.log that is open here."""
-        fh, self._fh = getattr(self, "_fh", None), None
+        fh, self.fh = getattr(self, "fh", None), None
         if fh is not None and not fh.closed:
             fh.close()
 
@@ -625,32 +626,32 @@ class SBBPygtail(Pygtail):
         Return a filehandle to the file being tailed, with the position set
         to the current offset.
         """
-        if not self._fh or self._is_closed():
-            filename = self._rotated_logfile or self.filename
+        if not self.fh or self._is_closed():
+            filename = self.rotated_logfile or self.filename
             if filename.endswith('.gz'):
-                self._fh = gzip.open(filename, 'rb')
+                self.fh = gzip.open(filename, 'rb')
             else:
                 # Binary: pygtail calls tell() for every line, and a text-mode tell() is slow (it was 70% of the
                 # time to read a log). Lines are decoded in _get_next_line. Offsets are byte offsets either way.
-                self._fh = open(filename, "rb")
-            if self.read_from_end and not exists(self._offset_file):
-                self._fh.seek(0, os.SEEK_END)
+                self.fh = open(filename, "rb")
+            if self.read_from_end and not exists(self.offset_file):
+                self.fh.seek(0, os.SEEK_END)
             else:
-                self._fh.seek(self._offset)
+                self.fh.seek(self.offset)
 
-        return self._fh
+        return self.fh
 
     def _get_next_line(self):
         fh = self._filehandle()
         line = fh.readline()
         if not line:
             raise StopIteration
-        if self._full_lines and not line.endswith(b'\n'):
+        if self.full_lines and not line.endswith(b'\n'):
             # A line the game is still writing: read it whole next time. (Working the position out here, rather
             # than asking for it before every line, saves a tell() system call per log line.)
             fh.seek(fh.tell() - len(line))
             raise StopIteration
-        self._since_update += 1
+        self.since_update += 1
         if line.endswith(b'\r\n'):
             line = line[:-2] + b'\n'
         # a stray invalid byte must not stop the tailer (text mode raised UnicodeDecodeError)
@@ -873,10 +874,10 @@ def log_was_replaced(ifs, log, size) -> bool:
     name; otherwise it keeps the old offset, which is past the end of the new log, and reads nothing until the new
     log outgrows the old one. That left the tracker deaf after a game restart until "Reattach" was pressed.
     """
-    if ifs._offset > size:
+    if ifs.offset > size:
         return True
     try:
-        return bool(ifs._offset_file_inode) and ifs._offset_file_inode != os.stat(log).st_ino
+        return bool(ifs.offset_file_inode) and ifs.offset_file_inode != os.stat(log).st_ino
     except OSError:
         return False
 
@@ -1157,17 +1158,17 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
                 continue
             if log_gone or log_was_replaced(ifs, log, size):
                 log_gone = False
-                ifs._offset = 0
-                ifs._rotated_logfile = None
+                ifs.offset = 0
+                ifs.rotated_logfile = None
                 ifs._written_offset = None  # the offset file names the old log: rewrite it whatever we read
                 state.inbrawl = False
                 unsaved_offset = None
-            elif unsaved_offset is not None and ifs._offset < unsaved_offset <= size:
+            elif unsaved_offset is not None and ifs.offset < unsaved_offset <= size:
                 # The last pass couldn't save its position: carry on from where it stopped, not from the older
                 # position in the file (or from the start, if there is no file).
-                ifs._offset = unsaved_offset
+                ifs.offset = unsaved_offset
                 ifs._written_offset = None
-            if ifs._offset == 0:
+            if ifs.offset == 0:
                 # Reading a log from its start (a new log, or the offset file was deleted to reattach): number
                 # its games from the start too, or a re-read gives every game a new id and a duplicate history row.
                 state.game_ids = GameIds()
@@ -1178,14 +1179,14 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
                         data = f.read()
                 except OSError:
                     data = b''
-                if ifs._offset > len(data):
-                    ifs._offset = 0  # the game started a fresh log
+                if ifs.offset > len(data):
+                    ifs.offset = 0  # the game started a fresh log
                 game_start = current_game_start(log, data)
-                if 0 <= game_start < ifs._offset:
+                if 0 <= game_start < ifs.offset:
                     # Started (or restarted) mid-game: replay this game from its beginning so player,
                     # hero and board state are complete. Finished games are deduplicated by game id.
-                    ifs._offset = game_start
-                state.game_ids.replay(data, ifs._offset)
+                    ifs.offset = game_start
+                state.game_ids.replay(data, ifs.offset)
                 del data
             for action in parse(ifs):
                 for update in state.handle(action):
