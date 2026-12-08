@@ -1,7 +1,7 @@
 # Design and architecture review: tracker and simulator
 
-Status: **approved 2026-12-08. Steps 1–5 of the plan and most of the problems found are done in 4.21.0; section 7
-tracks what's done and what's left.** Written against v4.20.0 (`6ff5e51`, simulator `a4031a9`). A second, independent
+Status: **approved 2026-12-08. Steps 1–5 shipped in 4.21.0; P13a, P7, P8, P10b, P11, P4 and P14 are on main
+for 4.22.0. Left: P12 (code signing) and P13b. Section 7 tracks the details.** Written against v4.20.0 (`6ff5e51`, simulator `a4031a9`). A second, independent
 review checked the proposals against the code; its changes to order, effort and scope are in section 5, and the
 problems it found are in section 6.
 
@@ -292,23 +292,48 @@ Problems from section 6:
 Also: the simulator handles Hermes' Magic Beans; two stale simulator tests are fixed; `log_parser.LogState` holds
 the per-game parsing state (the first slice of P7), with `log_parser.replay()` for tests and tools.
 
+### Done on main for 4.22.0 (2026-12-08)
+
+- **P8 SQLite index** (#23). `sbbtracker/history_index.py`, `history.db`, derived from stats.csv and the match
+  JSON, rebuilt in the background. Also daily zips of the match JSON, and deleted matches lose their JSON (B8).
+- **P13a record-file import** (#26). `sbbtracker/record_import.py` reads the 0.74.16 record files and adds the games
+  the tracker missed, automatically at start-up. Game ids are rebuilt per launch, with a heroes-and-placement
+  fallback for dedupe. It found that ranked lobbies filled with bots were saved as Practice (fixed in P7).
+- **P10b release pipeline** (#22). `.github/workflows/release.yml`: a `v*` tag builds a draft release, and a PEP 440
+  pre-release version makes it a GitHub pre-release. Card art comes from the `card-art-1` release asset
+  (`scripts/card-art.json`, checksummed). `version.py` is the only version source. Releases go through a version-bump
+  PR (`scripts/release.sh`).
+- **P14 overlay consolidation** (#24). `sbbtracker/windows/overlay_state.py`: both overlay windows subscribe to one
+  model, and no updates are forwarded.
+- **P7 reducer and typed events** (#27).
+  - `sbbtracker/game.py` holds the per-game bookkeeping that was in `LogThread`, with no Qt or threads.
+  - Every log event is a dataclass.
+  - Board gathering ends on an allowlist of fight events (B6).
+  - `PlayerIds` keeps players with the same 10-character name prefix apart (B11).
+  - Practice now means every opponent is a bot.
+- **P4 fight-replay validation** (#28, SBBBattleSim#8). There is an RNG seam in the simulator, and
+  `tools/fight_replay.py` reports the first step where a replayed fight leaves the log. The card bugs it found are
+  fixed in #29 and SBBBattleSim#9: Papa Bear, Court Wizard, four tribes and the start-of-brawl order. The fixture
+  went from 6 diverging fights of 25 to 1, and Player-prev from 17 of 62 to 7.
+- **P11 dependency refresh** (#30, #32). The versions are now Python 3.12, PySide6 6.8.3, PyInstaller 6.22,
+  pandas 2.2, numpy 2.2, Pillow 13 and matplotlib 3.10. The requirements are split into runtime, build and dev files
+  with exact pins, and bump-my-version replaces bumpversion.
+- **Unit stats** (#31, docs/specs/unit-stats.md Parts 2–4). There is a Units tab, built on the index. Results for
+  older matches are inferred from health changes.
+- **Repository:**
+  - Rulesets on both repos: main changes only through PRs with the tests passing, and only admins create `v*` tags.
+  - The simulator has its own CI on 3.10 and 3.12.
+  - Dependabot covers actions and pip, with security updates on.
+
 ### Still to do
 
-In plan order:
-- **P13a** record-file backfill (results only);
-- **P7** the typed events and pure reducer, building on `LogState`;
-- **P8** SQLite as a derived index;
-- **P10b** build on tag, the card art archive, one version source;
-- **P12** code signing (needs P10b and a SignPath application);
-- **P11** dependency refresh;
-- **P4** fight-replay validation (needs an RNG seam in the simulator);
-- **P14** overlay consolidation;
-- **P13b** full record-file backfill.
-
-Open from section 6:
-- **B6:** replace the denylist (with P7).
-- **B8:** back up the match JSON (with P8).
-- **B11:**
-  - player ids collide on a shared 10-character prefix (with P7's account-id map);
-  - Linux is unmaintained;
-  - `test_stats.py` defines the Prized Pig test twice.
+- **Before releasing 4.22.0:**
+  - a manual check of the overlay at 100% and 150% scaling and across monitors (Qt 6.8), plus the main window's
+    look;
+  - live odds in a real game;
+  - an upgrade install over 4.21.0.
+- **P12** code signing: needs a SignPath application by the maintainer.
+- **P13b** full record-file backfill (boards and fights from the record files).
+- **Fight divergences** left in Player-prev (see SBBBattleSim#9): Shoulder Faeries, Statue/Medusa, Sporko, Sheep
+  slots, Monster Book with Vain-Pire, Pig summons.
+- From the review: there is still no `CardCatalog`, so names become ids late. Linux is unmaintained.
