@@ -188,7 +188,7 @@ class TestIncremental(IndexTestCase):
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM fights WHERE session_id='g2'"), 2)
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM matches"), 2)
         self.index.remove_match("g2")
-        self.assertEqual(self.index.counts(), {"matches": 1, "fights": 1, "boards": 2, "board_units": 2})
+        self.assertEqual(self.index.counts(), {"matches": 1, "fights": 1, "boards": 2, "board_units": 2, "finals": 1})
         self.index.clear()
         self.assertEqual(self.index.counts()["matches"], 0)
 

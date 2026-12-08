@@ -7,7 +7,7 @@ import copy
 import logging
 from dataclasses import dataclass
 
-from sbbtracker import graphs, sim_input, stats
+from sbbtracker import fight_results, graphs, sim_input, stats
 from sbbtracker.parsers import log_parser
 from sbbtracker.utils import asset_utils
 
@@ -53,6 +53,16 @@ def fill_last_result(combats: list, placement, health):
             combats[-1].update({"result": "win", "result-source": "placement"})
         elif health is not None and int(health) <= 0:
             combats[-1].update({"result": "loss", "result-source": "placement"})
+
+
+def record_opponent_kinds(combats: list, players: list, me: str):
+    """Mark each fight "ghost" (the opponent was already knocked out, so a unit's result against them says less) or
+    "player". Needs the whole game's health history, so it runs when the game ends."""
+    healths = fight_results.player_healths({"players": players})
+    for combat in combats:
+        _, opponent, _ = fight_results.fight_sides(combat, str(me).strip())
+        round_number = combat.get("round")
+        combat["opponent-kind"] = "ghost" if fight_results.is_ghost(healths, opponent, round_number) else "player"
 
 
 def mode_of(matchmaking, all_bots: bool) -> str:
@@ -184,5 +194,6 @@ class Game:
         match_data["placement"] = results.place
         # a copy: the UI thread saves this while this thread keeps updating `states`
         match_data["players"] = copy.deepcopy(self.states.json_friendly())
+        record_opponent_kinds(self.combats, match_data["players"], match_data["player-id"])
         all_bots = bool(self.opponent_bots) and all(self.opponent_bots.values())
         match_data["game-mode"] = mode_of(self.game_mode, all_bots)

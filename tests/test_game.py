@@ -322,7 +322,7 @@ class PlayerIdCollisionTest(unittest.TestCase):
         self.assertEqual([p["player-id"] for p in data["players"]], [ref(ME), a, b])
         self.assertEqual([p["healths"] for p in data["players"]][1:], [{0: 40, 1: 40}, {0: 40, 1: 38}])
         [combat] = data["combat-info"]
-        self.assertEqual(sorted(set(combat) - {"round", "result", "damage"}), sorted([ref(ME), b]))
+        self.assertEqual(sorted(set(combat) - {"round", "result", "damage", "opponent-kind"}), sorted([ref(ME), b]))
         self.assertEqual((combat["result"], combat["damage"]), ("loss", 7))
         self.assertEqual(data["player-id"], ref(ME))
 

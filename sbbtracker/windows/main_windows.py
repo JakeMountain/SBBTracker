@@ -27,6 +27,7 @@ from sbbtracker.windows.overlays import BoardComp, OverlayWindow, StreamableMatc
 from sbbtracker.windows.overlay_state import OverlayState
 from sbbtracker.windows.settings_window import ImportThread, SettingsWindow
 from sbbtracker.windows.shop_display import ShopDisplay
+from sbbtracker.windows.unit_stats_tab import StatsFilters, UnitStatsTab
 
 from PySide6.QtCore import QByteArray, QEvent, QSize, QThread, QTimer, Qt, Signal
 from PySide6.QtGui import QAction, QFont, QIcon, QPixmap
@@ -369,6 +370,9 @@ class SBBTracker(QMainWindow):
         self.match_history = MatchHistory(self, self.player_stats)
         self.live_graphs = LiveGraphs()
         self.stats_graph = StatsGraph(self.player_stats)
+        self.unit_stats_tab = UnitStatsTab(
+            self, StatsFilters(default_dates, mode_filters, all_modes, get_date_range, get_mode_filter),
+            lambda: stats.session_games)
         self.hero_selection = HeroSelection(self)
         self.around_the_world = AroundTheWorld(self, self.player_stats)
 
@@ -377,6 +381,7 @@ class SBBTracker(QMainWindow):
         main_tabs.addTab(self.hero_selection, tr("Hero Selection"))
         main_tabs.addTab(self.live_graphs, tr("Live Graphs"))
         main_tabs.addTab(self.match_history, tr("Match History"))
+        main_tabs.addTab(self.unit_stats_tab, tr("Units"))
         main_tabs.addTab(self.stats_graph, tr("Stats Graphs"))
         main_tabs.addTab(self.around_the_world, tr("All Hero Challenge"))
 
@@ -623,6 +628,13 @@ class SBBTracker(QMainWindow):
         self.match_history.update_stats_table()
         self.around_the_world.update_tables()
         self.stats_graph.update_graph()
+        self.unit_stats_tab.mark_stale()
+
+    def stats_filters_changed(self, source):
+        """The date or mode filter was changed on one stats tab: the other follows (they share the saved setting)."""
+        for view in (self.match_history, self.unit_stats_tab):
+            if view is not source:
+                view.reload_filters()
 
     def stats_edited(self):
         """Matches were deleted by hand. Save now (it used to wait for the next game or for the tracker to close, so
@@ -987,10 +999,27 @@ QTabBar::tab:right{
         self.filter_ = self.filter_combo.currentText()
         settings.set_(settings.filter_, self.filter_)
         self.update_stats_table()
+        self.filters_changed()
 
     def filter_mode(self):
         mode = self.mode_combo.currentText()
         settings.set_(settings.mode_filter, mode if mode in stats.filterable_modes else "")
+        self.update_stats_table()
+        self.parent.stats_graph.update_graph()
+        self.filters_changed()
+
+    def filters_changed(self):
+        notify = getattr(self.parent, "stats_filters_changed", None)
+        if notify:
+            notify(self)
+
+    def reload_filters(self):
+        """Another tab changed the date or mode filter: show the saved one."""
+        self.filter_ = settings.get(settings.filter_)
+        if self.filter_ not in default_dates:
+            self.filter_ = all_matches
+        self.filter_combo.setCurrentIndex(self.filter_combo.findText(self.filter_))
+        self.mode_combo.setCurrentIndex(mode_filters.index(get_mode_filter() or all_modes))
         self.update_stats_table()
         self.parent.stats_graph.update_graph()
 

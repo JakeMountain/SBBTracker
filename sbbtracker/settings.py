@@ -72,6 +72,12 @@ class Setting:
 # hidden
 filter_ = Setting("filter", "All Matches")
 mode_filter = Setting("mode-filter", "")  # "" for all but practice and group games, else Ranked / Practice / SBB99 / Group
+# the Units tab (the date and mode filters are the Match History's, above)
+unit_stats_golden = Setting("unit-stats-golden", "merge")  # merge / split / golden-only
+unit_stats_min_fights = Setting("unit-stats-min-fights", 20)  # a unit's row needs this many fights, or a quarter of it in games
+unit_stats_min_partner_games = Setting("unit-stats-min-partner-games", 5)  # boards with both units, in the "With" view
+unit_stats_partners_tier6 = Setting("unit-stats-partners-tier6", False)
+unit_stats_include_opponents = Setting("unit-stats-include-opponents", True)
 show_patch_notes = Setting("show-patch-notes", False)
 player_id = Setting("player-id", False)
 api_key = Setting("api-key", "")
