@@ -9,8 +9,8 @@ app = QApplication.instance() or QApplication([])
 
 from types import SimpleNamespace  # noqa: E402
 
-from sbbtracker.windows.main_windows import attach_sim_results, fill_last_result, final_place, \
-    record_fight_result  # noqa: E402
+from sbbtracker.game import fill_last_result, record_fight_result  # noqa: E402
+from sbbtracker.windows.main_windows import attach_sim_results, final_place  # noqa: E402
 
 
 def brawl_complete(winner=None, loser=None, damage=0, won=False, lost=False):
