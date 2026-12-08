@@ -947,7 +947,7 @@ _NOISE = re.compile(r'^(EnterBrawlPhase|ShopkeeperText|PlayVO|UpdateTurnTimer|Up
                     r'^(CreateCard|UpdateCard|MoveCard|RemoveCard): .*?:(Hero|Spell|Treasure|Hand|Shop|NONE)\[')
 _SENTENCES = (
     (re.compile(r'^BrawlComplete\b'), 'The fight ends'),
-    (re.compile(r'^Attack: (?P<a>.+?) --> Melee!\d+ --> (?P<d>.+)$'), '{a} attacks {d}'),
+    (re.compile(r'^Attack: (?P<a>.+?) --> \w+!\d+ --> (?P<d>.+)$'), '{a} attacks {d}'),
     (re.compile(r'^DealDamage: (?P<a>.+?) --> (?P<n>\d+) --> (?P<d>.+)$'), '{a} deals {n} damage to {d}'),
     (re.compile(r'^Death: (?P<a>.+)$'), '{a} dies'),
     (re.compile(r'^CreateCard: (?P<a>\S+) (?P<who>\w+):Char\[(?P<slot>\d+)\] (?P<s>-?\d+/-?\d+)'),

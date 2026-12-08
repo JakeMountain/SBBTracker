@@ -29,6 +29,8 @@ Prefer no installer? Download the `-portable.zip` from the release, unzip it any
 * **Luck meter**: how lucky each fight, game and your whole history were against the simulator's odds
   (a line in the overlay after each fight, a Luck tab, a Luck column in Match History; on by default, turn it off in
   Settings)
+* **Fight Replay**: watch any fight again, step by step, like Hearthstone Deck Tracker's replay, with the simulator's
+  version of it beside the game's (see below)
 
 <img src="doc/sample-boardcomp.png">
 <img src="doc/sample-graph.png">
@@ -51,6 +53,23 @@ The tracker reads the game's text log, follows the game's window, and takes a sm
 portraits to work out their order. It doesn't touch the game's memory or network traffic. Sharing your game logs is
 opt-in (Settings → Data, [privacy notice](https://sbbtracker-logs.pages.dev/)). For the details, including
 exactly what the log contains, see [docs/data-sources.md](docs/data-sources.md).
+
+## Fight Replay
+Open it from **Match History** (the **Replay** button in a game's row, or right-click > *Replay fights*), from the
+**Board Comps** tab (*Replay*, for the game in progress), or from **Settings > Data > Open a log file...** for any
+`Player.log` or `.log.gz`. The tracker keeps each game's fight log from 4.22 on (`matches\<game id>.log.gz`, a few
+tens of KB, local only), so fights can be watched after the game has overwritten its logs.
+
+* Step through a fight with the buttons, the timeline, or the keys: **Left/Right** step, **Space** plays, **D** jumps
+  to the first step where the simulator did something different, **Up/Down** change fight.
+* **Side by side** shows the game's fight and the simulator's; characters that differ are outlined in red and marked
+  with a not-equal sign, and a banner says what differs. Fights that matched open in **Real** view.
+* **Report** copies a plain-text description of the fight at the current step (both starting boards, both sides'
+  events, the divergence, and your note on what looks wrong) with players called Me and Opponent: paste it into a bug
+  report. **Save fight for a test** writes the fight's anonymized log lines for a regression test.
+* **Share > Save as file...** saves the fight as a `.sbbfight` file for other players. The installer makes
+  double-clicking one open it in the tracker; or use **Open...** or drop the file on the window. Nothing in it
+  names anyone unless you tick *Show my name*.
 
 ## Reporting bugs and sharing logs
 Use the [issue forms](https://github.com/JakeMountain/SBBTracker/issues/new/choose). Two files help most:
