@@ -489,7 +489,7 @@ class StreamerOverlayWindow(OverlayWindow):
 
     def apply_background(self):
         """The solid color the stream is keyed on (Settings)."""
-        color = settings.get(settings.stream_background_color)
+        color = settings.get(settings.stream_overlay_color)
         self.centralWidget().setStyleSheet(f"QWidget#overlay {{background-color: {color} ;}}")
 
     def get_alpha(self, setting):

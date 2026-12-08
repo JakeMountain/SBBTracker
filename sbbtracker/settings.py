@@ -122,7 +122,6 @@ turn_display_transparency = Setting("turn_display_transparency", 0)
 # streaming
 streaming_mode = Setting("streaming-mode", False)
 stream_overlay_color = Setting("stream-overlay-color", "#FF00FF")
-stream_background_color = stream_overlay_color  # (the same setting, by the name the overlay window uses)
 streamable_score_list = Setting("streamable-score-list", False)
 streamable_score_max_len = Setting("streamable-score-max-len", 20)
 streamable_scores = Setting("streamable-scores", [])
