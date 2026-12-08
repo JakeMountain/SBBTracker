@@ -14,7 +14,7 @@ from queue import Empty, Queue
 
 import numpy as np
 
-from sbbtracker import graphs, log_sharing, paths, plotting, record_import, settings, stats, updater, version
+from sbbtracker import game_logs, graphs, log_sharing, paths, plotting, record_import, settings, stats, updater, version
 from sbbtracker.branding import APP_TITLE
 from sbbtracker.game import Game, YOUR_PLAYER_ID
 from sbbtracker.languages import tr
@@ -622,6 +622,8 @@ class SBBTracker(QMainWindow):
                 except Exception:
                     # the match is already in the history: a failed write here must not skip the refresh below
                     logging.exception("Couldn't save the match details")
+                # (keeps its fights replayable after Player.log rotates; off the UI thread: it reads the log)
+                threading.Thread(target=game_logs.save_game_log, args=(session_id,), daemon=True).start()
             self.refresh_stats_views()
             if new_match and settings.get(settings.streamable_score_list):
                 self.streamable_scores.add_score(place)
