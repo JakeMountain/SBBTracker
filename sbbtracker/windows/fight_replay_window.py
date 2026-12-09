@@ -85,24 +85,73 @@ def step_tips(detail: fr.DetailedReplay, step: int) -> dict:
     return tips
 
 
+_CARD_UID = re.compile(r'(\S+?)<([0-9a-fA-F]{8})>')
+_CARD_SIDE = re.compile(r'(\S+?)<([0-9a-fA-F]{8})> (.{10})<[Ux?]>:')
+MARK = chr(0)  # (put after a card's name in a log line to say whose it is, until the line is a sentence)
+
+
+def uid_sides(fight: fr.LoggedFight) -> dict:
+    """{card uid: 'm' (yours) or 'o' (the opponent's)} for the cards of the log up to the fight's end: the log's fight
+    lines name cards by uid, which is the only thing that says whose a card is."""
+    cached = fight.__dict__.get('_uid_sides')
+    if cached is None:
+        cached = {}
+        for line in fight.lines[:fight.end_line]:
+            for match in _CARD_SIDE.finditer(line):
+                cached[match.group(2)] = 'm' if match.group(3) == fight.me else 'o'
+        fight.__dict__['_uid_sides'] = cached
+    return cached
+
+
+def _game_sentences(fight, step) -> list:
+    """The game's events at a step as sentences, each card's name followed by MARK and its side."""
+    sides = uid_sides(fight)
+    labels = {p: p for p in fight.data}  # (the players' names are replaced below: Me and Opponent)
+    out = []
+    for _, line in fr.raw_log_lines(fight, step):
+        line = _CARD_UID.sub(lambda m: m.group(1) + (MARK + sides[m.group(2)] if m.group(2) in sides else '')
+                             + '<' + m.group(2) + '>', line)
+        out.append(fr.sentence(fr.log_event_text(line, {p: (fr.LABEL_ME if p == fight.me else fr.LABEL_OPPONENT)
+                                                        for p in labels})))
+    return out
+
+
 def happened(detail: fr.DetailedReplay, step: int) -> tuple:
-    """([(sentence, differs)] of the game's events at a step, the same for the simulator's). A line differs if it is
-    about a character that differs between the two."""
+    """([(sentence, differs)] of the game's events at a step, the same for the simulator's), worded alike so that lines
+    that match read identically: card names, with (you) or (opponent) added only to a name both players have. A line
+    differs if it is about a character that differs between the two."""
     current = detail.steps[step]
-    names = {_plain(fr.card_name(key[2])) for key in current.differences}
+    differing = {_plain(fr.card_name(key[2])) for key in current.differences}
+    on_board = {p: {c.name for c in view.start} | {c.name for side in (current.log, current.sim) if side
+                                                   for c in side.board.get(p, [])}
+                for p, view in detail.players.items()}
+    both = set.intersection(*on_board.values()) if len(on_board) == 2 else set()
+    names = sorted({c.name for s in detail.steps[:step + 1] for side in (s.log, s.sim) if side
+                    for chars in side.board.values() for c in chars} | set().union(*on_board.values()),
+                   key=len, reverse=True)
+
+    def finish(line):
+        for name in both:
+            line = line.replace(f"{name}{MARK}m", f"{name} (you)").replace(f"{name}{MARK}o", f"{name} (opponent)")
+        return re.sub(MARK + '[mo]', '', line)
+
+    def sim_short(line):
+        for name in names:
+            line = re.sub(rf"\b(Me|Opponent) slot \d+ {re.escape(name)}",
+                          lambda m: name + (f" ({'you' if m.group(1) == 'Me' else 'opponent'})" if name in both else ''),
+                          line)
+        return line
 
     def rows(lines):
         out = [line for line in lines if line]
-        return [(line, any(n and n in _plain(line) for n in names)) for line in out]
-    lines = [fr.sentence(e) for e in (current.log.events if current.log else [])]
+        return [(line, any(n and n in _plain(line) for n in differing)) for line in out]
+    lines = [finish(line) for line in _game_sentences(detail.fight, step)] if current.log else []
     if step == 0:  # (the boards being set up are the starting boards, not events)
         setup = {f"{_plain(c.name)} appears in slot {c.slot} ({c.attack}/{c.health})"
                  for view in detail.players.values() for c in view.start}
-        lines = [line for line in lines if re.sub(r'[^a-z0-9()/ ]', '', line.lower()).replace(' ', '') not in
-                 {re.sub(r'[^a-z0-9()/ ]', '', t).replace(' ', '') for t in setup}]
-    log = rows(lines)
-    sim = rows(_sim_sentence(e) for e in (current.sim.events if current.sim else []))
-    return log, sim
+        squash = lambda t: re.sub(r'[^a-z0-9()/ ]', '', t.lower()).replace(' ', '')
+        lines = [line for line in lines if squash(line) not in {squash(t) for t in setup}]
+    return rows(lines), rows(sim_short(_sim_sentence(e)) for e in (current.sim.events if current.sim else []))
 
 
 _SIM_SENTENCES = ((re.compile(r'^Death: (.+)$'), r'\1 dies'), (re.compile(r'^Summon: (.+)$'), r'\1 appears'),
@@ -121,6 +170,35 @@ def _sim_sentence(event: str) -> str:
 def result_text(fight: fr.LoggedFight) -> str:
     word = RESULT_WORDS.get(fight.result or '', '')
     return f"{word}, {fight.damage} damage" if fight.result in ('win', 'loss') else word
+
+
+def queue_mode(queue) -> str:
+    """A matchmaking queue name from the log (8P_RANKED_Atlantis) as a mode."""
+    text = str(queue or '')
+    return tr("Ranked") if 'RANKED' in text.upper() else tr("Practice") if 'BOT' in text.upper()         else tr("Group") if text else ''
+
+
+def place_text(place) -> str:
+    try:
+        number = int(place)
+    except (TypeError, ValueError):
+        return ''
+    return f"{number}{'th' if 10 <= number % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(number % 10, 'th')}"
+
+
+def game_header(fights: list, game: int) -> str:
+    """One game of a log: its number, mode, your starting and ending hero, and your place (what the log knows)."""
+    mine = [f for f in fights if f.game == game]
+    if not mine:
+        return ''
+
+    def hero(fight):
+        data = fight.data.get(fight.me) or {}
+        return fr.card_name(fr.sim_card_id(data.get('hero') or '')) if data.get('hero') else ''
+    start, end = hero(mine[0]), hero(mine[-1])
+    parts = [f"{tr('Game')} {game + 1}", queue_mode(mine[0].game_info.get('queue')),
+             f"{start} → {end}" if start or end else '', place_text(mine[0].game_info.get('place'))]
+    return " · ".join(p for p in parts if p)
 
 
 def game_title(row: dict) -> str:
@@ -384,6 +462,7 @@ class FightReplayWindow(QMainWindow):
         self.setAcceptDrops(True)
         self.model = FightReplayModel(background=background, parent=self)
         self.rows = {}  # fight index -> FightRow
+        self.row_of = {}  # fight index -> its row in the list (which has header rows too)
         self.playing = False
         self._animate_next = False
         self.empty_message = tr("Open a log file or a shared fight to watch it here.")
@@ -742,27 +821,47 @@ class FightReplayWindow(QMainWindow):
             if m.shared.name:
                 parts.append(tr("shared by") + f" {m.shared.name}")
             return " · ".join(parts)
+        if m.fight is not None and len({f.game for f in m.fights}) > 1:
+            return game_header(m.fights, m.fight.game)  # (a log of several games: the selected fight's)
         return m.game.get('title', '') or tr("Fight Replay")
 
     def fill_list(self):
+        """The fights, under a header row for each game when the log holds more than one."""
         self.fight_list.blockSignals(True)
         self.fight_list.clear()
-        self.rows = {}
+        self.rows, self.row_of = {}, {}
+        several = len({f.game for f in self.model.fights}) > 1
+        shown_game = None
         for index, fight in enumerate(self.model.fights):
+            if several and fight.game != shown_game:
+                shown_game = fight.game
+                header = QListWidgetItem()
+                header.setFlags(Qt.NoItemFlags)  # (not selectable)
+                header.setData(Qt.UserRole, None)
+                label = QLabel(game_header(self.model.fights, fight.game))
+                label.setWordWrap(True)
+                label.setStyleSheet(f"color: {MUTED}; font-weight: bold; font-size: 11px; padding: 4px 6px; background: transparent;")
+                header.setSizeHint(QSize(170, 68))
+                self.fight_list.addItem(header)
+                self.fight_list.setItemWidget(header, label)
             item = QListWidgetItem()
             item.setSizeHint(QSize(170, 44))
+            item.setData(Qt.UserRole, index)
             row = FightRow(fight)
             self.fight_list.addItem(item)
             self.fight_list.setItemWidget(item, row)
             self.rows[index] = row
-        self.fight_list.setCurrentRow(self.model.fight_index)
+            self.row_of[index] = self.fight_list.count() - 1
+        self.fight_list.setCurrentRow(self.row_of.get(self.model.fight_index, -1))
         self.fight_list.blockSignals(False)
         self.update_page()
 
     def model_select(self, row):
-        if row >= 0:
+        item = self.fight_list.item(row) if row >= 0 else None
+        index = item.data(Qt.UserRole) if item is not None else None
+        if index is not None:
             self.stop_play()
-            self.model.select_fight(row)
+            self.model.select_fight(index)
 
     def fight_ready(self, index):
         row = self.rows.get(index)
@@ -778,9 +877,10 @@ class FightReplayWindow(QMainWindow):
             self.refresh_step()
 
     def fight_changed(self):
-        if self.fight_list.currentRow() != self.model.fight_index:
+        row = self.row_of.get(self.model.fight_index, -1)
+        if self.fight_list.currentRow() != row:
             self.fight_list.blockSignals(True)
-            self.fight_list.setCurrentRow(self.model.fight_index)
+            self.fight_list.setCurrentRow(row)
             self.fight_list.blockSignals(False)
         self.update_page()
         self.refresh_step()

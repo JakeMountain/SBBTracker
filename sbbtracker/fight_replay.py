@@ -111,6 +111,8 @@ class LoggedFight:
     lines: list = field(default_factory=list, repr=False)  # every line of the log, shared by its fights
     brawl_line: int = 0  # the ActionEnterBrawlPhase line
     end_line: int = 0  # the last line of the fight's events
+    game: int = 0  # which game of the log it is in, from 0
+    game_info: dict = field(default_factory=dict, repr=False)  # that game's 'queue' and 'place', shared by its fights
 
 
 class _LogCard:
@@ -267,6 +269,7 @@ def read_fights_text(text: str, name: str = '') -> list:
     lines = text.splitlines()
     state = log_parser.LogState()
     fights, me, rnd, reader, start_line, brawl_line = [], None, 0, None, '', 0
+    game_no, game_info, queue = -1, {}, None
     for line_no, line in enumerate(lines, 1):
         recv = _RECV.match(line) if line.startswith('[RECV]') else None
         if recv and recv.group(1) == log_parser.EVENT_ENTERBRAWLPHASE:
@@ -275,13 +278,20 @@ def read_fights_text(text: str, name: str = '') -> list:
             for update in state.handle(action):
                 if update.job == log_parser.JOB_PLAYERINFO and update.state.current_player:
                     me = update.state.playerid
+                elif update.job == log_parser.JOB_MATCHMAKING:
+                    queue = getattr(update.state, 'queue', None)
+                elif update.job == log_parser.JOB_NEWGAME:
+                    game_no, game_info, queue = game_no + 1, {'queue': queue, 'place': None}, None
+                elif update.job == log_parser.JOB_ENDGAME:
+                    game_info['place'] = getattr(update.state, 'place', None)
                 elif update.job == log_parser.JOB_ROUNDINFO:
                     rnd = update.state.round_num
                 elif update.job == log_parser.JOB_BOARDINFO:
                     reader = _FightReader(update.state, start_line)
                     reader.steps[0].line = line_no
                     fights.append(LoggedFight(name, len(fights), rnd, me, sim_input.to_sim_input(update.state),
-                                              [], lines=lines, brawl_line=brawl_line))
+                                              [], lines=lines, brawl_line=brawl_line,
+                                              game=max(game_no, 0), game_info=game_info))
                 elif update.job == log_parser.JOB_FIGHTRESULT and fights and fights[-1].result is None:
                     result = update.state
                     fights[-1].result = 'tie' if result.draw else 'win' if result.won else 'loss' if result.lost \
@@ -961,8 +971,11 @@ _SENTENCES = (
 
 def _nice(name: str) -> str:
     """A card's name as the log writes it (no spaces) as the game shows it."""
-    found = asset_utils.content_id_lookup.get(asset_utils.skin_mapping.get(name, name))
-    return found['Name'] if found else name
+    base, mark = name, ''
+    if len(name) > 2 and name[-2] == '\x00':  # (a side mark added by the replay window: kept)
+        base, mark = name[:-2], name[-2:]
+    found = asset_utils.content_id_lookup.get(asset_utils.skin_mapping.get(base, base))
+    return (found['Name'] if found else base) + mark
 
 
 def sentence(event: str) -> str:

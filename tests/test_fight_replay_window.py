@@ -25,6 +25,9 @@ from sbbtracker.windows.replay_board import DIFFERENT, ReplayBoard, art_path
 FIXTURE = Path(__file__).parent.joinpath('fixtures', 'logs', 'ranked-2games.log.gz')
 SNAPSHOT = Path(__file__).parent.joinpath('fixtures', 'replay-board-fight21-step8.png')
 TEXT = fr.read_log_text(FIXTURE)
+_LINES = TEXT.splitlines(keepends=True)
+_SECOND = [i for i, line in enumerate(_LINES) if '[ActionConnectionInfo]' in line][1]
+GAME_1 = ''.join(_LINES[:_SECOND - 1])  # (the first game: what Match History opens)
 DIVERGING, CLEAN = 21, 24  # (the fixture's one fight that parts ways, and one that doesn't)
 HAVE_ART = Path(art_path('SBB_CHARACTER_MEDUSA')).exists()
 
@@ -238,10 +241,11 @@ class WindowTest(unittest.TestCase):
 
     def test_it_builds_and_steps_through_a_fight(self):
         w = self.window
-        w.open_text(TEXT, {'title': 'Ranked · Tiger'}, first=DIVERGING)
+        w.open_text(GAME_1, {'title': 'Ranked · Tiger'}, first=9)
         self.assertEqual(w.pages.currentIndex(), 0)
-        self.assertEqual(w.fight_list.count(), 25)
+        self.assertEqual(w.fight_list.count(), 12)  # (one game: no header rows)
         self.assertEqual(w.title_label.text(), 'Ranked · Tiger')
+        w.open_text(TEXT, {'title': 'Ranked · Tiger'}, first=DIVERGING)
         self.assertIn('Round 10 vs Skip, the Time Skipper', w.fight_label.text())
         self.assertFalse(w.board_sim.isHidden())  # (side by side: it parted ways)
         self.assertTrue(w.banner.isHidden())  # (the banner starts at the step where it differs)
@@ -353,6 +357,39 @@ class WindowTest(unittest.TestCase):
         self.assertEqual(w.model.detail.replay.divergence.step, 8)
         self.assertEqual(w.model.view_mode, VIEW_SIDE)
 
+    def test_a_log_of_several_games_is_grouped_by_game(self):
+        w = self.window
+        w.open_text(TEXT, {'title': 'Player.log'}, first=DIVERGING)
+        self.assertEqual(w.fight_list.count(), 25 + 2)  # (a header row for each game)
+        headers = [w.fight_list.itemWidget(w.fight_list.item(r)).text() for r in (0, 13)]
+        self.assertEqual(headers, ['Game 1 · Ranked · Celestial Tiger → Celestial Tiger · 7th',
+                                   'Game 2 · Ranked · Celestial Tiger → Celestial Tiger · 5th'])
+        self.assertEqual(w.row_of[0], 1)
+        self.assertEqual(w.row_of[12], 14)  # (the second game's first fight, after its header)
+        self.assertEqual(w.fight_list.currentRow(), w.row_of[DIVERGING])
+        self.assertEqual(w.title_label.text(), headers[1])  # (the title bar: the selected fight's game)
+        w.model.select_fight(3)
+        self.assertEqual(w.title_label.text(), headers[0])
+        w.fight_list.setCurrentRow(0)  # (a header can't be selected)
+        self.assertEqual(w.model.fight_index, 3)
+        w.fight_list.setCurrentRow(w.row_of[12])
+        self.assertEqual(w.model.fight_index, 12)
+        self.assertEqual(w.title_label.text(), headers[1])
+
+    def test_matching_events_read_the_same_on_both_sides(self):
+        model = loaded_model(first=DIVERGING)
+        log, sim = frw.happened(model.detail, 8)
+        self.assertEqual(log[0][0], sim[0][0])
+        self.assertEqual(sim[0][0], 'Wombats in Disguise attacks Nian, Sea Terror')
+        self.assertNotIn('slot', ' '.join(t for t, _ in sim))
+        self.assertIn(('Shoulder Faeries appears', True), sim)  # (the differing card's line stands out)
+        # a name both players have says whose it is, on both sides
+        detail = fr.detail_replay(model.fights[1])
+        lines = [t for step in range(len(detail.steps)) for side in frw.happened(detail, step) for t, _ in side]
+        self.assertTrue(any('(you)' in t for t in lines) and any('(opponent)' in t for t in lines))
+        # while the copied report keeps the slots
+        self.assertIn('Opponent slot 6 Wombats in Disguise attacks Me slot 3', fight_share.report_text(model.detail, 8))
+
     def test_the_fight_list_marks_each_fight(self):
         w = self.window
         w.open_text(TEXT, {}, first=0)
@@ -380,10 +417,11 @@ class EntryPointsTest(unittest.TestCase):
         rows = [{'SessionId': game_id + ' ', 'Mode': 'Ranked', 'Timestamp': '2026-12-08 21:14:00', 'StartingHero': 'Mask',
                  'EndingHero': 'Grandmother', 'Placement': '3'}]
         fake, mw = self.fake_window(window, rows)
-        with mock.patch('sbbtracker.game_logs.find_game_log', return_value=TEXT) as find:
+        with mock.patch('sbbtracker.game_logs.find_game_log', return_value=GAME_1) as find:
             mw.SBBTracker.open_replay_fight(fake, game_id, 5)
         find.assert_called_once_with(game_id)
         self.assertEqual(window.model.fight_index, 5)  # (fight numbers are 0-based, like the replay's)
+        self.assertEqual(window.fight_list.count(), 12)  # (just that game)
         self.assertEqual(window.title_label.text(), 'Ranked · 2026-12-08 21:14 · Mask → Grandmother · 3')
 
     def test_a_game_that_is_not_in_the_history_still_opens(self):
