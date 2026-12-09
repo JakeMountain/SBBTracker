@@ -245,6 +245,14 @@ class PlayerStats:
         match_stats += padding
         return match_stats
 
+    def get_page_games(self, page_num: int) -> list:
+        """The games get_page lists (newest first), as dicts with SessionId, Mode, Timestamp, StartingHero, EndingHero
+        and Placement: for what a row of Match History opens (the fight replay). Short of a full page, not padded."""
+        history = self.history()
+        start_index = len(history.index) - stats_per_page * page_num
+        end_index = len(history.index) - stats_per_page * (page_num - 1)
+        return history[max(start_index, 0):end_index][::-1].to_dict('records')
+
     def get_page_session_ids(self, page_num: int) -> list:
         """The game id of each row get_page gives ("" for the padding)."""
         history = self.history()

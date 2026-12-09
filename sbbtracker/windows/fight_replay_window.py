@@ -1,0 +1,1035 @@
+"""
+The Fight Replay window: watch a fight again step by step, and compare the game with the simulator at every step
+(docs/specs/fight-replay.md). It draws from a FightReplayModel (windows/fight_replay_model.py); the boards are
+ReplayBoards (windows/replay_board.py).
+
+Open it from Match History (a game's fights), the Board Comps tab (the game in progress), or Open… (any log file, or a
+shared .sbbfight). Report copies a plain-text description of the fight at the current step for a bug report; Share
+saves the fight as a .sbbfight file.
+"""
+import logging
+import re
+from pathlib import Path
+
+from PySide6.QtCore import QByteArray, QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QIcon, QKeySequence, QPainter, QPen, QPixmap, QPolygonF, QShortcut
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel,
+                               QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPlainTextEdit,
+                               QPushButton, QSizePolicy, QSplitter, QStackedWidget, QStyledItemDelegate, QToolButton,
+                               QVBoxLayout, QWidget)
+
+from sbbtracker import fight_file, fight_replay as fr, fight_share, game_logs, paths, settings
+from sbbtracker.branding import APP_TITLE
+from sbbtracker.languages import tr
+from sbbtracker.utils.qt_utils import keep_on_screen
+from sbbtracker.windows.constants import default_bg_color, primary_color
+from sbbtracker.windows.fight_replay_model import (EMPTY, FAILED, LOADING, READY, VIEW_REAL, VIEW_SIDE,
+                                                   FightReplayModel)
+from sbbtracker.windows.replay_board import DIFFERENT, PanelState, ReplayBoard, art
+
+NO_LOG_TEXT = "This game's fight log is no longer available. Fights are kept from 4.22 on."
+SPEEDS = ((0.5, "0.5×"), (1.0, "1×"), (2.0, "2×"), (4.0, "4×"))
+MUTED = "#90a4ae"
+RESULT_WORDS = {'win': "Won", 'loss': "Lost", 'tie': "Draw"}
+STATUS_MARKS = {'clean': ("●", "#9e9e9e"), 'diverged': ("◆", "#ff5252"), 'skipped': ("○", "#9e9e9e"),
+                'pending': ("…", "#9e9e9e")}
+
+
+# --- what the panels show, as plain functions of the replay (so tests don't need the window) -------------------------
+
+def _plain(text: str) -> str:
+    return re.sub(r'[^a-z0-9]', '', text.lower())
+
+
+def panel_states(detail: fr.DetailedReplay, step: int, side_by_side: bool):
+    """(the game's panel, the simulator's panel) for a step. The simulator's is None when only the game is shown."""
+    current = detail.steps[step]
+    before = detail.steps[step - 1] if step else None
+    players = sorted(detail.players.values(), key=lambda p: p.label != fr.LABEL_OPPONENT)  # the opponent on top
+    tips = step_tips(detail, step)
+    differences = current.differences if side_by_side else {}
+    game = PanelState(tr("IN THE GAME"), players, current.log, before.log if before else None, differences, tips,
+                      '' if current.log else tr("The game's log has no step {0}.").format(step))
+    if not side_by_side:
+        return game, None
+    if detail.replay.status == 'skipped':
+        message = tr("Not compared: {0}").format(detail.replay.reason)
+    elif current.sim is None:
+        message = tr("The simulator's fight ended before step {0}.").format(step)
+    else:
+        message = ''
+    sim = PanelState(tr("SIMULATOR"), players, current.sim, before.sim if before else None, differences, tips, message)
+    return game, sim
+
+
+def step_tips(detail: fr.DetailedReplay, step: int) -> dict:
+    """The tooltip of each character at a step: its name, its stats in the game and in the simulator, and the step's
+    events that mention it."""
+    current = detail.steps[step]
+    chars = {}
+    for side in (current.log, current.sim):
+        for board in (side.board.values() if side else ()):
+            for char in board:
+                chars.setdefault(char.key, {})[side is current.log] = char
+    tips = {}
+    for key, found in chars.items():
+        name = fr.card_name(key[2])
+        lines = [f"{name}  ({detail.label(key[0])}, {tr('slot')} {key[1]})"]
+        for label, char in ((tr("In the game"), found.get(True)), (tr("Simulator"), found.get(False))):
+            if char is not None:
+                lines.append(f"{label}: {char.attack}/{char.health}" + ("" if char.alive else f" ({tr('dead')})"))
+        mentioned = [fr.sentence(e) for e in (current.log.events if current.log else [])]
+        mentioned = [s for s in mentioned if s and _plain(name) in _plain(s)][:4]
+        lines += mentioned
+        tips[key] = "\n".join(lines)
+    return tips
+
+
+_CARD_UID = re.compile(r'(\S+?)<([0-9a-fA-F]{8})>')
+_CARD_SIDE = re.compile(r'(\S+?)<([0-9a-fA-F]{8})> (.{10})<[Ux?]>:')
+MARK = chr(0)  # (put after a card's name in a log line to say whose it is, until the line is a sentence)
+
+
+def uid_sides(fight: fr.LoggedFight) -> dict:
+    """{card uid: 'm' (yours) or 'o' (the opponent's)} for the cards of the log up to the fight's end: the log's fight
+    lines name cards by uid, which is the only thing that says whose a card is."""
+    cached = fight.__dict__.get('_uid_sides')
+    if cached is None:
+        cached = {}
+        for line in fight.lines[:fight.end_line]:
+            for match in _CARD_SIDE.finditer(line):
+                cached[match.group(2)] = 'm' if match.group(3) == fight.me else 'o'
+        fight.__dict__['_uid_sides'] = cached
+    return cached
+
+
+def _game_sentences(fight, step) -> list:
+    """The game's events at a step as sentences, each card's name followed by MARK and its side."""
+    sides = uid_sides(fight)
+    labels = {p: p for p in fight.data}  # (the players' names are replaced below: Me and Opponent)
+    out = []
+    for _, line in fr.raw_log_lines(fight, step):
+        line = _CARD_UID.sub(lambda m: m.group(1) + (MARK + sides[m.group(2)] if m.group(2) in sides else '')
+                             + '<' + m.group(2) + '>', line)
+        out.append(fr.sentence(fr.log_event_text(line, {p: (fr.LABEL_ME if p == fight.me else fr.LABEL_OPPONENT)
+                                                        for p in labels})))
+    return out
+
+
+def happened(detail: fr.DetailedReplay, step: int) -> tuple:
+    """([(sentence, differs)] of the game's events at a step, the same for the simulator's), worded alike so that lines
+    that match read identically: card names, with (you) or (opponent) added only to a name both players have. A line
+    differs if it is about a character that differs between the two."""
+    current = detail.steps[step]
+    differing = {_plain(fr.card_name(key[2])) for key in current.differences}
+    on_board = {p: {c.name for c in view.start} | {c.name for side in (current.log, current.sim) if side
+                                                   for c in side.board.get(p, [])}
+                for p, view in detail.players.items()}
+    both = set.intersection(*on_board.values()) if len(on_board) == 2 else set()
+    names = sorted({c.name for s in detail.steps[:step + 1] for side in (s.log, s.sim) if side
+                    for chars in side.board.values() for c in chars} | set().union(*on_board.values()),
+                   key=len, reverse=True)
+
+    def finish(line):
+        for name in both:
+            line = line.replace(f"{name}{MARK}m", f"{name} (you)").replace(f"{name}{MARK}o", f"{name} (opponent)")
+        return re.sub(MARK + '[mo]', '', line)
+
+    def sim_short(line):
+        for name in names:
+            line = re.sub(rf"\b(Me|Opponent) slot \d+ {re.escape(name)}",
+                          lambda m: name + (f" ({'you' if m.group(1) == 'Me' else 'opponent'})" if name in both else ''),
+                          line)
+        return line
+
+    def rows(lines):
+        out = [line for line in lines if line]
+        return [(line, any(n and n in _plain(line) for n in differing)) for line in out]
+    lines = [finish(line) for line in _game_sentences(detail.fight, step)] if current.log else []
+    if step == 0:  # (the boards being set up are the starting boards, not events)
+        setup = {f"{_plain(c.name)} appears in slot {c.slot} ({c.attack}/{c.health})"
+                 for view in detail.players.values() for c in view.start}
+        squash = lambda t: re.sub(r'[^a-z0-9()/ ]', '', t.lower()).replace(' ', '')
+        lines = [line for line in lines if squash(line) not in {squash(t) for t in setup}]
+    return rows(lines), rows(sim_short(_sim_sentence(e)) for e in (current.sim.events if current.sim else []))
+
+
+_SIM_SENTENCES = ((re.compile(r'^Death: (.+)$'), r'\1 dies'), (re.compile(r'^Summon: (.+)$'), r'\1 appears'),
+                  (re.compile(r'^Damage: (.+?) deals (\d+) to (.+)$'), r'\1 deals \2 damage to \3'),
+                  (re.compile(r'^(?:Attack|Transform): '), ''))
+
+
+def _sim_sentence(event: str) -> str:
+    """The simulator's event lines (fight_replay.sim_event_text) in the same wording as the game's sentences."""
+    for pattern, replacement in _SIM_SENTENCES:
+        if pattern.match(event):
+            return pattern.sub(replacement, event)
+    return event
+
+
+def result_text(fight: fr.LoggedFight) -> str:
+    word = RESULT_WORDS.get(fight.result or '', '')
+    return f"{word}, {fight.damage} damage" if fight.result in ('win', 'loss') else word
+
+
+def queue_mode(queue) -> str:
+    """A matchmaking queue name from the log (8P_RANKED_Atlantis) as a mode."""
+    text = str(queue or '')
+    return tr("Ranked") if 'RANKED' in text.upper() else tr("Practice") if 'BOT' in text.upper()         else tr("Group") if text else ''
+
+
+def place_text(place) -> str:
+    try:
+        number = int(place)
+    except (TypeError, ValueError):
+        return ''
+    return f"{number}{'th' if 10 <= number % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(number % 10, 'th')}"
+
+
+def game_header(fights: list, game: int) -> str:
+    """One game of a log: its number, mode, your starting and ending hero, and your place (what the log knows)."""
+    mine = [f for f in fights if f.game == game]
+    if not mine:
+        return ''
+
+    def hero(fight):
+        data = fight.data.get(fight.me) or {}
+        return fr.card_name(fr.sim_card_id(data.get('hero') or '')) if data.get('hero') else ''
+    start, end = hero(mine[0]), hero(mine[-1])
+    parts = [f"{tr('Game')} {game + 1}", queue_mode(mine[0].game_info.get('queue')),
+             f"{start} → {end}" if start or end else '', place_text(mine[0].game_info.get('place'))]
+    return " · ".join(p for p in parts if p)
+
+
+def game_title(row: dict) -> str:
+    """The title bar's line for a game from a Match History row (mode, date, starting -> ending hero, place)."""
+    parts = [row.get('mode') or '', row.get('when') or '', f"{row['start']} → {row['end']}"
+             if row.get('start') or row.get('end') else '', row.get('place') or '']
+    return " · ".join(str(p) for p in parts if p)
+
+
+
+
+# --- small widgets ------------------------------------------------------------------------------------------------
+
+class FightRow(QWidget):
+    """A row of the fight list: the opponent's portrait, round and result, and the status mark on the right."""
+
+    def __init__(self, fight: fr.LoggedFight):
+        super().__init__()
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(6, 2, 6, 2)
+        portrait = QLabel()
+        pixmap = art(opponent_hero(fight))
+        if pixmap is not None:
+            portrait.setPixmap(pixmap.scaled(34, 34, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        portrait.setFixedSize(36, 36)
+        text = QLabel(f"{fight.round}  {RESULT_WORDS.get(fight.result or '', '?')}")
+        self.mark = QLabel()
+        self.mark.setFixedWidth(20)
+        self.mark.setAlignment(Qt.AlignCenter)
+        layout.addWidget(portrait)
+        layout.addWidget(text, 1)
+        layout.addWidget(self.mark)
+        self.set_status('pending', '')
+
+    def set_status(self, status: str, tip: str):
+        glyph, color = STATUS_MARKS[status]
+        self.mark.setText(glyph)
+        self.mark.setStyleSheet(f"color: {color}; font-size: 16px; background: transparent;")
+        self.setToolTip(tip)
+
+
+class ClickableFrame(QFrame):
+    clicked = Signal()
+
+    def mousePressEvent(self, event):
+        self.clicked.emit()
+        super().mousePressEvent(event)
+
+
+class TimelineBar(QWidget):
+    """One mark per step: click or drag to move through the fight. The first step where the simulator differs is a
+    red diamond, the steps after it are hollow, and the last mark (the result) is a square."""
+    step_requested = Signal(int)
+
+    MARGIN = 18
+
+    def __init__(self):
+        super().__init__()
+        self.count, self.current, self.divergence, self.titles = 0, 0, None, []
+        self.setFixedHeight(36)
+        self.setMouseTracking(True)
+
+    def set_data(self, count, current, divergence, titles):
+        self.count, self.current, self.divergence, self.titles = count, current, divergence, titles
+        self.update()
+
+    def x_of(self, index):
+        span = max(1, self.width() - 2 * self.MARGIN)
+        return self.MARGIN + (span * index / (self.count - 1) if self.count > 1 else span / 2)
+
+    def index_at(self, x):
+        if self.count <= 1:
+            return 0
+        span = max(1, self.width() - 2 * self.MARGIN)
+        return max(0, min(self.count - 1, round((x - self.MARGIN) / span * (self.count - 1))))
+
+    def paintEvent(self, event):
+        if not self.count:
+            return
+        painter = QPainter(self)
+        try:
+            painter.setRenderHint(QPainter.Antialiasing)
+            y = self.height() / 2
+            painter.setPen(QPen(QColor("#546e7a"), 2))
+            painter.drawLine(int(self.x_of(0)), int(y), int(self.x_of(self.count - 1)), int(y))
+            grey = QColor("#9e9e9e")
+            for i in range(self.count):
+                x = self.x_of(i)
+                after = self.divergence is not None and i > self.divergence
+                if i == self.divergence:
+                    painter.setPen(Qt.NoPen)
+                    painter.setBrush(DIFFERENT)
+                    painter.drawPolygon(QPolygonF([QPointF(x, y - 9), QPointF(x + 9, y), QPointF(x, y + 9),
+                                                   QPointF(x - 9, y)]))
+                elif i == self.count - 1 and i > 0:
+                    painter.setPen(QPen(grey, 2))
+                    painter.setBrush(Qt.NoBrush if after else grey)
+                    painter.drawRect(QRectF(x - 5, y - 5, 10, 10))
+                else:
+                    painter.setPen(QPen(grey, 2))
+                    painter.setBrush(Qt.NoBrush if after else grey)
+                    painter.drawEllipse(QRectF(x - 5, y - 5, 10, 10))
+            painter.setPen(QPen(QColor(primary_color), 3))
+            painter.setBrush(Qt.NoBrush)
+            painter.drawEllipse(QRectF(self.x_of(self.current) - 9, y - 9, 18, 18))
+        finally:
+            painter.end()
+
+    def mousePressEvent(self, event):
+        self.step_requested.emit(self.index_at(event.position().x()))
+
+    def mouseMoveEvent(self, event):
+        index = self.index_at(event.position().x())
+        if event.buttons() & Qt.LeftButton:
+            self.step_requested.emit(index)
+        if 0 <= index < len(self.titles):
+            self.setToolTip(f"{index}: {self.titles[index]}")
+
+
+def opponent_hero(fight: fr.LoggedFight) -> str:
+    """The opponent's hero id (the player that isn't you), for the fight list."""
+    return next((fr.sim_card_id(p['hero'] or '') for pid, p in fight.data.items() if pid != fight.me), '')
+
+
+class ReportDialog(QDialog):
+    """Report a simulator problem: a note, the report text as it will be copied, and the buttons that send it on."""
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.window_ = window
+        self.setWindowTitle(tr("Report a simulator problem"))
+        self.resize(720, 640)
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel(tr("What looks wrong?")))
+        self.note = QPlainTextEdit()
+        self.note.setPlaceholderText(tr("e.g. Statue should get +2, not +3"))
+        self.note.setMaximumHeight(80)
+        layout.addWidget(self.note)
+        layout.addWidget(QLabel(tr("Preview: this is what will be copied. It holds no player names or account ids.")))
+        self.preview = QPlainTextEdit()
+        self.preview.setReadOnly(True)
+        self.preview.setFont(QFont("Consolas", 10))
+        layout.addWidget(self.preview, 1)
+        buttons = QHBoxLayout()
+        self.copy_button = QPushButton(tr("Copy"))
+        self.save_button = QPushButton(tr("Save fight for a test"))
+        close = QPushButton(tr("Close"))
+        buttons.addWidget(self.copy_button)
+        buttons.addWidget(self.save_button)
+        buttons.addStretch()
+        buttons.addWidget(close)
+        layout.addLayout(buttons)
+        self.copy_button.clicked.connect(self.copy)
+        self.save_button.clicked.connect(self.save_fight)
+        close.clicked.connect(self.accept)
+        self.note.textChanged.connect(self.update_preview)
+        self.update_preview()
+
+    def text(self) -> str:
+        model = self.window_.model
+        if model.detail is None:
+            return ""
+        return fight_share.report_text(model.detail, model.step, self.note.toPlainText())
+
+    def update_preview(self):
+        self.preview.setPlainText(self.text())
+
+    def copy(self):
+        QApplication.clipboard().setText(self.text())
+        self.copy_button.setText(tr("Copied"))
+        QTimer.singleShot(1500, lambda: self.copy_button.setText(tr("Copy")))
+
+    def save_fight(self):
+        fight = self.window_.model.fight
+        if fight is None:
+            return
+        path, _ = QFileDialog.getSaveFileName(self, tr("Save fight for a test"), f"fight-round-{fight.round}.log.gz",
+                                              "Log (*.log.gz)")
+        if not path:
+            return
+        try:
+            fight_share.save_fight_log(fight, path)
+        except Exception as e:
+            QMessageBox.warning(self, tr("Save fight for a test"), str(e))
+            return
+        QMessageBox.information(self, tr("Save fight for a test"),
+                                tr("Saved. Names, account ids and the server address are removed. Attach the file "
+                                   "to a GitHub issue, or add it to tests/fixtures/logs."))
+
+
+class ShareDialog(QDialog):
+    """Share a fight: a title, a note, whether to show your name, and what exactly is shared. Phase 1 saves a file."""
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.window_ = window
+        model = window.model
+        self.setWindowTitle(tr("Share this fight"))
+        self.resize(520, 520)
+        layout = QVBoxLayout(self)
+        self.preview = QLabel()
+        self.preview.setAlignment(Qt.AlignCenter)
+        board = ReplayBoard()
+        board.resize(420, 300)
+        game, _ = panel_states(model.detail, 0, False)
+        board.set_state(game)
+        self.preview.setPixmap(board.grab())
+        layout.addWidget(self.preview)
+        names = [p.hero_name for p in sorted(model.detail.players.values(), key=lambda p: p.label != fr.LABEL_ME)]
+        layout.addWidget(QLabel(tr("Title")))
+        self.title = QPlainTextEdit(f"{tr('Round')} {model.fight.round}: {' vs '.join(names)}")
+        self.title.setMaximumHeight(40)
+        layout.addWidget(self.title)
+        layout.addWidget(QLabel(tr("Note (optional)")))
+        self.note = QPlainTextEdit()
+        self.note.setMaximumHeight(70)
+        layout.addWidget(self.note)
+        self.show_name = QCheckBox(tr("Show my name"))
+        self.show_name.setEnabled(bool(model.game.get('display_name')))
+        layout.addWidget(self.show_name)
+        from sbbtracker import log_sharing
+        what = QLabel(tr("Shared: this fight's boards and events, with players called Me and Opponent. Never shared: "
+                         "names (unless you tick the box), account ids, the server address, your session ticket.")
+                      + f' <a href="{log_sharing.PRIVACY_URL}">' + tr("Privacy") + "</a>")
+        what.setWordWrap(True)
+        what.setOpenExternalLinks(True)
+        layout.addWidget(what)
+        buttons = QHBoxLayout()
+        save = QPushButton(tr("Save as file…"))
+        cancel = QPushButton(tr("Cancel"))
+        buttons.addStretch()
+        buttons.addWidget(save)
+        buttons.addWidget(cancel)
+        layout.addLayout(buttons)
+        save.clicked.connect(self.save)
+        cancel.clicked.connect(self.reject)
+
+    def save(self):
+        model = self.window_.model
+        title = self.title.toPlainText().strip()
+        safe = re.sub(r'[^\w\- ]+', '', title).strip().replace(' ', '-') or 'fight'
+        path, _ = QFileDialog.getSaveFileName(self, tr("Save as file…"), f"{safe}{fight_file.SUFFIX}",
+                                              "Shared fight (*.sbbfight)")
+        if not path:
+            return
+        try:
+            fight_file.write(model.fight, path, title=title, note=self.note.toPlainText(),
+                             name=model.game.get('display_name', '') if self.show_name.isChecked() else '',
+                             mode=model.game.get('mode', ''))
+        except Exception as e:
+            logging.exception("Couldn't save the shared fight")
+            QMessageBox.warning(self, tr("Share this fight"), str(e))
+            return
+        self.accept()
+
+
+class FightReplayWindow(QMainWindow):
+    def __init__(self, parent=None, background=True):
+        super().__init__(parent)
+        self.setWindowTitle(f"{tr('Fight Replay')} - {APP_TITLE}")
+        self.setAcceptDrops(True)
+        self.model = FightReplayModel(background=background, parent=self)
+        self.rows = {}  # fight index -> FightRow
+        self.row_of = {}  # fight index -> its row in the list (which has header rows too)
+        self.playing = False
+        self._animate_next = False
+        self.empty_message = tr("Open a log file or a shared fight to watch it here.")
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.tick)
+        self.resize(1280, 860)
+        self.setMinimumSize(900, 600)
+        self.build()
+        self.connect_model()
+        self.add_shortcuts()
+        geometry = settings.get(settings.fight_replay_geometry)
+        if geometry:
+            self.restoreGeometry(QByteArray.fromBase64(geometry.encode("ascii")))
+            keep_on_screen(self)
+        self.update_page()
+
+    # --- building ---
+
+    def build(self):
+        central = QWidget()
+        outer = QVBoxLayout(central)
+        outer.setContentsMargins(8, 6, 8, 6)
+        title_bar = QHBoxLayout()
+        self.list_toggle = QToolButton()
+        self.list_toggle.setText("☰")
+        self.list_toggle.setToolTip(tr("Show or hide the list of fights"))
+        self.list_toggle.setCheckable(True)
+        self.list_toggle.setChecked(not settings.get(settings.fight_replay_list_hidden))
+        self.title_label = QLabel()
+        self.title_label.setWordWrap(True)
+        title_font = QFont("Roboto")
+        title_font.setPixelSize(16)
+        title_font.setBold(True)
+        self.title_label.setFont(title_font)
+        self.open_button = QPushButton(tr("Open…"))
+        self.report_button = QPushButton(tr("Report"))
+        self.share_button = QPushButton(tr("Share ▾"))
+        share_menu = QMenu(self.share_button)
+        self.save_file_action = share_menu.addAction(tr("Save as file…"))
+        self.share_button.setMenu(share_menu)
+        title_bar.addWidget(self.list_toggle)
+        title_bar.addWidget(self.title_label, 1)
+        for button in (self.open_button, self.report_button, self.share_button):
+            title_bar.addWidget(button)
+        outer.addLayout(title_bar)
+
+        self.pages = QStackedWidget()
+        outer.addWidget(self.pages, 1)
+        self.setCentralWidget(central)
+        self.pages.addWidget(self.build_content())
+
+        message_page = QWidget()
+        message_layout = QVBoxLayout(message_page)
+        message_layout.addStretch()
+        self.message_label = QLabel()
+        self.message_label.setAlignment(Qt.AlignCenter)
+        self.message_label.setWordWrap(True)
+        message_font = QFont("Roboto")
+        message_font.setPixelSize(18)
+        self.message_label.setFont(message_font)
+        self.message_open = QPushButton(tr("Open a log file…"))
+        self.message_open.setFixedWidth(220)
+        message_layout.addWidget(self.message_label)
+        message_layout.addWidget(self.message_open, alignment=Qt.AlignCenter)
+        message_layout.addStretch()
+        self.pages.addWidget(message_page)
+
+        loading_page = QWidget()
+        loading_layout = QVBoxLayout(loading_page)
+        loading_layout.addStretch()
+        self.loading_label = QLabel(tr("Replaying the fights…"))
+        self.loading_label.setAlignment(Qt.AlignCenter)
+        from PySide6.QtWidgets import QProgressBar
+        spinner = QProgressBar()
+        spinner.setRange(0, 0)  # (busy)
+        spinner.setFixedWidth(260)
+        spinner.setTextVisible(False)
+        loading_layout.addWidget(self.loading_label)
+        loading_layout.addWidget(spinner, alignment=Qt.AlignCenter)
+        loading_layout.addStretch()
+        self.pages.addWidget(loading_page)
+
+        self.open_button.clicked.connect(self.open_dialog)
+        self.message_open.clicked.connect(self.open_dialog)
+        self.report_button.clicked.connect(self.show_report)
+        self.save_file_action.triggered.connect(self.show_share)
+        self.list_toggle.toggled.connect(self.toggle_list)
+
+    def build_content(self):
+        content = QWidget()
+        row = QHBoxLayout(content)
+        row.setContentsMargins(0, 0, 0, 0)
+        # the list of fights
+        self.list_panel = QWidget()
+        list_layout = QVBoxLayout(self.list_panel)
+        list_layout.setContentsMargins(0, 0, 0, 0)
+        heading = QLabel(tr("FIGHTS"))
+        heading.setStyleSheet(f"color: {MUTED}; font-weight: bold;")
+        self.fight_list = QListWidget()
+        self.fight_list.setFixedWidth(190)
+        self.fight_list.setFocusPolicy(Qt.NoFocus)
+        list_layout.addWidget(heading)
+        list_layout.addWidget(self.fight_list, 1)
+        row.addWidget(self.list_panel)
+        self.list_panel.setVisible(self.list_toggle.isChecked())
+
+        right = QWidget()
+        right_layout = QVBoxLayout(right)
+        right_layout.setContentsMargins(0, 0, 0, 0)
+        header = QHBoxLayout()
+        self.fight_label = QLabel()
+        label_font = QFont("Roboto")
+        label_font.setPixelSize(15)
+        self.fight_label.setFont(label_font)
+        self.rerun_button = QPushButton(tr("Re-run with my simulator"))
+        self.real_button = QPushButton(tr("Real"))
+        self.side_button = QPushButton(tr("Side by side"))
+        for button in (self.real_button, self.side_button):
+            button.setCheckable(True)
+            button.setAutoExclusive(True)
+        header.addWidget(self.fight_label, 1)
+        header.addWidget(self.rerun_button)
+        header.addWidget(QLabel(tr("View:")))
+        header.addWidget(self.real_button)
+        header.addWidget(self.side_button)
+        right_layout.addLayout(header)
+
+        splitter = QSplitter(Qt.Vertical)
+        self.splitter = splitter
+        upper = QWidget()
+        upper_layout = QVBoxLayout(upper)
+        upper_layout.setContentsMargins(0, 0, 0, 0)
+        panels = QHBoxLayout()
+        self.board_game = ReplayBoard()
+        self.board_sim = ReplayBoard()
+        panels.addWidget(self.board_game, 1)
+        panels.addWidget(self.board_sim, 1)
+        upper_layout.addLayout(panels, 1)
+
+        self.banner = ClickableFrame()
+        self.banner.setStyleSheet("ClickableFrame { background: #3b2326; border-left: 5px solid #ff5252; "
+                                  "border-radius: 4px; }")
+        banner_layout = QVBoxLayout(self.banner)
+        banner_top = QHBoxLayout()
+        self.banner_label = QLabel()
+        self.banner_label.setWordWrap(True)
+        self.why_button = QPushButton(tr("Why? ▾"))
+        self.why_button.setCheckable(True)
+        self.why_button.setFlat(True)
+        banner_top.addWidget(self.banner_label, 1)
+        banner_top.addWidget(self.why_button)
+        self.why_label = QLabel()
+        self.why_label.setWordWrap(True)
+        self.why_label.setVisible(False)
+        banner_layout.addLayout(banner_top)
+        banner_layout.addWidget(self.why_label)
+        upper_layout.addWidget(self.banner)
+        self.note_label = QLabel()
+        self.note_label.setStyleSheet(f"color: {MUTED};")
+        self.note_label.setWordWrap(True)
+        upper_layout.addWidget(self.note_label)
+
+        self.timeline = TimelineBar()
+        upper_layout.addWidget(self.timeline)
+        controls = QHBoxLayout()
+        self.first_button = QPushButton("⏮")
+        self.previous_button = QPushButton("◀")
+        self.play_button = QPushButton(tr("▶ Play"))
+        self.next_button = QPushButton("▶")
+        self.last_button = QPushButton("⏭")
+        for button in (self.first_button, self.previous_button, self.play_button, self.next_button, self.last_button):
+            button.setFocusPolicy(Qt.NoFocus)
+            controls.addWidget(button)
+        self.step_label = QLabel()
+        self.speed = QComboBox()
+        for value, text in SPEEDS:
+            self.speed.addItem(text, value)
+        self.speed.setCurrentIndex(1)
+        self.speed.setFocusPolicy(Qt.NoFocus)
+        controls.addWidget(self.step_label, 1)
+        controls.addWidget(self.speed)
+        upper_layout.addLayout(controls)
+        splitter.addWidget(upper)
+
+        lower = QWidget()
+        lower_layout = QVBoxLayout(lower)
+        lower_layout.setContentsMargins(0, 0, 0, 0)
+        lower_head = QHBoxLayout()
+        what = QLabel(tr("WHAT HAPPENED"))
+        what.setStyleSheet(f"color: {MUTED}; font-weight: bold;")
+        self.raw_box = QCheckBox(tr("Show raw log lines"))
+        lower_head.addWidget(what)
+        lower_head.addStretch()
+        lower_head.addWidget(self.raw_box)
+        lower_layout.addLayout(lower_head)
+        columns = QHBoxLayout()
+        self.game_events = QListWidget()
+        self.sim_events = QListWidget()
+        self.sim_column_widgets = []
+        for title, widget in ((tr("In the game"), self.game_events), (tr("Simulator"), self.sim_events)):
+            holder = QWidget()
+            column = QVBoxLayout(holder)
+            column.setContentsMargins(0, 0, 0, 0)
+            heading = QLabel(title)
+            heading.setStyleSheet("font-weight: bold;")
+            column.addWidget(heading)
+            column.addWidget(widget, 1)
+            columns.addWidget(holder, 1)
+            widget.setFocusPolicy(Qt.NoFocus)
+            if widget is self.sim_events:
+                self.sim_column_widgets.append(holder)
+        lower_layout.addLayout(columns, 1)
+        splitter.addWidget(lower)
+        splitter.setCollapsible(0, False)
+        splitter.setCollapsible(1, True)
+        splitter.setStretchFactor(0, 4)
+        splitter.setStretchFactor(1, 1)
+        sizes = settings.get(settings.fight_replay_sizes)
+        splitter.setSizes(sizes if isinstance(sizes, list) and len(sizes) == 2 and all(isinstance(s, int) for s in sizes)
+                          else [620, 200])
+        right_layout.addWidget(splitter, 1)
+        row.addWidget(right, 1)
+
+        self.fight_list.currentRowChanged.connect(self.model_select)
+        self.real_button.clicked.connect(lambda: self.model.set_view(VIEW_REAL))
+        self.side_button.clicked.connect(lambda: self.model.set_view(VIEW_SIDE))
+        self.rerun_button.clicked.connect(self.model.rerun)
+        self.banner.clicked.connect(self.model.jump_to_divergence)
+        self.why_button.toggled.connect(self.why_label.setVisible)
+        self.timeline.step_requested.connect(self.model.set_step)
+        self.first_button.clicked.connect(self.model.first_step)
+        self.previous_button.clicked.connect(self.model.previous_step)
+        self.next_button.clicked.connect(self.model.next_step)
+        self.last_button.clicked.connect(self.model.last_step)
+        self.play_button.clicked.connect(self.toggle_play)
+        self.speed.currentIndexChanged.connect(self.speed_changed)
+        self.raw_box.toggled.connect(lambda _: self.refresh_events())
+        return content
+
+    def connect_model(self):
+        m = self.model
+        m.state_changed.connect(self.update_page)
+        m.loaded.connect(self.fill_list)
+        m.fight_ready.connect(self.fight_ready)
+        m.fight_changed.connect(self.fight_changed)
+        m.step_changed.connect(self.refresh_step)
+        m.view_changed.connect(self.refresh_step)
+
+    def add_shortcuts(self):
+        def add(keys, slot):
+            shortcut = QShortcut(QKeySequence(keys), self)
+            shortcut.setContext(Qt.WindowShortcut)
+            shortcut.activated.connect(slot)
+        add("Left", self.model.previous_step)
+        add("Right", self.model.next_step)
+        add("Home", self.model.first_step)
+        add("End", self.model.last_step)
+        add("Space", self.toggle_play)
+        add("D", self.model.jump_to_divergence)
+        add("Up", self.model.previous_fight)
+        add("Down", self.model.next_fight)
+        add("Ctrl+C", self.copy_report)
+
+    # --- opening things ---
+
+    def open_text(self, text: str, info=None, first=None):
+        self.stop_play()
+        self.model.load_text(text, game=info, first=first)
+
+    def open_game(self, game_id: str, info=None, first=None):
+        """The fights of a game from Match History: its saved log, else Player.log or Player-prev.log."""
+        text = game_logs.find_game_log(game_id)
+        if text is None:
+            self.show_message(tr(NO_LOG_TEXT))
+            return
+        self.open_text(text, info, first=first)
+
+    def open_current_game(self):
+        """The game in progress (or the last one), cut from Player.log, at its latest fight."""
+        text = game_logs.latest_game_text()
+        if text is None:
+            self.show_message(tr("There is no game in Player.log to replay yet."))
+            return
+        self.open_text(text, {'title': tr("The game in progress")}, first=-1)
+
+    def open_log_file(self, path):
+        self.stop_play()
+        self.model.load_file(Path(path), game={'title': Path(path).name})
+
+    def open_shared_file(self, path):
+        try:
+            shared = fight_file.read(path)
+        except fight_file.FightFileError as e:
+            self.show_message(str(e))
+            return
+        self.stop_play()
+        self.model.load_shared(shared)
+
+    def open_path(self, path):
+        path = Path(path)
+        if path.suffix.lower() == fight_file.SUFFIX:
+            self.open_shared_file(path)
+        else:
+            self.open_log_file(path)
+
+    def open_dialog(self):
+        path, _ = QFileDialog.getOpenFileName(self, tr("Open…"), "",
+                                              "Fights and logs (*.sbbfight *.log *.gz);;All files (*)")
+        if path:
+            self.open_path(path)
+
+    def show_message(self, message: str):
+        """An empty or error state with an Open button, instead of the fights."""
+        self.empty_message = message
+        self.model.fights, self.model.details = [], {}
+        self.model.game, self.model.shared = {}, None
+        self.model.set_state(EMPTY, message)
+        self.update_page()
+        self.show()
+        self.raise_()
+
+    def dragEnterEvent(self, event):
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
+
+    def dropEvent(self, event):
+        for url in event.mimeData().urls():
+            if url.isLocalFile():
+                self.open_path(url.toLocalFile())
+                break
+
+    # --- showing the model ---
+
+    def update_page(self):
+        m = self.model
+        if m.state == LOADING and not m.fights:
+            self.pages.setCurrentIndex(2)
+        elif m.state in (EMPTY, FAILED):
+            self.message_label.setText(m.message or self.empty_message)
+            self.pages.setCurrentIndex(1)
+        elif m.detail is None:
+            self.pages.setCurrentIndex(2)
+        else:
+            self.pages.setCurrentIndex(0)
+        ready = m.state == READY and m.detail is not None
+        for button in (self.report_button, self.share_button):
+            button.setEnabled(ready)
+        self.title_label.setText(self.title_text())
+
+    def title_text(self) -> str:
+        m = self.model
+        if m.shared is not None:
+            parts = [m.shared.title or tr("Shared fight")]
+            if m.shared.note:
+                parts.append(m.shared.note)
+            if m.shared.name:
+                parts.append(tr("shared by") + f" {m.shared.name}")
+            return " · ".join(parts)
+        if m.fight is not None and len({f.game for f in m.fights}) > 1:
+            return game_header(m.fights, m.fight.game)  # (a log of several games: the selected fight's)
+        return m.game.get('title', '') or tr("Fight Replay")
+
+    def fill_list(self):
+        """The fights, under a header row for each game when the log holds more than one."""
+        self.fight_list.blockSignals(True)
+        self.fight_list.clear()
+        self.rows, self.row_of = {}, {}
+        several = len({f.game for f in self.model.fights}) > 1
+        shown_game = None
+        for index, fight in enumerate(self.model.fights):
+            if several and fight.game != shown_game:
+                shown_game = fight.game
+                header = QListWidgetItem()
+                header.setFlags(Qt.NoItemFlags)  # (not selectable)
+                header.setData(Qt.UserRole, None)
+                label = QLabel(game_header(self.model.fights, fight.game))
+                label.setWordWrap(True)
+                label.setStyleSheet(f"color: {MUTED}; font-weight: bold; font-size: 11px; padding: 4px 6px; background: transparent;")
+                header.setSizeHint(QSize(170, 68))
+                self.fight_list.addItem(header)
+                self.fight_list.setItemWidget(header, label)
+            item = QListWidgetItem()
+            item.setSizeHint(QSize(170, 44))
+            item.setData(Qt.UserRole, index)
+            row = FightRow(fight)
+            self.fight_list.addItem(item)
+            self.fight_list.setItemWidget(item, row)
+            self.rows[index] = row
+            self.row_of[index] = self.fight_list.count() - 1
+        self.fight_list.setCurrentRow(self.row_of.get(self.model.fight_index, -1))
+        self.fight_list.blockSignals(False)
+        self.update_page()
+
+    def model_select(self, row):
+        item = self.fight_list.item(row) if row >= 0 else None
+        index = item.data(Qt.UserRole) if item is not None else None
+        if index is not None:
+            self.stop_play()
+            self.model.select_fight(index)
+
+    def fight_ready(self, index):
+        row = self.rows.get(index)
+        detail = self.model.details.get(index)
+        if row is not None and detail is not None:
+            replay = detail.replay
+            tip = {'clean': tr("The simulator matched the game."), 'skipped': tr("Not compared: {0}").format(replay.reason),
+                   'diverged': (tr("The simulator parted ways at step {0}: {1}").format(
+                       replay.divergence.step, fr.divergence_parts(detail)['words']) if replay.divergence else '')}[replay.status]
+            row.set_status(replay.status, tip)
+        if index == self.model.fight_index:
+            self.update_page()
+            self.refresh_step()
+
+    def fight_changed(self):
+        row = self.row_of.get(self.model.fight_index, -1)
+        if self.fight_list.currentRow() != row:
+            self.fight_list.blockSignals(True)
+            self.fight_list.setCurrentRow(row)
+            self.fight_list.blockSignals(False)
+        self.update_page()
+        self.refresh_step()
+
+    def refresh_step(self):
+        m = self.model
+        detail = m.detail
+        self.update_page()
+        if detail is None or m.fight is None:
+            return
+        step, side_by_side = m.step, m.view_mode == VIEW_SIDE
+        animate, self._animate_next = self._animate_next and not settings.get(settings.reduce_motion), False
+        game, sim = panel_states(detail, step, side_by_side)
+        self.board_game.set_state(game)
+        self.board_game.play_in(animate)
+        self.board_sim.setVisible(side_by_side)
+        if sim is not None:
+            self.board_sim.set_state(sim)
+            self.board_sim.play_in(animate)
+        self.real_button.setChecked(not side_by_side)
+        self.side_button.setChecked(side_by_side)
+        self.rerun_button.setVisible(m.shared is not None)
+        fight = m.fight
+        opponent = next((v.hero_name for v in detail.players.values() if v.label == fr.LABEL_OPPONENT), '')
+        self.fight_label.setText(f"{tr('Round')} {fight.round} {tr('vs')} {opponent} · {result_text(fight)}")
+        self.refresh_banner(detail, step, side_by_side)
+        divergence = m.divergence_step
+        titles = [fr.step_title(detail, i) for i in range(m.n_steps)]
+        self.timeline.set_data(m.n_steps, step, divergence, titles)
+        self.step_label.setText(f"{tr('Step')} {step} {tr('of')} {m.n_steps - 1} · {titles[step]}")
+        self.first_button.setEnabled(step > 0)
+        self.previous_button.setEnabled(step > 0)
+        self.next_button.setEnabled(step < m.n_steps - 1)
+        self.last_button.setEnabled(step < m.n_steps - 1)
+        self.refresh_events()
+
+    def refresh_banner(self, detail, step, side_by_side):
+        m = self.model
+        parts = fr.divergence_parts(detail)
+        divergence = m.divergence_step
+        show = parts is not None and side_by_side and divergence is not None and step >= divergence
+        self.banner.setVisible(show)
+        self.note_label.setVisible(False)
+        if parts is None or not side_by_side:
+            return
+        if show:
+            d = detail.replay.divergence
+            where = f"{tr('Step')} {d.step}" if d.aspect != 'result' else tr("At the end")
+            self.banner_label.setText(f"⚠ {where}: {tr('the simulator differs from the game on')} {parts['words']}. "
+                                      f"{tr('In the game')}: {parts['logged']}. {tr('Simulator')}: {parts['simulated']}.")
+            why = [f"{tr('Cards involved')}: {parts['cards']}."] if parts['cards'] else []
+            why.append(f"{tr('Possible culprits (cards the log shows acting on them this step)')}: {parts['culprits']}."
+                       if parts['culprits'] else tr("The log shows no card acting on them in this step."))
+            if parts['also']:
+                why.append(f"{tr('Also different in this step')}: {parts['also']}.")
+            self.why_label.setText("\n".join(why))
+            if step > divergence:
+                self.note_label.setText(tr("From here the simulator plays its own fight, so its panel keeps drifting. "
+                                           "Later differences aren't new findings."))
+                self.note_label.setVisible(True)
+        else:
+            self.note_label.setText(tr("The simulator parts ways with the game at step {0}. Press D to jump there.")
+                                    .format(divergence))
+            self.note_label.setVisible(True)
+
+    def refresh_events(self):
+        m = self.model
+        detail = m.detail
+        self.game_events.clear()
+        self.sim_events.clear()
+        if detail is None or m.fight is None:
+            return
+        side_by_side = m.view_mode == VIEW_SIDE
+        for widget in self.sim_column_widgets:
+            widget.setVisible(side_by_side)
+        log_rows, sim_rows = happened(detail, m.step)
+        if self.raw_box.isChecked():
+            mono = QFont("Consolas", 9)
+            for number, line in fr.raw_log_lines(m.fight, m.step):
+                item = QListWidgetItem(f"{number}: {re.sub(r'^.RECV. @\d+ ', '', line)}")
+                item.setFont(mono)
+                self.game_events.addItem(item)
+        else:
+            self.fill_events(self.game_events, log_rows)
+        self.fill_events(self.sim_events, sim_rows if side_by_side else [])
+
+    def fill_events(self, widget, rows):
+        for text, differs in rows or [("—", False)]:
+            item = QListWidgetItem(text)
+            if differs:
+                item.setBackground(QColor(255, 82, 82, 60))
+            widget.addItem(item)
+
+    # --- playing ---
+
+    def speed_changed(self):
+        if self.playing:
+            self.timer.start(self.interval())
+
+    def interval(self) -> int:
+        return int(1000 / self.speed.currentData())
+
+    def toggle_play(self):
+        if self.model.detail is None:
+            return
+        if self.playing:
+            self.stop_play()
+            return
+        if self.model.step >= self.model.n_steps - 1:
+            self.model.first_step()  # (play again from the start)
+        self.playing = True
+        self.play_button.setText(tr("⏸ Pause"))
+        self.timer.start(self.interval())
+
+    def stop_play(self):
+        self.playing = False
+        self.timer.stop()
+        self.play_button.setText(tr("▶ Play"))
+
+    def tick(self):
+        self._animate_next = True
+        if not self.model.next_step():
+            self.stop_play()
+
+    # --- the buttons ---
+
+    def toggle_list(self, shown: bool):
+        self.list_panel.setVisible(shown)
+        settings.set_(settings.fight_replay_list_hidden, not shown)
+
+    def copy_report(self):
+        focused = QApplication.focusWidget()
+        if hasattr(focused, 'textCursor') and focused.textCursor().hasSelection():
+            focused.copy()  # (a selection in the preview is copied as it is)
+            return
+        if self.model.detail is not None:
+            QApplication.clipboard().setText(fight_share.report_text(self.model.detail, self.model.step))
+
+    def show_report(self):
+        if self.model.detail is not None:
+            ReportDialog(self).exec()
+
+    def show_share(self):
+        if self.model.detail is not None:
+            ShareDialog(self).exec()
+
+    def closeEvent(self, event):
+        self.stop_play()
+        self.model.cancel()
+        settings.set_(settings.fight_replay_geometry, bytes(self.saveGeometry().toBase64()).decode("ascii"))
+        settings.set_(settings.fight_replay_sizes, list(self.splitter.sizes()))
+        super().closeEvent(event)

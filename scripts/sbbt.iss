@@ -37,6 +37,8 @@ SetupIconFile=..\assets\sbbt.ico
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+; so Explorer notices the .sbbfight association below
+ChangesAssociations=yes
 ; Lets the in-app updater run "/SILENT /RESTARTAPPLICATIONS" and get the tracker back afterwards.
 CloseApplications=yes
 RestartApplications=yes
@@ -63,6 +65,11 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\bin\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\bin\{#MyAppExeName}"; Tasks: desktopicon
 
 [Registry]
+; Double-clicking a shared fight (.sbbfight) opens it in the tracker. Per-user, like the install.
+Root: HKCU; Subkey: "Software\Classes\.sbbfight"; ValueType: string; ValueName: ""; ValueData: "SBBTracker.Fight"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\SBBTracker.Fight"; ValueType: string; ValueName: ""; ValueData: "Storybook Brawl shared fight"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SBBTracker.Fight\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\bin\{#MyAppExeName},0"
+Root: HKCU; Subkey: "Software\Classes\SBBTracker.Fight\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bin\{#MyAppExeName}"" ""%1"""
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#MyAppName}"; ValueData: """{app}\bin\{#MyAppExeName}"""; Flags: uninsdeletevalue; Tasks: startup
 
 [Run]

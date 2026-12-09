@@ -136,6 +136,12 @@ streamable_scores = Setting("streamable-scores", [])
 export_comp_button = Setting("export-comp-button", False)
 show_ids = Setting("show-ids", False)
 show_id_window = Setting("show-id-window", False)
+# the fight replay window
+reduce_motion = Setting("reduce-motion", False)  # no animation when playing a fight
+fight_replay_view = Setting("fight-replay-view", "")  # "" (real for fights that matched, side by side for the rest), "real" or "side"
+fight_replay_geometry = Setting("fight-replay-geometry", "")
+fight_replay_list_hidden = Setting("fight-replay-list-hidden", False)
+fight_replay_sizes = Setting("fight-replay-sizes", [])  # the "what happened" divider
 # around the world
 atw_strict_mode = Setting("atw-strict-mode", False)
 atw_start_date = Setting("atw-start-date", "2020-12-31")

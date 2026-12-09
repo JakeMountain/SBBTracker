@@ -58,6 +58,17 @@ Bug reports and pull requests are welcome at https://github.com/JakeMountain/SBB
   differs only in how it's dealt (a stat change instead of damage) is noted, not counted, and "left to chance" counts
   the random choices it couldn't match to the log. What's compared is described in `sbbtracker/fight_replay.py`,
   and the log events it reads in [docs/data-sources.md](docs/data-sources.md#the-fight-play-by-play).
+- **Watching a fight, and turning it into a test:** the Fight Replay window (Match History > *Replay*, or *Open a
+  log file...* in Settings > Data) shows the same comparison as `tools/fight_replay.py` on boards that look like the
+  game's, step by step. A report pasted by someone (the window's *Report*) holds both starting boards, the step, both
+  sides' events and the divergence, with players called Me and Opponent: read the step and the cards named, fix the
+  card in the simulator, then reproduce it with the fight itself. A saved fight, either *Save fight for a test* (a
+  `.log.gz`) or a shared `.sbbfight` (Share > Save as file; its `log` field is the same anonymized text, gzipped
+  JSON), becomes a test the same way: put the log in `tests/fixtures/logs`, read it with
+  `fight_replay.read_fights`, and assert on `replay_fight(...)` (see `tests/test_fight_replay.py`). Open a
+  `.sbbfight` and press *Re-run with my simulator* to check a fix against it. The engine is
+  `sbbtracker/fight_replay.py` (`detail_replay`), the files `sbbtracker/fight_share.py` and
+  `sbbtracker/fight_file.py`, the window `sbbtracker/windows/fight_replay_window.py`.
 - **Bug reports and logs:** use the [issue forms](https://github.com/JakeMountain/SBBTracker/issues/new/choose).
   Attach `%APPDATA%\SBBTracker\sbbtracker.log` and, if relevant, the game's `Player.log`.
   **Delete the `Session Ticket:` line from `Player.log` before sharing it** (it is a login token), and
