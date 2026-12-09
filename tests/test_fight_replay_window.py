@@ -5,6 +5,7 @@ file (sbbtracker/fight_file.py), on the committed fixture log. Everything runs o
 import tests  # noqa: F401  (isolates APPDATA first)
 from tests import planted_bug
 
+import gc
 import gzip
 import json
 import os
@@ -54,6 +55,10 @@ def setUpModule():
 
 def tearDownModule():
     planted_bug.remove()
+    # The models and their loader threads these tests leave behind are freed here, on this (the UI) thread. Left to
+    # the garbage collector they were freed whenever it next ran: on CI, while the Units tab's tests had a worker
+    # thread running, and the run aborted there (Qt objects freed off their thread). Collecting first fixed it.
+    gc.collect()
 
 
 class ModelTest(unittest.TestCase):
