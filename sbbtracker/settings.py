@@ -115,6 +115,7 @@ overlay_comps_scaling = Setting("overlay-comps-scaling", 100)
 overlay_comps_position = Setting("overlay-comps-position", (0,0))
 hide_overlay_in_bg = Setting("hide-overlay-in-bg", False)
 show_tracker_button = Setting("show-tracker-button", True)
+show_tracker_button_position = Setting("show-tracker-button-position", (0, 0))  # (0, 0): the default spot
 simulator_position = Setting("simulator-position", (0, 0))
 simulator_scale = Setting("simulator-scale", 100)
 simulator_layout = Setting("simulator-layout", "row")  # "row" or "stacked"
