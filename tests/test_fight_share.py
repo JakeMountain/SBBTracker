@@ -3,6 +3,7 @@ What the fight replay hands out (sbbtracker/fight_share.py): the report text of 
 anonymized log; and the per-game log kept next to the match file (sbbtracker/game_logs.py).
 """
 import tests  # noqa: F401  (isolates APPDATA first)
+from tests import planted_bug
 
 import gzip
 import re
@@ -23,6 +24,14 @@ def with_real_names(text: str) -> str:
     ticket and a server address."""
     text = text.replace('Player13  <', 'Zorbulax99<').replace("'Player13'", "'Zorbulax99'")
     return text.replace('ServerIP:0.0.0.0', 'ServerIP:203.0.113.7')
+
+
+def setUpModule():
+    planted_bug.plant()  # (fight 21 diverges again: see tests/planted_bug.py)
+
+
+def tearDownModule():
+    planted_bug.remove()
 
 
 class ReportTest(unittest.TestCase):

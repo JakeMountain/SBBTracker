@@ -226,6 +226,17 @@ class _FightReader:
                 return
             if kind == 'ActionPlayFX' and fx == 'FX_GENERIC_ATTACK_EXTRA':
                 self.extra_attacks.add(src['uid'])
+            if kind == 'ActionPlayFX' and fx == 'FX_UNIQUE_PIGOMORPH':
+                # "FX_UNIQUE_PIGOMORPH Medusa --> Pig": the source is the character the spell picked (and turns into
+                # the Pig), not a card acting. At the start of a fight the Pig's CreateCard comes before the fight's
+                # events are read, so the Pig isn't known here at all: the pick was left to chance.
+                key = self._key(src['uid'])
+                if key is not None:
+                    self._hint(key, 'SBB_SPELL_PIGOMORPH')
+                    step.causes.setdefault(key, [])
+                    if 'SBB_SPELL_PIGOMORPH' not in step.causes[key]:
+                        step.causes[key].append('SBB_SPELL_PIGOMORPH')
+                return
             source_id = self._id(src['name'], src['uid'])
             targets = _CARD.findall(dst)
             for name, uid in targets:

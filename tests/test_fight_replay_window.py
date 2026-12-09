@@ -3,7 +3,9 @@ The Fight Replay window (sbbtracker/windows/fight_replay_window.py), its model a
 file (sbbtracker/fight_file.py), on the committed fixture log. Everything runs offscreen.
 """
 import tests  # noqa: F401  (isolates APPDATA first)
+from tests import planted_bug
 
+import gc
 import gzip
 import json
 import os
@@ -45,6 +47,18 @@ def loaded_model(first=None) -> FightReplayModel:
     model = FightReplayModel(background=False)
     model.load_text(TEXT, game={'title': 'Ranked'}, first=first)
     return model
+
+
+def setUpModule():
+    planted_bug.plant()  # (fight 21 diverges again: see tests/planted_bug.py)
+
+
+def tearDownModule():
+    planted_bug.remove()
+    # The models and their loader threads these tests leave behind are freed here, on this (the UI) thread. Left to
+    # the garbage collector they were freed whenever it next ran: on CI, while the Units tab's tests had a worker
+    # thread running, and the run aborted there (Qt objects freed off their thread). Collecting first fixed it.
+    gc.collect()
 
 
 class ModelTest(unittest.TestCase):

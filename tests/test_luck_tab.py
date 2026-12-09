@@ -2,6 +2,7 @@
 fight in both overlay windows, and the main window ranking a fight whichever of its result and odds arrives first."""
 import tests  # noqa: F401  (isolates APPDATA first)
 
+import gc
 import shutil
 import tempfile
 import unittest
@@ -40,6 +41,7 @@ class Window:
 class LuckTabTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        gc.collect()  # (what earlier tests left is freed here, on the UI thread, not on a load's worker thread)
         cls.folder = Path(tempfile.mkdtemp(prefix="luck-tab-"))
         luck_history.write_history(cls.folder, games=60, seed=3, fights=8, bias=0.1, old_share=0.3,
                                    modes=("Ranked", "Ranked", "Ranked", "Practice"))
@@ -59,6 +61,9 @@ class LuckTabTest(unittest.TestCase):
         shutil.rmtree(cls.empty_folder, True)
 
     def setUp(self):
+        # (runs last, after the loads are waited for: the test's tabs are freed here, on the UI thread. Left to the
+        # garbage collector, a tab could be freed on a later load's worker thread, which aborted CI runs.)
+        self.addCleanup(gc.collect)
         self.window = Window()
         settings.set_(settings.filter_, "All Matches")
         settings.set_(settings.mode_filter, "")

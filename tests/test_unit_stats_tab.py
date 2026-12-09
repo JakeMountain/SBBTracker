@@ -1,5 +1,6 @@
 """The Units tab: builds offscreen, loads on a worker thread, filters, sorts, switches to the partner view and shows
 its empty state."""
+import gc
 import shutil
 import tempfile
 import unittest
@@ -36,6 +37,7 @@ class Window:
 class UnitStatsTabTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        gc.collect()  # (what earlier tests left is freed here, on the UI thread, not on a load's worker thread)
         cls.folder = Path(tempfile.mkdtemp(prefix="unit-stats-tab-"))
         synthetic_history.write_history(cls.folder, games=60, seed=3)
         cls.index = HistoryIndex(cls.folder / "history.db", cls.folder / "stats.csv", cls.folder / "matches")
@@ -54,6 +56,9 @@ class UnitStatsTabTest(unittest.TestCase):
         shutil.rmtree(cls.empty_folder, True)
 
     def setUp(self):
+        # (runs last, after the loads are waited for: the test's tabs are freed here, on the UI thread. Left to the
+        # garbage collector, a tab could be freed on a later load's worker thread, which aborted CI runs.)
+        self.addCleanup(gc.collect)
         self.window = Window()
         settings.set_(settings.unit_stats_min_fights, 8)
         settings.set_(settings.unit_stats_golden, "merge")
