@@ -164,6 +164,8 @@ def main():
       border: 0px;
     }""") + "QTabBar{ text-transform: none; }"
         app.setStyleSheet(stylesheet)
+        from sbbtracker.windows import theme
+        theme.apply(app)
 
         stats.backup_stats()
         history_index.start_background_sync()  # backs up the match files and updates history.db, off this thread
