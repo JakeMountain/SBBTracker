@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFrame, QHBoxLayout
 
 from sbbtracker import history_index, luck, plotting, settings, stats
 from sbbtracker.languages import tr
+from sbbtracker.utils.qt_utils import FitComboBox
 from sbbtracker.windows.unit_stats_tab import StatsFilters
 
 LOAD_WAIT_SECONDS = 120  # for the start-up index build, on a very large history
@@ -285,9 +286,9 @@ class LuckTab(QWidget):
         self._stale = True
         self.bar_canvas = self.bar_ax = self.hist_canvas = self.hist_ax = None  # made when there is something to draw
 
-        self.date_combo = QComboBox()
+        self.date_combo = FitComboBox()
         self.date_combo.addItems(filters.dates)
-        self.mode_combo = QComboBox()
+        self.mode_combo = FitComboBox()
         self.mode_combo.addItems(filters.modes)
         controls = QHBoxLayout()
         controls.addWidget(self.date_combo)

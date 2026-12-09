@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFil
 from sbbtracker import fight_file, fight_replay as fr, fight_share, game_logs, paths, settings
 from sbbtracker.branding import APP_TITLE
 from sbbtracker.languages import tr
-from sbbtracker.utils.qt_utils import keep_on_screen
+from sbbtracker.utils.qt_utils import FitComboBox, keep_on_screen
 from sbbtracker.windows.constants import default_bg_color, primary_color
 from sbbtracker.windows.fight_replay_model import (EMPTY, FAILED, LOADING, READY, VIEW_REAL, VIEW_SIDE,
                                                    FightReplayModel)
@@ -375,7 +375,8 @@ class ReportDialog(QDialog):
         fight = self.window_.model.fight
         if fight is None:
             return
-        path, _ = QFileDialog.getSaveFileName(self, tr("Save fight for a test"), f"fight-round-{fight.round}.log.gz",
+        path, _ = QFileDialog.getSaveFileName(self, tr("Save fight for a test"),
+                                              str(Path(paths.start_folder("documents"), f"fight-round-{fight.round}.log.gz")),
                                               "Log (*.log.gz)")
         if not path:
             return
@@ -440,7 +441,8 @@ class ShareDialog(QDialog):
         model = self.window_.model
         title = self.title.toPlainText().strip()
         safe = re.sub(r'[^\w\- ]+', '', title).strip().replace(' ', '-') or 'fight'
-        path, _ = QFileDialog.getSaveFileName(self, tr("Save as file…"), f"{safe}{fight_file.SUFFIX}",
+        path, _ = QFileDialog.getSaveFileName(self, tr("Save as file…"),
+                                              str(Path(paths.start_folder("documents"), f"{safe}{fight_file.SUFFIX}")),
                                               "Shared fight (*.sbbfight)")
         if not path:
             return
@@ -637,7 +639,7 @@ class FightReplayWindow(QMainWindow):
             button.setFocusPolicy(Qt.NoFocus)
             controls.addWidget(button)
         self.step_label = QLabel()
-        self.speed = QComboBox()
+        self.speed = FitComboBox()
         for value, text in SPEEDS:
             self.speed.addItem(text, value)
         self.speed.setCurrentIndex(1)
@@ -769,7 +771,8 @@ class FightReplayWindow(QMainWindow):
             self.open_log_file(path)
 
     def open_dialog(self):
-        path, _ = QFileDialog.getOpenFileName(self, tr("Open…"), "",
+        # (the game's log folder: Player.log and Player-prev.log are what this is mostly opened for)
+        path, _ = QFileDialog.getOpenFileName(self, tr("Open…"), paths.start_folder("logs"),
                                               "Fights and logs (*.sbbfight *.log *.gz);;All files (*)")
         if path:
             self.open_path(path)

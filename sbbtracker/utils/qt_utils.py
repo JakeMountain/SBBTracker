@@ -1,8 +1,25 @@
 from PySide6.QtCore import QEvent, QObject, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication
-from PySide6.QtWidgets import QMessageBox, QWidget
+from PySide6.QtWidgets import QComboBox, QMessageBox, QStyle, QWidget
 
 from sbbtracker.languages import tr
+
+
+class FitComboBox(QComboBox):
+    """A combo box whose drop-down list is as wide as its longest entry. Qt makes the list only as wide as the box,
+    and with the theme's padding, entries longer than the box ("Since revival", "Last 30 days") were cut off."""
+
+    def showPopup(self):
+        view = self.view()
+        view.ensurePolished()
+        # The popup's item delegate measures only the item's margins and check-mark column, not its text (with the
+        # theme, 44 px for any entry), so add the widest text to it. If Qt ever counts the text too, the list is just
+        # a little wider than needed.
+        metrics = view.fontMetrics()
+        text = max((metrics.horizontalAdvance(self.itemText(i)) for i in range(self.count())), default=0)
+        scroll_bar = self.style().pixelMetric(QStyle.PM_ScrollBarExtent) if self.count() > self.maxVisibleItems() else 0
+        view.setMinimumWidth(view.sizeHintForColumn(0) + text + 2 * view.frameWidth() + scroll_bar + 8)
+        super().showPopup()
 
 
 def open_url(parent, url_string: str):

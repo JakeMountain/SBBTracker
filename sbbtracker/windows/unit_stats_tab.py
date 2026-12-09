@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QHBoxLay
 
 from sbbtracker import history_index, settings, stats, unit_stats
 from sbbtracker.languages import tr
+from sbbtracker.utils.qt_utils import FitComboBox
 from sbbtracker.utils import asset_utils
 
 NO_ANCHOR = "(none)"
@@ -161,18 +162,18 @@ class UnitStatsTab(QWidget):
         self.sort_key = "fight_win_rate"
         self.sort_descending = True
 
-        self.date_combo = QComboBox()
+        self.date_combo = FitComboBox()
         self.date_combo.addItems(filters.dates)
-        self.mode_combo = QComboBox()
+        self.mode_combo = FitComboBox()
         self.mode_combo.addItems(filters.modes)
-        self.golden_combo = QComboBox()
+        self.golden_combo = FitComboBox()
         self.golden_options = [(unit_stats.GOLDEN_MERGE, tr("Merge golden")), (unit_stats.GOLDEN_SPLIT, tr("Split golden")),
                                (unit_stats.GOLDEN_ONLY, tr("Golden only"))]
         self.golden_combo.addItems([label for _, label in self.golden_options])
         golden = settings.get(settings.unit_stats_golden)
         self.golden_combo.setCurrentIndex(next((i for i, (key, _) in enumerate(self.golden_options) if key == golden),
                                                0))
-        self.with_combo = QComboBox()
+        self.with_combo = FitComboBox()
         self.with_combo.addItem(tr(NO_ANCHOR))
         self.with_combo.addItems(unit_stats.tier6_units())
         self.with_combo.setToolTip(tr("Choose a tier 6 unit to see which units go best with it on a final board"))

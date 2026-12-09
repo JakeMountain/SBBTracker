@@ -19,7 +19,7 @@ from sbbtracker.branding import APP_TITLE
 from sbbtracker.game import Game, YOUR_PLAYER_ID
 from sbbtracker.languages import tr
 from sbbtracker.utils import hotkey
-from sbbtracker.utils.qt_utils import keep_on_screen, open_url
+from sbbtracker.utils.qt_utils import FitComboBox, keep_on_screen, open_url
 from sbbtracker.utils.sbb_logic_utils import round_to_xp
 from sbbtracker.windows.constants import default_bg_color, primary_color
 from sbbtracker.windows.overlays import BoardComp, OverlayWindow, StreamableMatchDisplay, StreamerOverlayWindow, \
@@ -1052,17 +1052,17 @@ QTabBar::tab:right{
         self.stats_table.horizontalHeader().sectionClicked.connect(self.sort_stats)
 
         filter_widget = QWidget()
-        self.toggle_hero = QComboBox()
+        self.toggle_hero = FitComboBox()
         hero_types = [tr("Starting Heroes"), tr("Ending Heroes")]
         self.toggle_hero.activated.connect(self.toggle_heroes)
         self.toggle_hero.addItems(hero_types)
-        self.filter_combo = QComboBox()
+        self.filter_combo = FitComboBox()
         self.filter_combo.addItems(default_dates)
         index = self.filter_combo.findText(self.filter_)
         if index != -1:  # -1 for not found
             self.filter_combo.setCurrentIndex(index)
         self.filter_combo.activated.connect(self.filter_stats)
-        self.mode_combo = QComboBox()
+        self.mode_combo = FitComboBox()
         self.mode_combo.addItems(mode_filters)
         self.mode_combo.setCurrentIndex(mode_filters.index(get_mode_filter() or all_modes))
         self.mode_combo.activated.connect(self.filter_mode)
@@ -1390,14 +1390,14 @@ class StatsGraph(QWidget):
         self.stale = False
         self.canvas = self.ax = None  # made by build(), once matplotlib is loaded
 
-        self.graph_selection = QComboBox()
+        self.graph_selection = FitComboBox()
         self.graph_selection.setMaximumWidth(200)
         self.graph_selection.addItems(graphs.graph_types)
         self.graph_selection.activated.connect(self.update_graph)
 
         self.selection = graphs.mmr_change
 
-        self.mmr_range = QComboBox()
+        self.mmr_range = FitComboBox()
         self.mmr_range.setMaximumWidth(200)
         self.mmr_range.addItems(["25", "50", "100"])
         self.mmr_range.activated.connect(self.update_mmr_range)
