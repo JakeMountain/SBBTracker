@@ -551,8 +551,7 @@ and Lunco
         self.main_window.streamer_overlay.update_comp_scaling()
         self.main_window.overlay.set_transparency()
         self.main_window.show_scores()
-        if not settings.get(settings.hide_overlay_in_bg) or self.main_window.overlay.visible:
-            self.main_window.show_overlay()
+        self.main_window.show_overlay()
         if settings.get(settings.streaming_mode):
             self.main_window.streamer_overlay.show()
             self.main_window.streamer_overlay.apply_background()
