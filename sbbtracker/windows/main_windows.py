@@ -25,6 +25,7 @@ from sbbtracker.windows.constants import default_bg_color, primary_color
 from sbbtracker.windows.overlays import BoardComp, OverlayWindow, StreamableMatchDisplay, StreamerOverlayWindow, \
     percent_text
 from sbbtracker.windows.overlay_state import OverlayState
+from sbbtracker.windows.patch_notes_dialog import PatchNotesDialog
 from sbbtracker.windows.settings_window import ImportThread, SettingsWindow
 from sbbtracker.windows.shop_display import ShopDisplay
 from sbbtracker.windows.luck_tab import LuckTab
@@ -817,7 +818,7 @@ class SBBTracker(QMainWindow):
         try:
             with open(patch_notes_file, "r", encoding="utf-8", errors="replace") as file:
                 patch_notes = file.read()
-                QMessageBox.information(self, "Patch Notes", patch_notes)
+                PatchNotesDialog(self, patch_notes).exec()
                 settings.set_(settings.show_patch_notes, False)
         except Exception:
             logging.exception("Couldn't read patch notes file!")
@@ -1002,6 +1003,8 @@ class MatchHistory(QWidget):
         header = self.match_history_table.horizontalHeader()
         for column in range(self.match_history_table.columnCount()):
             header.setSectionResizeMode(column, QHeaderView.Stretch if column < 2 else QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(6, QHeaderView.Fixed)  # (the Replay buttons are cell widgets: contents can't size it)
+        self.match_history_table.setColumnWidth(6, 100)
         paged_layout = QVBoxLayout(paged_table)
 
         buttons_widget = QWidget()
@@ -1139,6 +1142,7 @@ QTabBar::tab:right{
         for row in range(stats.stats_per_page):  # (a Replay button for each game; none in the empty rows)
             if row < len(self.page_games):
                 button = QPushButton(tr("▶ Replay"))
+                button.setFlat(True)
                 button.clicked.connect(lambda _=False, row=row: self.replay_row(row))
                 self.match_history_table.setCellWidget(row, 6, button)
             else:
