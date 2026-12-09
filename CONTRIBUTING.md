@@ -58,6 +58,10 @@ Bug reports and pull requests are welcome at https://github.com/JakeMountain/SBB
   differs only in how it's dealt (a stat change instead of damage) is noted, not counted, and "left to chance" counts
   the random choices it couldn't match to the log. What's compared is described in `sbbtracker/fight_replay.py`,
   and the log events it reads in [docs/data-sources.md](docs/data-sources.md#the-fight-play-by-play).
+- **Combat order:** [docs/combat-trigger-order.md](docs/combat-trigger-order.md) says in what order a fight's
+  triggers happen, with the log evidence for each rule. Read it before touching combat code, and when a fix changes
+  an order, change its rule there first. `tools/trigger_order.py` checks the rules against logs (and `--discover`
+  finds new ones); the fixture is checked in CI.
 - **Watching a fight, and turning it into a test:** the Fight Replay window (Match History > *Replay*, or *Open a
   log file...* in Settings > Data) shows the same comparison as `tools/fight_replay.py` on boards that look like the
   game's, step by step. A report pasted by someone (the window's *Report*) holds both starting boards, the step, both

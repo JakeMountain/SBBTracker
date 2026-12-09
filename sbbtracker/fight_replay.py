@@ -113,6 +113,7 @@ class LoggedFight:
     end_line: int = 0  # the last line of the fight's events
     game: int = 0  # which game of the log it is in, from 0
     game_info: dict = field(default_factory=dict, repr=False)  # that game's 'queue' and 'place', shared by its fights
+    owners: dict = field(default_factory=dict, repr=False)  # card uid -> the player id it belongs to (every card seen)
 
 
 class _LogCard:
@@ -257,6 +258,9 @@ class _FightReader:
         self.steps[-1].stats = self.snapshot()
         return self.steps
 
+    def owners(self) -> dict:
+        return {uid: card.player for uid, card in self.cards.items()}
+
 
 _RECV = re.compile(r'^\[RECV\] @\d+ \[(Action\w+)\] ?(.*)$')
 
@@ -313,18 +317,18 @@ def read_fights_text(text: str, name: str = '') -> list:
                     fights[-1].damage = result.damage
         if reader is not None and recv:
             if recv.group(1) == log_parser.EVENT_BRAWLCOMPLETE:
-                fights[-1].steps = reader.finish()
+                fights[-1].steps, fights[-1].owners = reader.finish(), reader.owners()
                 fights[-1].end_line = line_no
                 reader = None
             elif recv.group(1) in (log_parser.EVENT_ENTERSHOPPHASE, log_parser.EVENT_CONNINFO,
                                    log_parser.EVENT_ENTERBRAWLPHASE):
-                fights[-1].steps = reader.finish()  # (cut off: no BrawlComplete)
+                fights[-1].steps, fights[-1].owners = reader.finish(), reader.owners()  # (cut off: no BrawlComplete)
                 fights[-1].end_line = line_no - 1
                 reader = None
             else:
                 reader.event(recv.group(1), recv.group(2), line_no)
     if reader is not None:
-        fights[-1].steps = reader.finish()
+        fights[-1].steps, fights[-1].owners = reader.finish(), reader.owners()
         fights[-1].end_line = len(lines)
     return fights
 
