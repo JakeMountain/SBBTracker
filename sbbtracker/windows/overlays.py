@@ -145,9 +145,9 @@ class OverlayWindow(QMainWindow):
         self.set_transparency()
         self.update_comp_scaling()
 
-        self.show_button = QPushButton(tr("Show Tracker"), main_widget)
+        self.show_button = MovableButton(tr("Show Tracker"), main_widget, settings.show_tracker_button_position)
         self.show_button.clicked.connect(self.show_hide_main_window)
-        self.show_button.move(40, 40)
+        self.show_button.move(40, 40)  # (until the game's window is found: set_rect places it)
         self.show_button.resize(self.show_button.sizeHint().width(), self.show_button.sizeHint().height())
         self.show_button.setVisible(settings.get(settings.show_tracker_button))
 
@@ -422,6 +422,8 @@ class OverlayWindow(QMainWindow):
                     pos = QPoint(int(self.sbb_rect.width() * 0.005), int(self.sbb_rect.height() * rel_y))
                 return pos if self.centralWidget().geometry().contains(pos) else QPoint(0, 0)
 
+            # (the button used to sit at the top-left, over the game's roll button, and couldn't be moved)
+            self.show_button.move(widget_pos(settings.show_tracker_button_position, 0.49))
             self.turn_display.move(widget_pos(settings.turn_indicator_position, 0.55))
             self.simulation_stats.move(widget_pos(settings.simulator_position, 0.62))
             self.adv_simulation_stats.move(widget_pos(settings.simulator_adv_position, 0.70))
@@ -744,6 +746,51 @@ class MovableWidget(QWidget):
             px_scale = getattr(self.window(), "px_scale", 1) or 1
             settings.set_(self.setting, (round(self.x() / px_scale), round(self.y() / px_scale)))
         self._mousePressed = False
+
+
+class MovableButton(QPushButton):
+    """A button that can also be dragged somewhere else, like the other overlay panels: a press that moves more than
+    a few pixels is a drag, not a click. Its spot is kept the same way (MovableWidget)."""
+    DRAG_DISTANCE = 6
+
+    def __init__(self, text, parent, setting: settings.Setting):
+        super().__init__(text, parent)
+        self.setting = setting
+        self._press = None  # (where the press was, where the button was), while a drag may start
+        self._dragging = False
+
+    def mousePressEvent(self, event):
+        self._dragging = False
+        locked = settings.get(settings.lock_overlay)
+        self._press = (event.globalPosition().toPoint(), self.pos()) \
+            if event.button() == Qt.LeftButton and not locked else None
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._press is not None and Qt.LeftButton & event.buttons():
+            start, origin = self._press
+            offset = event.globalPosition().toPoint() - start
+            if self._dragging or offset.manhattanLength() >= self.DRAG_DISTANCE:
+                self._dragging = True
+                self.setDown(False)
+                self.move(origin + offset)
+                return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        dragged = self._dragging
+        self._press, self._dragging = None, False
+        if not dragged:
+            super().mouseReleaseEvent(event)
+            return
+        px_scale = getattr(self.window(), "px_scale", 1) or 1
+        settings.set_(self.setting, (round(self.x() / px_scale), round(self.y() / px_scale)))
+        # let the button finish its press, but a drag isn't a click
+        self.blockSignals(True)
+        try:
+            super().mouseReleaseEvent(event)
+        finally:
+            self.blockSignals(False)
 
 
 class OverlayCompWidget(MovableWidget):
