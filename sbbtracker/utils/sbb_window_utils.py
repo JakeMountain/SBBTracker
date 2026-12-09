@@ -4,7 +4,7 @@ import time
 from PySide6.QtCore import QThread, Signal
 
 try:
-    from win32gui import GetForegroundWindow, GetClientRect, FindWindow, ClientToScreen
+    from win32gui import GetForegroundWindow, GetClientRect, FindWindow, ClientToScreen, IsIconic
     from win32api import MonitorFromPoint
     from ctypes import windll
 except:
@@ -34,6 +34,12 @@ def sbb_is_visible():
     sbb_window = get_sbb_window()
     # (with no game running and no foreground window, both are 0: that is not "the game is in front")
     return sbb_window != 0 and current_window in (sbb_window, get_overlay_window())
+
+
+def sbb_is_open():
+    """The game's window exists and isn't minimized: the overlay has something to sit on."""
+    window = get_sbb_window()
+    return window != 0 and not IsIconic(window)
 
 
 NO_WINDOW = (-1, -1, -1, -1, 96)
@@ -77,6 +83,7 @@ def get_sbb_scale():
 class SBBWindowCheckThread(QThread):
     changed_foreground = Signal(bool)
     changed_rect = Signal(int, int, int, int, int)
+    changed_open = Signal(bool)  # the game's window opened, or closed / was minimized
 
     def __init__(self):
         super(SBBWindowCheckThread, self).__init__()
@@ -85,13 +92,18 @@ class SBBWindowCheckThread(QThread):
         if "Windows" == os_name:
             prev_visible = None  # so the first pass says whether to show the overlay or not
             prev_rect = None
+            prev_open = None
             failures = 0
             while True:
                 # Nothing in here may end this thread: the overlay follows the game's window only through it.
                 try:
                     visible = sbb_is_visible()
                     current_rect = get_sbb_rect()
+                    is_open = sbb_is_open()
 
+                    if is_open != prev_open:
+                        self.changed_open.emit(is_open)
+                        prev_open = is_open
                     if visible != prev_visible:
                         self.changed_foreground.emit(visible)
 

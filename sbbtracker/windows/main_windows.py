@@ -492,6 +492,7 @@ class SBBTracker(QMainWindow):
 
         self.sbb_watcher_thread = SBBWindowCheckThread()
         self.sbb_watcher_thread.changed_foreground.connect(self.overlay.visible_in_bg)
+        self.sbb_watcher_thread.changed_open.connect(self.overlay.set_game_open)
         # (where the game is: each window follows it its own way; the streamer overlay only while streaming)
         self.sbb_watcher_thread.changed_rect.connect(self.overlay.set_rect)
         self.sbb_watcher_thread.changed_rect.connect(self.streamer_overlay.set_rect)
@@ -785,10 +786,7 @@ class SBBTracker(QMainWindow):
         self.sim_results[round_num] = {"error": error}
 
     def show_overlay(self):
-        if settings.get(settings.enable_overlay):
-            self.overlay.show()
-        else:
-            self.overlay.hide()
+        self.overlay.update_visibility()  # (on, and the game open and, if asked, in front: OverlayWindow.should_show)
 
     def show_scores(self):
         if settings.get(settings.streamable_score_list):
