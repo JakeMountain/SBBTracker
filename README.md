@@ -9,8 +9,9 @@ which stopped being maintained when the original servers shut down.
 1. Download **[SBBTracker_installer.exe](https://github.com/JakeMountain/SBBTracker/releases/latest/download/SBBTracker_installer.exe)**
    from the [latest release](https://github.com/JakeMountain/SBBTracker/releases/latest).
 2. Run it. It installs just for you (no admin prompt) and starts the tracker.
-   Windows may warn about an unrecognized app because the installer isn't code-signed:
-   click **More info → Run anyway**.
+   Windows may warn about an unrecognized app because the installer isn't code-signed yet:
+   click **More info → Run anyway**. (Code signing is being set up with SignPath Foundation; see the
+   [code signing policy](#code-signing-policy).)
 3. Play Storybook Brawl. Leave the tracker running; it follows your games automatically.
 
 Updates install themselves: when a new version is out, the tracker shows a banner — click **Yes**.
@@ -44,8 +45,8 @@ Prefer no installer? Download the `-portable.zip` from the release, unzip it any
   Settings → Overlay. The overlay and simulator can be turned off there.
 * **Started the tracker in the middle of a game**: it re-reads the current game automatically.
 * Your stats live in `%APPDATA%\SBBTracker`.
-* **Games played while the tracker was closed** aren't recorded. The game keeps only the current and previous
-  launch's log.
+* **Games played while the tracker was closed** are added from the game's own record files the next time the
+  tracker starts (results only: heroes, placement and MMR, not the boards).
 * Anything else: [open an issue](https://github.com/JakeMountain/SBBTracker/issues/new/choose).
 
 ## How it works, and what it reads
@@ -70,6 +71,30 @@ tens of KB, local only), so fights can be watched after the game has overwritten
 * **Share > Save as file...** saves the fight as a `.sbbfight` file for other players. The installer makes
   double-clicking one open it in the tracker; or use **Open...** or drop the file on the window. Nothing in it
   names anyone unless you tick *Show my name*.
+
+## Privacy
+SBBTracker runs on your computer and keeps your data there, in `%APPDATA%\SBBTracker`. It connects to the
+internet only for:
+* **Update checks**: it asks GitHub for the latest release (every 2 hours while running), and downloads the
+  installer when you agree to an update. Nothing about you or your games is sent.
+* **Sharing game logs, only if you turn it on** (Settings → Data, off by default) or press *Send logs to the
+  developer*: the game's log for each finished game and the tracker's match summary, with player names, account ids,
+  the server address and your login token removed or replaced before sending. Details:
+  [privacy notice](https://sbbtracker-logs.pages.dev/).
+
+It doesn't read the game's memory or network traffic, and it has no ads, analytics or tracking.
+
+## Code signing policy
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org).
+
+* Committers and reviewers: [JakeMountain](https://github.com/JakeMountain). Changes from anyone else come in
+  through pull requests, which are reviewed before merging.
+* Approvers: [JakeMountain](https://github.com/JakeMountain). Every release is approved by hand before signing.
+* Releases are built from this repository's source by GitHub Actions (`.github/workflows/release.yml`); only
+  those builds are signed.
+* Privacy: see [Privacy](#privacy). This program doesn't send any information to other networked systems except
+  the update check, and log sharing when the user turns it on.
 
 ## Reporting bugs and sharing logs
 Use the [issue forms](https://github.com/JakeMountain/SBBTracker/issues/new/choose). Two files help most:
