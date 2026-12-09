@@ -1,7 +1,7 @@
 # Design and architecture review: tracker and simulator
 
 Status: **approved 2026-12-08. Steps 1–5 shipped in 4.21.0; P13a, P7, P8, P10b, P11, P4 and P14 are on main
-for 4.22.0. Left: P12 (code signing) and P13b. Section 7 tracks the details.** Written against v4.20.0 (`6ff5e51`, simulator `a4031a9`). A second, independent
+for 4.22.0. Left: P13b. P12 (code signing) was dropped on 2026-12-09. Section 7 tracks the details.** Written against v4.20.0 (`6ff5e51`, simulator `a4031a9`). A second, independent
 review checked the proposals against the code; its changes to order, effort and scope are in section 5, and the
 problems it found are in section 6.
 
@@ -185,7 +185,6 @@ Order constraints the second review found:
 - P2 together with P1.
 - P10a before P7, P8 and P11, as a safety net for them.
 - P6's art check after P10b.
-- P12 after P10b.
 - P4 after P6, P9 and an RNG seam.
 
 | Step | Proposal | Scope, after the second review | Effort | Risk |
@@ -201,7 +200,7 @@ Order constraints the second review found:
 | 7 | **P7 typed events and pure reducer** | As in §4.1–4.3, behind the existing signal interface. It also includes: one owner for board objects; an explicit rule for where a board ends, instead of a denylist (B6); and a per-game map from the 10-character reference to the account id (the fix for name collisions) | L | Medium-High (lean on P2's goldens) |
 | 8 | **P8 SQLite history** | A **derived index**, rebuilt from `stats.csv` and `matches/*.json`, which stay the source of truth. That removes the risk of losing anyone's history. Promote it to source of truth later, with backups. It must survive truncated JSON and the lossy old boards | M–L | Medium |
 | 9 | **P10b release pipeline** | Build on tag in CI; card art from a pinned, checksummed archive (a release asset); one version source (`version.py`, passed to Inno as `/DMyAppVersion`) | M | Medium |
-| 9 | **P12 code signing** | SignPath's free OSS program signs CI-built artifacts, so this comes after P10b | S–M | Admin work |
+| — | ~~**P12 code signing**~~ | Dropped 2026-12-09: SignPath's free OSS program turned the project down for now (too little public visibility yet). Releases stay unsigned | — | — |
 | 10 | **P11 dependency refresh** | Split requirements, drop unused packages, then Python 3.12, PySide6 6.8, PyInstaller 6, pandas 2, Pillow 11. Known traps: PyInstaller 6's `_internal` folder breaks the `_MEIPASS/../assets` and `../cards` lookups unless `contents_directory='.'`; the simulator's `setup.py` imports `distutils`, which 3.12 removed; numpy 1.21 has no 3.12 wheels | M–L | Medium-High (manual DPI check at 100% and 150%) |
 | 11 | **P4 fight-replay validation** | Needs an injectable RNG: the simulator calls the global `random` at 49 sites in 22 files. Random buffs and summons show only as `UpdateCard` deltas, and summons get new uids. Comes after P6 and P9 | L | Medium |
 | 12 | **P14 overlay consolidation** | After P7. The forwarding is already redundant: `update_comp` reaches the stream overlay twice | M | Medium |
@@ -332,7 +331,6 @@ the per-game parsing state (the first slice of P7), with `log_parser.replay()` f
     look;
   - live odds in a real game;
   - an upgrade install over 4.21.0.
-- **P12** code signing: needs a SignPath application by the maintainer.
 - **P13b** full record-file backfill (boards and fights from the record files).
 - **Fight divergences** left in Player-prev (see SBBBattleSim#9): Shoulder Faeries, Statue/Medusa, Sporko, Sheep
   slots, Monster Book with Vain-Pire, Pig summons.
