@@ -258,11 +258,15 @@ RULES.append(Rule('TO-009', "Ancient Sarcophagus's hit plays before the dead cha
                   _reaction_rule(('AncientSarcophagus',))))
 
 
+RULES.append(Rule('TO-012', "Ring of Thunder's buff plays before the dead characters' Last Breaths",
+                  _reaction_rule(('RingofThunder',))))
+
+
 @rule('TO-010', "A character that dies slaying has its Last Breath before the death watchers (Trophy Hunter's slay Last Breaths)")
 def to_010(events, index):
     slayers = {e.uid for e in events if _is_slay(e)}
     lbs = [e for e in _lastbreath(events) if e.uid in slayers]
-    watchers = [e for e in events if e.kind == 'fx' and e.card in ('AncientSarcophagus', 'WaterWraith', 'QueenofHearts')]
+    watchers = [e for e in events if e.kind == 'fx' and e.card in ('AncientSarcophagus', 'WaterWraith', 'QueenofHearts', 'RingofThunder')]
     if not lbs or not watchers:
         return None
     first_w = watchers[0]

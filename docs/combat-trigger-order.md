@@ -74,7 +74,7 @@ Characters that die at the same moment (both fighters of an attack, the targets 
 2. An attack's slay plays (TO-006). Exception, TO-010: a character that died slaying (Trophy Hunter) has its
    Last Breath here, while the dead still hold their slots.
 3. The cards watching for deaths play, each with everything it sets off, nested deaths and their Last Breaths
-   included: Ancient Sarcophagus, Queen of Hearts, Water Wraith, Ring of Thunder (TO-008, TO-009).
+   included: Ancient Sarcophagus, Queen of Hearts, Water Wraith, Ring of Thunder (TO-008, TO-009, TO-012).
 4. The dead characters' Last Breaths (TO-001), each followed by what it summons (TO-003).
 
 Also, from SBBBattleSim#12 (143 death steps in the saved logs; no validator for these): Phoenix Feather, Charon and
@@ -111,9 +111,16 @@ Confidence:  confirmed
 Validator:   TO-009
 Simulator:   matches (SBBBattleSim#12)
 
+### TO-012  Ring of Thunder's buff plays before the dead characters' Last Breaths
+Rule:        As TO-008, for Ring of Thunder's `BUFF` effects.
+Evidence:    held 23/23 steps; counterexamples: none (validator, 4 log(s))
+Confidence:  confirmed
+Validator:   TO-012
+Simulator:   matches (SBBBattleSim#12)
+
 ### TO-010  A character that dies slaying has its Last Breath before the death watchers
 Rule:        When a character plays a `SLAY` effect and has a Last Breath in the same step, that Last Breath comes
-             before Sarcophagus, Water Wraith and Queen of Hearts.
+             before Sarcophagus, Water Wraith, Queen of Hearts and Ring of Thunder.
 Applies to:  Trophy Hunter's slay Last Breaths (Princess Peep, for one)
 Evidence:    held 1/1 steps; counterexamples: none (validator, 1 log(s))
 Confidence:  likely
