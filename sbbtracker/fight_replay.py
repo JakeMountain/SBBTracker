@@ -217,6 +217,7 @@ class _FightReader:
             if card is not None:
                 card.alive = False
         elif kind in ('ActionPlayFX', 'ActionCastSpell'):
+            fx = ''
             if kind == 'ActionPlayFX':
                 fx, _, text = text.partition(' ')
             src, _, dst = text.partition(' --> ')
@@ -230,7 +231,8 @@ class _FightReader:
             for name, uid in targets:
                 key = self._key(uid)
                 if key is not None and uid != src['uid']:
-                    if len(targets) == 1:  # (a random pick shows as an effect on one character)
+                    # (a random pick shows as an effect on one character; a Lightning Bolt shows as two effects)
+                    if len(targets) == 1 and fx != 'FX_LIGHTNINGBOLT_BACKGROUND':
                         self._hint(key, source_id)
                     step.causes.setdefault(key, [])
                     if source_id not in step.causes[key]:
