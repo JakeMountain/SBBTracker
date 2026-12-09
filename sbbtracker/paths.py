@@ -43,3 +43,12 @@ elif os_name == "Windows":
 elif os_name == "Darwin":
     pass  # todo: implement Mac
 logfile = sbb_root.joinpath("Player.log")
+
+
+def start_folder(kind: str) -> str:
+    """Where a file dialog starts: "logs" the game's log folder, "downloads" where a fight sent on Discord lands,
+    anything else Documents. (With no folder given, dialogs opened in the tracker's install folder.) Falls back to
+    the home folder when one doesn't exist."""
+    home = Path(expanduser("~"))
+    folder = {"logs": sbb_root, "downloads": home.joinpath("Downloads")}.get(kind, home.joinpath("Documents"))
+    return str(folder if folder.is_dir() else home)

@@ -12,9 +12,10 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QFrame, QHBoxLa
     QVBoxLayout, \
     QWidget
 
-from sbbtracker import graphs, languages, log_sharing, match_backup, record_import, settings, stats, version
+from sbbtracker import graphs, languages, log_sharing, match_backup, paths, record_import, settings, stats, version
 from sbbtracker.branding import APP_TITLE
 from sbbtracker.languages import tr
+from sbbtracker.utils.qt_utils import FitComboBox
 from sbbtracker.utils import asset_utils, hotkey
 from sbbtracker.windows.constants import primary_color
 
@@ -196,7 +197,7 @@ and Lunco
 
         general_layout = QFormLayout(general_settings)
 
-        language_select = QComboBox()
+        language_select = FitComboBox()
         language_select.addItems(languages.available_languages.keys())
         current_lang = {v: k for k, v in languages.available_languages.items()}.get(settings.get(settings.language),
                                                                                     "English")
@@ -207,7 +208,7 @@ and Lunco
 
         save_stats_checkbox = SettingsCheckbox(settings.save_stats)
 
-        self.graph_color_chooser = QComboBox()
+        self.graph_color_chooser = FitComboBox()
         palettes = list(graphs.color_palettes.keys())
         self.graph_color_chooser.addItems(palettes)
         saved_palette = settings.get(settings.live_palette)
@@ -267,9 +268,10 @@ and Lunco
         data_layout.addWidget(reimport_button)
         open_log_button = QPushButton(tr("Open a log file…"))
         open_log_button.setToolTip(tr("Watch the fights of any Player.log or .log.gz"))
-        open_log_button.clicked.connect(lambda: self.open_fights("Logs (*.log *.gz);;All files (*)"))
+        open_log_button.clicked.connect(lambda: self.open_fights("Logs (*.log *.gz);;All files (*)", "logs"))
         open_shared_button = QPushButton(tr("Open a shared fight…"))
-        open_shared_button.clicked.connect(lambda: self.open_fights("Shared fight (*.sbbfight);;All files (*)"))
+        open_shared_button.clicked.connect(lambda: self.open_fights("Shared fight (*.sbbfight);;All files (*)",
+                                                                    "downloads"))
         data_layout.addWidget(open_log_button)
         data_layout.addWidget(open_shared_button)
 
@@ -334,7 +336,7 @@ and Lunco
         self.num_threads_slider = SliderCombo(1, settings.max_threads(), settings.get(settings.number_threads))
         self.simulator_transparency_slider = SliderCombo(0, 100, settings.get(settings.simulator_transparency))
         self.simulator_scale_slider = SliderCombo(SIM_SCALE_MIN, SIM_SCALE_MAX, settings.get(settings.simulator_scale))
-        self.simulator_layout_chooser = QComboBox()
+        self.simulator_layout_chooser = FitComboBox()
         for label, value in ((tr("In a row"), "row"), (tr("Stacked (one per line)"), "stacked")):
             self.simulator_layout_chooser.addItem(label, value)
         self.simulator_layout_chooser.setCurrentIndex(
@@ -568,8 +570,8 @@ and Lunco
         self.main_window.match_history.page = 1
         self.main_window.match_history.update_history_table()
 
-    def open_fights(self, name_filter: str):
-        path, _ = QFileDialog.getOpenFileName(self, tr("Open…"), "", name_filter)
+    def open_fights(self, name_filter: str, start: str):
+        path, _ = QFileDialog.getOpenFileName(self, tr("Open…"), paths.start_folder(start), name_filter)
         if path:
             self.main_window.open_fight_file(path)
 
