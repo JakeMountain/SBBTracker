@@ -1,6 +1,6 @@
 # Read by bump-my-version (scripts/release.sh). The version lives in sbbtracker/version.py only.
 [tool.bumpversion]
-current_version = "4.21.0"
+current_version = "4.22.0"
 commit = true
 tag = false
 
