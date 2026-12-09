@@ -110,7 +110,8 @@ class OverlayWindow(QMainWindow):
         self.show_comps = settings.get(settings.enable_comps)
         self.in_brawl = False
         self.main_window = main_window
-        self.visible = True
+        self.visible = True  # the game is the window in front (SBBWindowCheckThread)
+        self.game_open = True  # the game's window exists and isn't minimized (until the watcher says otherwise)
         self.hidden_by_hotkey = False
         self.scale_factor = 1
         self.num_players = 8
@@ -247,18 +248,31 @@ class OverlayWindow(QMainWindow):
             self.show_button.setText(tr("Show Tracker"))
         self.show_hide = not self.show_hide
 
+    def should_show(self) -> bool:
+        """Shown when it's turned on, the hotkey hasn't hidden it, the game is open (it used to stay on screen over
+        other windows after the game was closed or minimized), and, with "hide when the game isn't in front" on,
+        the game is in front."""
+        in_bg = settings.get(settings.hide_overlay_in_bg) and not self.visible
+        return bool(settings.get(settings.enable_overlay)) and self.game_open and not self.hidden_by_hotkey \
+            and not in_bg
+
+    def update_visibility(self):
+        self.setVisible(self.should_show())
+
     def visible_in_bg(self, visible):
-        if settings.get(settings.hide_overlay_in_bg) and settings.get(settings.enable_overlay):
-            self.visible = visible
-            self.setVisible(visible and not self.hidden_by_hotkey)
+        self.visible = visible
+        self.update_visibility()
+
+    def set_game_open(self, is_open: bool):
+        self.game_open = is_open
+        self.update_visibility()
 
     def toggle_hidden(self):
         """The overlay hotkey: hide the overlay, or bring it back."""
         if not settings.get(settings.enable_overlay):
             return
         self.hidden_by_hotkey = not self.hidden_by_hotkey
-        in_bg = settings.get(settings.hide_overlay_in_bg) and not self.visible
-        self.setVisible(not self.hidden_by_hotkey and not in_bg)
+        self.update_visibility()
 
     def set_comps_enabled(self, state: bool):
         self.show_comps = state
