@@ -9,9 +9,8 @@ which stopped being maintained when the original servers shut down.
 1. Download **[SBBTracker_installer.exe](https://github.com/JakeMountain/SBBTracker/releases/latest/download/SBBTracker_installer.exe)**
    from the [latest release](https://github.com/JakeMountain/SBBTracker/releases/latest).
 2. Run it. It installs just for you (no admin prompt) and starts the tracker.
-   Windows may warn about an unrecognized app because the installer isn't code-signed yet:
-   click **More info → Run anyway**. (Code signing is being set up with SignPath Foundation; see the
-   [code signing policy](#code-signing-policy).)
+   Windows may warn about an unrecognized app because the installer isn't code-signed:
+   click **More info → Run anyway**.
 3. Play Storybook Brawl. Leave the tracker running; it follows your games automatically.
 
 Updates install themselves: when a new version is out, the tracker shows a banner — click **Yes**.
@@ -83,18 +82,6 @@ internet only for:
   [privacy notice](https://sbbtracker-logs.pages.dev/).
 
 It doesn't read the game's memory or network traffic, and it has no ads, analytics or tracking.
-
-## Code signing policy
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
-[SignPath Foundation](https://signpath.org).
-
-* Committers and reviewers: [JakeMountain](https://github.com/JakeMountain). Changes from anyone else come in
-  through pull requests, which are reviewed before merging.
-* Approvers: [JakeMountain](https://github.com/JakeMountain). Every release is approved by hand before signing.
-* Releases are built from this repository's source by GitHub Actions (`.github/workflows/release.yml`); only
-  those builds are signed.
-* Privacy: see [Privacy](#privacy). This program doesn't send any information to other networked systems except
-  the update check, and log sharing when the user turns it on.
 
 ## Reporting bugs and sharing logs
 Use the [issue forms](https://github.com/JakeMountain/SBBTracker/issues/new/choose). Two files help most:
