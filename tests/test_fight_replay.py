@@ -3,6 +3,7 @@ The fight replay (sbbtracker/fight_replay.py, tools/fight_replay.py) on the comm
 cut into steps, replayed through the simulator with its random choices steered to the log, and compared step by step.
 """
 import tests  # noqa: F401  (isolates APPDATA first)
+from tests import planted_bug
 
 import copy
 import gzip
@@ -12,6 +13,14 @@ from pathlib import Path
 from sbbtracker import fight_replay as fr
 
 FIXTURE = Path(__file__).parent.joinpath('fixtures', 'logs', 'ranked-2games.log.gz')
+
+
+def setUpModule():
+    planted_bug.plant()  # (fight 21 diverges again: see tests/planted_bug.py)
+
+
+def tearDownModule():
+    planted_bug.remove()
 
 
 class FightReplayTest(unittest.TestCase):
@@ -89,9 +98,8 @@ class FightReplayTest(unittest.TestCase):
 
     def test_a_card_bug_is_found_at_its_step(self):
         """Fight 21: a Shoulder Faeries that comes out of Wombats in Disguise mid-fight is 35/14 in the log, and
-        16/14 in the simulator (it takes the strongest Evil's attack and drops the Wombats' buff). The replay
-        pins that at step 8, on the Faeries. Once the simulator gets it right this fight replays cleanly: then pick
-        another known bug, or drop this test."""
+        16/14 in the simulator with the bug planted back (tests/planted_bug.py: it takes the strongest Evil's attack
+        and drops the Wombats' buff). The replay pins that at step 8, on the Faeries."""
         d = self.replays[21].divergence
         self.assertEqual((d.step, d.aspect, d.cards), (8, 'stats', ['SBB_CHARACTER_GOODANDEVILSISTERS']))
         self.assertIn('Shoulder Faeries', d.logged[0])
@@ -159,6 +167,28 @@ class DetailedReplayTest(unittest.TestCase):
 
     def test_replay_fight_is_unchanged(self):
         self.assertEqual(fr.replay_fight(self.fights[21]).to_dict(), self.diverging.replay.to_dict())
+
+
+class WithoutThePlantedBugTest(unittest.TestCase):
+    def setUp(self):
+        planted_bug.remove()
+        self.addCleanup(planted_bug.plant)
+
+    def test_the_fixture_replays_cleanly(self):
+        """Every fight of the fixture log, fight 21's Shoulder Faeries included, since the simulator plays deaths in
+        the game's order (SBBBattleSim's action.die_together) and Shoulder Faeries and Three of Swords as written."""
+        replays = [fr.replay_fight(fight) for fight in fr.read_fights(FIXTURE)]
+        self.assertEqual([r.index for r in replays if r.status != 'clean'], [])
+
+
+class LogReaderTest(unittest.TestCase):
+    def test_pigomorph_points_at_the_character_it_transformed(self):
+        """"FX_UNIQUE_PIGOMORPH Medusa --> Pig": the spell's random pick is the Medusa (the source), not the Pig, which
+        at the start of a fight isn't even known yet (its CreateCard comes before the fight's events are read)."""
+        reader = fr._FightReader({}, '')
+        reader.cards['6f9af8d5'] = fr._LogCard('Me        ', 'Char', 4, 'SBB_CHARACTER_MEDUSA', 3, 3)
+        reader.event('ActionPlayFX', 'FX_UNIQUE_PIGOMORPH Medusa<6f9af8d5> --> Pig<ca3f6ad3>', 1)
+        self.assertEqual(reader.steps[0].hints, [(('Me        ', 5, 'SBB_CHARACTER_MEDUSA'), 'SBB_SPELL_PIGOMORPH')])
 
 
 class ScriptedRandomTest(unittest.TestCase):
