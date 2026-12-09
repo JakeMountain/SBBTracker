@@ -129,6 +129,10 @@ blank cards with the right stats, and the portrait order can't be read off the s
 The simulator is installed as a normal (non-editable) package, so after changing anything under
 `sbbtracker\SBBBattleSim`, reinstall it: `.\venv\Scripts\python -m pip install --no-deps .\sbbtracker\SBBBattleSim`.
 
+For testing by hand, `.\scripts\make-dev-shortcut.ps1` puts an **SBBTracker (dev)** shortcut on the desktop that runs
+this checkout's code (no console window, no build). It uses your normal tracker data; close an installed tracker
+first, since only one runs at a time.
+
 ## Tests
 ```powershell
 .\venv\Scripts\python -m unittest discover -s tests -t .            # the tracker
