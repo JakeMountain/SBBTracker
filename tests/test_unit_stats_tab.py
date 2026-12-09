@@ -36,6 +36,11 @@ class Window:
 class UnitStatsTabTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        import gc, sys
+        from PySide6.QtCore import QThread
+        alive = [o for o in gc.get_objects() if isinstance(o, QThread)]
+        print("DIAG threads:", [(type(o).__name__, o.isRunning()) for o in alive], file=sys.stderr, flush=True)
+        print("DIAG collect", gc.collect(), file=sys.stderr, flush=True)
         cls.folder = Path(tempfile.mkdtemp(prefix="unit-stats-tab-"))
         synthetic_history.write_history(cls.folder, games=60, seed=3)
         cls.index = HistoryIndex(cls.folder / "history.db", cls.folder / "stats.csv", cls.folder / "matches")
