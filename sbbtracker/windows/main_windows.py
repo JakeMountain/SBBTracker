@@ -171,13 +171,23 @@ def hand_notes(board, from_stated, playerid) -> dict:
     for player_id, data in from_stated.items():
         if player_id != playerid and data.get('hero') == 'SBB_HERO_MORDRED' and not data.get('hand'):
             notes[tr("Mordred's hand")] = tr("unknown")
+    held = [inside for char in from_stated.get(playerid, {}).get('characters', ())
+            for inside in char.get('swallowed') or ()]
+    if held:
+        notes[tr("In your Captain Croc")] = ", ".join(
+            ("Golden " if inside['golden'] else "") + asset_utils.name_of_id(inside['id'])
+            + f" {inside['attack']}/{inside['health']}" for inside in held)
     return notes
+
+
+# What the re-run after a fight learned, by kind (log_parser.LogState.hindsight)
+REVEALED_LABELS = {"hand": "Revealed in their hand", "croc": "Came out of a Captain Croc"}
 
 
 class SimulationThread(QThread):
     end_simulation = Signal(float, float, float, float, float, int, dict)
     summary_ready = Signal(int, dict)  # round, summarize_simulation() result: saved with the match
-    hindsight_ready = Signal(int, dict, str)  # round, summary, what the fight revealed: the odds re-run after it
+    hindsight_ready = Signal(int, dict, dict)  # round, summary, what the fight revealed ({kind: text}): the re-run
     error_simulation = Signal(str, int)
 
     def __init__(self, comp_queue):
@@ -204,7 +214,8 @@ class SimulationThread(QThread):
 
     def simulate_board(self, board, playerid, num_simulations, num_threads, round_number, healths=None,
                        revealed=None):
-        """`revealed`: for the re-run after a fight that showed cards from an opponent's hand (their counts)."""
+        """`revealed`: for the re-run after a fight that showed what the boards lacked: cards from an opponent's
+        hand, what a Captain Croc held ({'hand'/'croc': {player id: counts}})."""
         simulation_stats = None
         # (a failed re-run after a fight mustn't replace the fight's odds with an error)
         emit_error = self.error_simulation.emit if revealed is None else (lambda *args: None)
@@ -218,7 +229,7 @@ class SimulationThread(QThread):
             try:
                 simulation_stats = self.simulate(from_stated, num_threads, max(1, int(num_simulations / num_threads)))
             except SBBBSCrocException:
-                emit_error(tr("Captain Croc not supported"), round_number)
+                emit_error(tr("Captain Croc: contents unknown"), round_number)
             except concurrent.futures.TimeoutError:
                 emit_error(tr("Simulation timed out!"), round_number)
             except Exception:
@@ -239,7 +250,8 @@ class SimulationThread(QThread):
                 adv_stats.update(notes)
                 adv_stats.update(simulation_stats.adv_stats.get(playerid) or {})
                 if revealed is not None:
-                    self.hindsight_ready.emit(round_number, summary, revealed_text(revealed))
+                    self.hindsight_ready.emit(round_number, summary,
+                                              {kind: revealed_text(counts) for kind, counts in revealed.items()})
                 elif self.comp_queue.empty():  # otherwise a newer board is waiting and these odds are stale
                     self.summary_ready.emit(round_number, summary)
                     self.end_simulation.emit(summary["win-percent"], summary["tie-percent"],
@@ -777,10 +789,10 @@ class SBBTracker(QMainWindow):
 
     def end_hindsight(self, round_num, summary, revealed):
         before = self.sim_results.get(round_num) or {}
-        self.sim_results.setdefault(round_num, {})["hindsight"] = dict(summary, revealed=revealed)
-        lines = {tr("Revealed in their hand"): revealed,
-                 tr("Win with it"): f"{percent_text(before['win-percent'])} > {percent_text(summary['win-percent'])}"
-                 if 'win-percent' in before else percent_text(summary['win-percent'])}
+        self.sim_results.setdefault(round_num, {})["hindsight"] = dict(summary, revealed="; ".join(revealed.values()))
+        lines = {tr(REVEALED_LABELS[kind]): text for kind, text in revealed.items()}
+        lines[tr("Win with it")] = (f"{percent_text(before['win-percent'])} > {percent_text(summary['win-percent'])}"
+                                    if 'win-percent' in before else percent_text(summary['win-percent']))
         self.overlay_state.add_adv_lines(lines)
 
     def simulation_error(self, error, round_num):

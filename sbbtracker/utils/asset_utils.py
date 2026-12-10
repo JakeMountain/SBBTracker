@@ -98,6 +98,19 @@ def get_card_name(card_name: str):
         return card_name or ""
 
 
+@lru_cache(maxsize=1)
+def _names_by_id() -> dict:
+    names = {}
+    for data in content_id_lookup.values():
+        names.setdefault(data['Id'], data['Name'])
+    return names
+
+
+def name_of_id(content_id: str) -> str:
+    """Display name of a card given by its SBB_ id (as the simulator's input has it); an unknown id stays as it is."""
+    return _names_by_id().get(content_id, content_id)
+
+
 def get_num_heroes():
     return len([v for v in hero_list if v["InPool"]])
 
@@ -119,12 +132,17 @@ def get_card_path(content_id: str):
 
 def replace_template_ids(state):
     copied = copy.deepcopy(state)
-    for playerid in copied:
-        for character in copied[playerid]:
+
+    def replace(cards):
+        for character in cards:
             templateid = character.content_id
             character.content_id = get_card_content_id(templateid)
             if character.subtypes is None:
                 character.subtypes = get_subtypes(templateid)
+            replace(getattr(character, 'swallowed', None) or ())  # (what a Captain Croc holds)
+
+    for playerid in copied:
+        replace(copied[playerid])
     return copied
 
 

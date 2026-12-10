@@ -28,7 +28,9 @@ lang = {
     "This month": "",
     "Last month": "",
 
-    "Captain Croc not Supported": "",
+    "Captain Croc: contents unknown": "",
+    "In your Captain Croc": "",
+    "Came out of a Captain Croc": "",
     "Simulation timed out!": "",
     "Error in simulation!": "",
     "Couldn't get player id (try reattaching)": "",

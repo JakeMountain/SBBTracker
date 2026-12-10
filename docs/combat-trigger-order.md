@@ -246,6 +246,23 @@ from one fight, *hypothesis*); a character summoned into the back row gets no Ba
 - **Random summons.** A random summon (Trojan Donkey, Pumpkin King, Wombats in Disguise) with no room picks nothing
   (`Player.summon_random`). Hypothesis: Pumpkin King fires OnSummon once per summon, not once per batch.
 
+### TO-034  What a Captain Croc summons
+Rule:        A Croc's Last Breath summons the character Croc Bait swallowed, into the Croc's slot, with the stats it
+             had when it was swallowed: it doesn't change while inside (shop buffs to the Croc stay the Croc's). It
+             arrives with its own stats, as any summon does (the `CreateCard`), and the side's auras and supports
+             are lent to it after. A golden Croc (three combined, or one upgraded) summons all it holds, in the
+             order swallowed, from its slot in the spawn order (TO-021).
+Evidence:    one played fight (2026-12-09 b, round 17: a golden Wicked Witch of the East swallowed at 208/52 came
+             out 208/52 in the Croc's slot; the Croc had been buffed to 11/11 since). Summons in 385 logged fights:
+             the `CreateCard` stats are the card's own, and 272 of them change in the next update (auras, buffs).
+Confidence:  likely for a regular Croc; hypothesis for a golden one's order and for a Croc copied (Reduplicator,
+             Phoenix Feather with a Mimic: the copy holds the same). Cards whose stats count something on the
+             board or in the game (Scion of the Storm: "+2/+2 for each spell you have cast") may go on changing
+             inside: no log yet.
+Validator:   none
+Simulator:   matches (`CaptainCrocLastBreath`; tests/interactions/test_captain_croc.py). The tracker follows your
+             own Crocs from the cast (`log_parser.Crocs`) and learns any Croc from what came out of it.
+
 ## 5. Buffs and auras
 
 - **What a support gives.** A support's bonus is the difference the supporter makes: its stats, the extra triggers it
@@ -300,9 +317,9 @@ from one fight, *hypothesis*); a character summoned into the back row gets no Ba
 - **What a fight reveals of an opponent's hand.** The log never shows an opponent's hand; a fight shows a Time Flies
   when it comes out, with the stats it had in the hand (it may have been buffed in the shop). The first card the
   fight took is the leftmost. Seeing a golden one implies its three regular copies were merged away. The tracker
-  uses this in Fight Replay and in the after-fight re-run and later fights of the game (`RevealedHands`). What a
-  Captain Croc swallowed is likewise only known from its Last Breath. Hypothesis apart from the stats, which the
-  log shows.
+  uses this in Fight Replay and in the after-fight re-run and later fights of the game (`RevealedHands`). What an
+  opponent's Captain Croc swallowed is likewise only known from its Last Breath (yours from the Croc Bait cast:
+  TO-034). Hypothesis apart from the stats, which the log shows.
 
 ## 6. Random choices
 

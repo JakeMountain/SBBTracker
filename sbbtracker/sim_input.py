@@ -7,6 +7,7 @@ nothing about the parser. No Qt, so it can be tested on its own.
                                  "cost": 4, "position": 1-7, "tribes": ["evil", "monster"], "quest_counter": 0}],
                  "treasures": ["SBB_TREASURE_..."], "hero": "SBB_HERO_...", "spells": ["SBB_SPELL_..."],
                  "level": 2, "hand": [<characters, as above>],
+                 (a Captain Croc's character also has "swallowed": [<characters, as above>], when it is known)
                  "mihri_buff": n   (King Lion only)}}
 
 Ids are always the card database's SBB_ ids, never the log's card names. matches/*.json saves this, with
@@ -20,7 +21,7 @@ def _golden(card) -> bool:
 
 
 def _character(card) -> dict:
-    return {
+    character = {
         'id': card.content_id.replace('GOLDEN_', ''),
         'attack': int(card.cardattack) if card.cardattack else 0,
         'health': int(card.cardhealth) if card.cardhealth else 0,
@@ -30,6 +31,9 @@ def _character(card) -> dict:
         'tribes': [subtype.lower() for subtype in card.subtypes] if card.subtypes else [],
         'quest_counter': int(card.counter) if card.counter else 0,
     }
+    if getattr(card, 'swallowed', None) is not None:  # (a Captain Croc whose contents are known: log_parser.Crocs)
+        character['swallowed'] = [_character(inside) for inside in card.swallowed]
+    return character
 
 
 def from_boards(boards: dict) -> dict:
