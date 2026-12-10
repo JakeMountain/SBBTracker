@@ -179,6 +179,8 @@ from one fight, *hypothesis*); a character summoned into the back row gets no Ba
 - Helm of the Ugly Gosling ties: random.
 - Pigomorph's target: random ("a random enemy"). The log names the pick as the source of its `FX_UNIQUE_PIGOMORPH`
   line, which is how the replay steers it.
+- Toil and Trouble's two targets: random. The log names both on its one `FX_UNIQUE_TOILANDTROUBLE` line, which is how
+  the replay steers them.
 - The Great Pumpkin's picks: see section 4.
 - Everything else the replay can't match to the log is listed per fight as "left to chance".
 
