@@ -663,14 +663,6 @@
   "file": "2026-12-09-b.log.gz",
   "index": 32,
   "round": 17,
-  "status": "diverged",
-  "step": 0,
-  "aspect": "stats",
-  "cards": [
-   "Aon",
-   "Lightning Dragon",
-   "Captain Croc",
-   "Baba Yaga"
-  ]
+  "status": "clean"
  }
 }
