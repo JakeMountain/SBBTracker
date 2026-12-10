@@ -603,12 +603,7 @@
   "file": "2026-12-09-b.log.gz",
   "index": 23,
   "round": 8,
-  "status": "diverged",
-  "step": 7,
-  "aspect": "stats",
-  "cards": [
-   "Dubly"
-  ]
+  "status": "clean"
  },
  "2026-12-09-b.log.gz#24": {
   "file": "2026-12-09-b.log.gz",
@@ -621,10 +616,11 @@
   "index": 25,
   "round": 10,
   "status": "diverged",
-  "step": 1,
-  "aspect": "stats",
+  "step": 9,
+  "aspect": "summons",
   "cards": [
-   "Time Flies"
+   "Baba Yaga",
+   "Jormungand"
   ]
  },
  "2026-12-09-b.log.gz#26": {
@@ -643,13 +639,7 @@
   "file": "2026-12-09-b.log.gz",
   "index": 28,
   "round": 13,
-  "status": "diverged",
-  "step": 0,
-  "aspect": "stats",
-  "cards": [
-   "Echowood",
-   "Time Flies"
-  ]
+  "status": "clean"
  },
  "2026-12-09-b.log.gz#29": {
   "file": "2026-12-09-b.log.gz",
@@ -683,7 +673,14 @@
   "file": "2026-12-09-b.log.gz",
   "index": 32,
   "round": 17,
-  "status": "skipped",
-  "reason": "simulator error: SBBBSCrocException: "
+  "status": "diverged",
+  "step": 0,
+  "aspect": "stats",
+  "cards": [
+   "Aon",
+   "Lightning Dragon",
+   "Captain Croc",
+   "Baba Yaga"
+  ]
  }
 }
