@@ -626,7 +626,7 @@ def with_what_the_fight_showed(fight: LoggedFight, data: dict) -> dict:
                 stats = 4 if golden else 2
                 board.setdefault('hand', []).extend(
                     {'id': TIME_FLIES, 'attack': stats, 'health': stats, 'golden': golden, 'cost': 4, 'position': 0,
-                     'tribes': ['good', 'animal'], 'quest_counter': 0} for _ in range(count))
+                     'tribes': ['animal'], 'quest_counter': 0} for _ in range(count))
         treasures = board['treasures']
         if 'SBB_TREASURE_COMPACTMIRROR' in treasures:
             # casts without the Rod: the Wand of Weirding's (and the Mimic's) are not the Rod's doing

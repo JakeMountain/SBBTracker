@@ -181,6 +181,8 @@ from one fight, *hypothesis*); a character summoned into the back row gets no Ba
 
 ## 5. Buffs and auras
 
+- A Southern Siren's copy has none of what the slain character's side lent it (auras and supports; Crown of Atlas's
+  +1/+1 and Good): an opponent's Sheep, 8/8 under the Crown, was copied as 7/7. One played fight; no validator.
 - Burn Beard reacts to gains only, not losses (SBBBattleSim#10). Played games; no validator.
 - The simulator separates permanent from this-fight buffs (`temp` actions); the log shows only the new stats.
 
