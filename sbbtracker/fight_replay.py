@@ -63,6 +63,8 @@ def sim_card_id(content_id: str) -> str:
     return _ALIASES.get(content_id, content_id)
 
 
+TIME_FLIES = 'SBB_CHARACTER_LEAPFROG'
+
 _names = {}  # card id -> name, built on first use
 
 
@@ -92,6 +94,8 @@ class Step:
     # for steering random choices: characters the step's effects picked (in order), and card ids that appeared
     hints: list = field(default_factory=list)  # (key, source card id) of single-target effects (PlayFX, CastSpell)
     hint_ids: list = field(default_factory=list)  # (the cards created: summons, and spells cast at random)
+    from_hand: list = field(default_factory=list)  # (player, golden) of each Time Flies that came out of a hand
+    casts: list = field(default_factory=list)  # (caster, or None if the log doesn't say; spell; the card picked's owner)
     causes: dict = field(default_factory=dict)  # key -> card ids that targeted it with an effect (PlayFX)
     events: list = field(default_factory=list)  # (simulator only) what happened, as tuples for sim_event_text()
 
@@ -188,6 +192,8 @@ class _FightReader:
                 step.hint_ids.append(card.id)
                 if zone == 'Char':
                     step.summons.append(card.key())
+                    if card.id == TIME_FLIES:
+                        step.from_hand.append((card.player, 'Flags:+G' in text))
             else:
                 card.zone, card.slot = zone, slot
             if m['attack'] is not None:
@@ -233,12 +239,16 @@ class _FightReader:
                 # events are read, so the Pig isn't known here at all: the pick was left to chance.
                 key = self._key(src['uid'])
                 if key is not None:
+                    step.casts.append((None, 'SBB_SPELL_PIGOMORPH', key[0]))
                     self._hint(key, 'SBB_SPELL_PIGOMORPH')
                     step.causes.setdefault(key, [])
                     if 'SBB_SPELL_PIGOMORPH' not in step.causes[key]:
                         step.causes[key].append('SBB_SPELL_PIGOMORPH')
                 return
             source_id = self._id(src['name'], src['uid'])
+            caster = self._card(src['uid'])
+            if fx.startswith('FX_UNIQUE_') and '_SPELL_' in source_id and caster is not None:
+                step.casts.append((caster.player, source_id, None))  # one such line per cast
             targets = _CARD.findall(dst)
             for name, uid in targets:
                 key = self._key(uid)
@@ -601,6 +611,32 @@ def compare(fight: LoggedFight, sim_steps: list, win_id, damage):
     return None, damage_note
 
 
+def with_what_the_fight_showed(fight: LoggedFight, data: dict) -> dict:
+    """
+    The boards plus what only the fight itself reveals: an opponent's hand is never logged, so each Time Flies that
+    came out of it is put there; and a discount can bring a spell under Forking Rod's cost of 2, so a dearer spell
+    that was cast twice is marked as doubled. `data` isn't changed.
+    """
+    data = copy.deepcopy(data)
+    for player, board in data.items():
+        if player != fight.me:
+            shown = Counter(golden for step in fight.steps for owner, golden in step.from_hand if owner == player)
+            known = Counter(card['golden'] for card in board.get('hand', ()) if card['id'] == TIME_FLIES)
+            for golden, count in (shown - known).items():
+                stats = 4 if golden else 2
+                board.setdefault('hand', []).extend(
+                    {'id': TIME_FLIES, 'attack': stats, 'health': stats, 'golden': golden, 'cost': 4, 'position': 0,
+                     'tribes': ['good', 'animal'], 'quest_counter': 0} for _ in range(count))
+        treasures = board['treasures']
+        if 'SBB_TREASURE_COMPACTMIRROR' in treasures:
+            # casts without the Rod: the Wand of Weirding's (and the Mimic's) are not the Rod's doing
+            plain = 1 + (1 + ('SBB_TREASURE_TREASURECHEST' in treasures)) * ('SBB_TREASURE_ELDERWAND' in treasures)
+            casts = Counter(spell for step in fight.steps[:1] for caster, spell, picked in step.casts
+                            if caster == player or (caster is None and picked != player))
+            board['forked_spells'] = [spell for spell, count in casts.items() if count > plain]
+    return data
+
+
 def skip_reason(fight: LoggedFight) -> str:
     data = fight.data
     if fight.result is None:
@@ -627,7 +663,7 @@ def replay_with_steps(fight: LoggedFight, data: dict = None, tries: int = 5):
                     steps=len(fight.steps), heroes={p.strip(): v['hero'] for p, v in fight.data.items()})
     if replay.reason:
         return replay, []
-    data = data if data is not None else fight.data
+    data = with_what_the_fight_showed(fight, data if data is not None else fight.data)
     best = None
     for seed in range(tries):
         try:

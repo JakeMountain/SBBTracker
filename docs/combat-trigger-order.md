@@ -35,9 +35,10 @@ Validator:   TO-007
 Simulator:   matches (SBBBattleSim#9: priorities 50 Robin Wood, 45 Helm, -5 Lightning Dragon)
 
 ### TO-020  Other start-of-brawl effects
-Rule:        Wand of Weirding casts a spell twice, three times with a Mimic. Helm of the Ugly Gosling ties are random.
+Rule:        Wand of Weirding casts a spell twice, three times with a Mimic. Forking Rod does the same for a spell
+             that costs 2 or less, discounts included (a dearer spell cast twice shows it was discounted). Helm of the Ugly Gosling ties are random.
 Applies to:  start of brawl
-Evidence:    played games (SBBBattleSim#10, #11); no validator
+Evidence:    played games (SBBBattleSim#10, #11; Forking Rod: an opponent's Lightning Bolt hit twice); no validator
 Confidence:  likely
 Validator:   none
 Simulator:   matches
@@ -78,7 +79,7 @@ Characters that die at the same moment (both fighters of an attack, the targets 
 4. The dead characters' Last Breaths (TO-001), each followed by what it summons (TO-003).
 
 Also, from SBBBattleSim#12 (143 death steps in the saved logs; no validator for these): Phoenix Feather, Charon and
-Coin of Charon come first; Mordred and Time Flies come after the Last Breaths; at equal priority watchers come before
+Coin of Charon come first; Mordred and Time Flies come after the Last Breaths (Good Boy's excepted, TO-022); at equal priority watchers come before
 Last Breaths; a dead character keeps the stats it died with. Last Breath order between characters: the first
 player's characters go first, and within one side the highest slot goes first. Both are *likely*: see below.
 
@@ -143,7 +144,16 @@ Confidence:  confirmed
 Validator:   TO-003
 Simulator:   matches
 
+### TO-022  Good Boy's Last Breath comes after Time Flies
+Rule:        When Good Boy's death brings a Time Flies out of the hand, it arrives first and gets Good Boy's buff.
+             (A Black Cat's Cat, by contrast, takes the slot before Time Flies comes out.)
+Evidence:    one played fight (round 12, 2026-12-09); no validator
+Confidence:  likely
+Validator:   none
+Simulator:   matches (with a Time Flies in hand, Good Boy's Last Breath has priority -25, after its -20)
+
 ### Still to settle
+- Where Good Boy's Last Breath falls among other Last Breaths when a Time Flies is in hand (the simulator: last).
 - **Order between Last Breaths of different sides.** SBBBattleSim#12 chose first player first, highest slot first
   within a side, from two logged cases. The validator now reads sides (TO-011): with Last Breaths on both sides in
   one step, the attacker's side played first in all but one step (5 of 6, one step being in two logs). The
