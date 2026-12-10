@@ -556,5 +556,134 @@
   "index": 15,
   "round": 16,
   "status": "clean"
+ },
+ "2026-12-09-b.log.gz#16": {
+  "file": "2026-12-09-b.log.gz",
+  "index": 16,
+  "round": 1,
+  "status": "clean"
+ },
+ "2026-12-09-b.log.gz#17": {
+  "file": "2026-12-09-b.log.gz",
+  "index": 17,
+  "round": 2,
+  "status": "clean"
+ },
+ "2026-12-09-b.log.gz#18": {
+  "file": "2026-12-09-b.log.gz",
+  "index": 18,
+  "round": 3,
+  "status": "clean"
+ },
+ "2026-12-09-b.log.gz#19": {
+  "file": "2026-12-09-b.log.gz",
+  "index": 19,
+  "round": 4,
+  "status": "clean"
+ },
+ "2026-12-09-b.log.gz#20": {
+  "file": "2026-12-09-b.log.gz",
+  "index": 20,
+  "round": 5,
+  "status": "clean"
+ },
+ "2026-12-09-b.log.gz#21": {
+  "file": "2026-12-09-b.log.gz",
+  "index": 21,
+  "round": 6,
+  "status": "clean"
+ },
+ "2026-12-09-b.log.gz#22": {
+  "file": "2026-12-09-b.log.gz",
+  "index": 22,
+  "round": 7,
+  "status": "clean"
+ },
+ "2026-12-09-b.log.gz#23": {
+  "file": "2026-12-09-b.log.gz",
+  "index": 23,
+  "round": 8,
+  "status": "diverged",
+  "step": 7,
+  "aspect": "stats",
+  "cards": [
+   "Dubly"
+  ]
+ },
+ "2026-12-09-b.log.gz#24": {
+  "file": "2026-12-09-b.log.gz",
+  "index": 24,
+  "round": 9,
+  "status": "clean"
+ },
+ "2026-12-09-b.log.gz#25": {
+  "file": "2026-12-09-b.log.gz",
+  "index": 25,
+  "round": 10,
+  "status": "diverged",
+  "step": 1,
+  "aspect": "stats",
+  "cards": [
+   "Time Flies"
+  ]
+ },
+ "2026-12-09-b.log.gz#26": {
+  "file": "2026-12-09-b.log.gz",
+  "index": 26,
+  "round": 11,
+  "status": "clean"
+ },
+ "2026-12-09-b.log.gz#27": {
+  "file": "2026-12-09-b.log.gz",
+  "index": 27,
+  "round": 12,
+  "status": "clean"
+ },
+ "2026-12-09-b.log.gz#28": {
+  "file": "2026-12-09-b.log.gz",
+  "index": 28,
+  "round": 13,
+  "status": "diverged",
+  "step": 0,
+  "aspect": "stats",
+  "cards": [
+   "Echowood",
+   "Time Flies"
+  ]
+ },
+ "2026-12-09-b.log.gz#29": {
+  "file": "2026-12-09-b.log.gz",
+  "index": 29,
+  "round": 14,
+  "status": "diverged",
+  "step": 8,
+  "aspect": "stats",
+  "cards": [
+   "Shoulder Faeries"
+  ]
+ },
+ "2026-12-09-b.log.gz#30": {
+  "file": "2026-12-09-b.log.gz",
+  "index": 30,
+  "round": 15,
+  "status": "clean"
+ },
+ "2026-12-09-b.log.gz#31": {
+  "file": "2026-12-09-b.log.gz",
+  "index": 31,
+  "round": 16,
+  "status": "diverged",
+  "step": 4,
+  "aspect": "stats",
+  "cards": [
+   "Shoulder Faeries"
+  ]
+ },
+ "2026-12-09-b.log.gz#32": {
+  "file": "2026-12-09-b.log.gz",
+  "index": 32,
+  "round": 17,
+  "status": "skipped",
+  "reason": "simulator error: SBBBSCrocException: "
  }
 }
