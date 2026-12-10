@@ -815,7 +815,7 @@ def assumed_cards(playerid, counts: Counter):
             stats = (4, 4) if golden else (2, 2)
             cards.append(Card(action_type=EVENT_CREATECARD, playerid=playerid, content_id=content_id, zone='Hand',
                               slot=str(len(cards)), cardattack=stats[0], cardhealth=stats[1], is_golden=golden,
-                              cost='4', subtypes=None, counter=-1, assumed=True))
+                              cost='4', subtypes=['Good', 'Animal'], counter=-1, assumed=True))
     return cards
 
 

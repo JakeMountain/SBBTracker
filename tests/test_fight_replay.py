@@ -199,6 +199,26 @@ class LogReaderTest(unittest.TestCase):
         self.assertEqual([key[1] for key, _ in reader.steps[0].hints], [6, 3])
 
 
+class WhatTheFightShowedTest(unittest.TestCase):
+    def shown(self, step, treasures=()):
+        fight = fr.LoggedFight('x', 0, 1, 'Me', {}, [step])
+        data = {player: {'treasures': list(treasures), 'hand': []} for player in ('Me', 'Them')}
+        return fr.with_what_the_fight_showed(fight, data)
+
+    def test_an_opponents_time_flies_is_put_in_their_hand(self):
+        data = self.shown(fr.Step(0, from_hand=[('Them', False), ('Me', False)]))
+        self.assertEqual([card['id'] for card in data['Them']['hand']], [fr.TIME_FLIES])
+        self.assertEqual(data['Me']['hand'], [])  # (mine is logged)
+
+    def test_a_dear_spell_cast_twice_marks_forking_rod(self):
+        twice = fr.Step(0, casts=[(None, 'SBB_SPELL_PIGOMORPH', 'Me')] * 2)
+        rod = ['SBB_TREASURE_COMPACTMIRROR']
+        self.assertEqual(self.shown(twice, rod)['Them']['forked_spells'], ['SBB_SPELL_PIGOMORPH'])
+        self.assertEqual(self.shown(twice, rod)['Me']['forked_spells'], [])
+        with_wand = rod + ['SBB_TREASURE_ELDERWAND']  # the Wand alone casts it twice
+        self.assertEqual(self.shown(twice, with_wand)['Them']['forked_spells'], [])
+
+
 class ScriptedRandomTest(unittest.TestCase):
     def test_unmatched_choices_fall_back_to_the_seed(self):
         recorder = fr._Recorder([])
