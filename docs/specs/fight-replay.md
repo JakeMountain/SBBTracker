@@ -125,8 +125,11 @@ differences are still outlined, but they aren't new findings.
   two lists); a beat only one side has stands alone, and the other panel shows its board as it was ("nothing here").
   That is what shows *where* in a step the simulator goes wrong: the game does Water Wraith's buff first, the
   simulator last; the Shoulder Faeries' buff gives 35/14 in the game and 16/14 in the simulator.
-- **Timeline:** a **big dot** per step (attack), a **small dot** per effect after it; clicking or dragging moves
-  through the fight.
+- **Timeline:** a row of **big dots**, the fight's start and then each attack; clicking or dragging moves along
+  it. The selected step opens a **column of small dots** above its dot, one per effect after the attack, the first
+  nearest; clicking one goes to it, and the one shown is labeled with what acted. A closed step with effects has a
+  short tick above its dot (longer for more effects). The bar is as tall as the fight's longest column, so it doesn't
+  jump while stepping; a column of more than six packs its dots closer.
   - The divergence is a red ◆, on the beat of the differing step where a difference that lasts to the step's end
     first shows (the culprit), and everything after it is hollow ○.
   - Side by side, an amber dot is a beat where the two sides differ only for the moment, or only one side has it:
@@ -138,8 +141,14 @@ differences are still outlined, but they aren't new findings.
   - "Step N of M · <the attack> · effect k/n: <what acted>";
   - a speed menu: 0.5×, 1× (an attack a second; an effect takes half that), 2×, 4×.
 - **Panels:** each panel's title says what its beat is ("IN THE GAME · Last Breath: Wombats in Disguise").
-- **Animation:** Play moves the boards on smoothly. The attack arrow is drawn and the stat badges fade in over about
-  300 ms; stepping by hand is instant. "Reduce motion" in Settings turns animation off.
+- **Animation:** Play moves the boards on smoothly; stepping by hand is instant. "Reduce motion" in Settings turns
+  animation off.
+  - **An attack** plays in two halves around the impact: a melee attacker glows and lunges along a curved, tapering
+    gold arrow; a ranged one ("Ranged!" in the log) recoils and its shot flies along a dashed arc. On impact a star
+    and a ring burst where it lands, the characters hit shake, and each one's damage pops up on its corner as a red
+    splat ("-16"). Deaths and stat badges come in after the impact; a badge that only repeats the damage isn't drawn.
+  - At rest the attacker stays a little forward, with its arrow, star and splats, so a still frame reads the same.
+  - An attack's animation takes up to 650 ms and an effect's 320 ms, shortened to fit faster speeds.
 - **Keys:**
   - ← / →: a beat;
   - Ctrl+← / Ctrl+→: an attack;

@@ -252,6 +252,31 @@ class BoardTest(unittest.TestCase):
         game, _ = frw.panel_states(self.detail, 14, True)
         self.assertIn('no step 14', game.message)
 
+    def test_an_attack_lands_then_shows_its_damage_and_deaths(self):
+        board = self.board(8)
+        nian = ('Me        ', 3, 'SBB_CHARACTER_NIAN,THESEATERROR')
+        self.assertEqual(board.hits(), {nian: 16, ('Player13  ', 6, 'SBB_CHARACTER_WOMBATSINDISGUISE'): 18})
+        self.assertFalse(board.state.side.ranged)
+        board.set_progress(0.3)  # (before the impact: the attacker lunges, nothing has died yet)
+        self.assertEqual(board.reveal(), 0.0)
+        self.assertGreater(abs(board.attacker_offset().y()), 40)
+        board.set_progress(1.0)  # (at rest: a little forward, everything shown)
+        self.assertEqual(board.reveal(), 1.0)
+        self.assertLess(abs(board.attacker_offset().y()), 40)
+        board.grab()
+        self.assertIn(nian, board._drawn)
+        effect = self.board(0)
+        self.assertIsNone(effect.attack_geometry())  # (the start: no attack drawn)
+
+    def test_a_ranged_attack_is_a_shot_from_where_it_stands(self):
+        detail = fr.detail_replay(fr.read_fights_text(TEXT)[8])
+        game, sim = frw.panel_states(detail, 2, True, 0)
+        self.assertTrue(game.side.ranged and sim.side.ranged)  # (Court Wizard: "Ranged!" in the log, a ranged attacker in the simulator)
+        board = ReplayBoard()
+        board.set_state(game)
+        board.set_progress(1.0)
+        self.assertLess(abs(board.attacker_offset().y()), 20)
+
     @unittest.skipUnless(HAVE_ART, 'the card art is not here (scripts/fetch-card-art.ps1)')
     def test_the_board_looks_as_it_did(self):
         """A pixel snapshot of fight 21 at step 8 (the game's panel), shrunk to 64 x 64 so fonts and anti-aliasing
@@ -392,6 +417,24 @@ class WindowTest(unittest.TestCase):
         marks = w.timeline.marks
         self.assertTrue(marks[w.timeline.current].for_now and not marks[w.timeline.current].big)
         self.assertIn('only in the game', marks[w.timeline.current].title)
+
+    def test_the_selected_attack_opens_a_column_of_its_effects(self):
+        w = self.window
+        w.open_text(TEXT, {}, first=DIVERGING)
+        bar = w.timeline
+        self.assertEqual(len(bar.steps), w.model.n_steps)  # (one big dot a step)
+        self.assertGreater(bar.height(), bar.ROW_H)  # (room for the longest column, kept while stepping)
+        w.model.set_step(8)
+        self.assertEqual(bar._open_step, 8)
+        column = bar.steps[8]
+        self.assertEqual([bar.marks[i].big for i in column], [True, False, False, False, False])
+        bar._set_open(1.0)
+        bar.resize(800, bar.height())
+        top = bar.point_of(column[-1])
+        self.assertLess(top.y(), bar.point_of(column[0]).y())  # (the effects go up from the attack)
+        self.assertEqual(bar.index_at(top.x(), top.y()), column[-1])  # (click one: go to it)
+        self.assertEqual(bar.index_at(bar.x_of_step(3), bar.base_y()), bar.steps[3][0])  # (another step: its attack)
+        self.assertIsNone(bar.point_of(bar.steps[7][1]) if len(bar.steps[7]) > 1 else None)  # (closed columns: hidden)
 
     def test_reduce_motion_turns_the_animation_off(self):
         w = self.window

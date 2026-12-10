@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QByteArray, QEasingCurve, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QFont, QIcon, QKeySequence, QPainter, QPen, QPixmap, QPolygonF, QShortcut
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel,
                                QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPlainTextEdit,
@@ -318,49 +318,108 @@ class Mark:
     title: str  # for the tooltip
     for_now: bool = False  # (side by side, before the simulator parts ways) the two boards differ here for a moment, or
     #                        only one side has this beat: they do the step's effects in another order
+    step: int = 0
 
 
 class TimelineBar(QWidget):
-    """The fight along a line, to click or drag through: a big dot for each step (an attack; the first is the fight's
-    start) and a small dot for each effect after it (a Last Breath, a slay, a spell...). Where the simulator parts
-    ways is a red diamond and what follows is hollow; an amber dot is a beat where the two sides differ only for the
-    moment (Mark.for_now). The last mark, the fight's end, is a square."""
+    """The fight as a row of big dots, the fight's start and then each attack, to click or drag along. The selected
+    step opens a column of small dots above it, one per effect after its attack (a Last Breath, a slay, a spell...),
+    the first nearest; a closed step with effects has a short tick instead. Where the simulator parts ways is a red
+    diamond (on its step, and in its column on the beat) and what follows is hollow; an amber dot is a beat where
+    the two sides differ only for the moment (Mark.for_now). The last step is a square."""
     step_requested = Signal(int)  # the index of a mark
 
     MARGIN = 18
-    SMALL_GAP = 0.5  # (the room before a small dot, a big dot's being 1)
+    ROW_H = 36  # (the row of big dots)
+    PITCH = 15  # (between the dots of a column)
+    MAX_ROWS = 6  # (a longer column packs its dots closer)
+    OPEN_MS = 180
 
     def __init__(self):
         super().__init__()
         self.marks, self.current, self.divergence = [], 0, None
-        self._offsets, self._total = [], 0.0
-        self.setFixedHeight(36)
+        self.steps = []  # [[mark index]] by step: its big mark, then its effects
+        self.rows = 0
+        self._open, self._open_step = 1.0, None
+        self.opening = QVariantAnimation(self)
+        self.opening.setDuration(self.OPEN_MS)
+        self.opening.setEasingCurve(QEasingCurve.OutCubic)
+        self.opening.valueChanged.connect(self._set_open)
+        self.setFixedHeight(self.ROW_H)
         self.setMouseTracking(True)
 
     @property
     def count(self):
         return len(self.marks)
 
-    def set_data(self, marks, current, divergence):
-        self.marks, self.current, self.divergence = list(marks), current, divergence
-        self._offsets = []
-        total = 0.0
-        for i, mark in enumerate(self.marks):
-            total += (1.0 if mark.big else self.SMALL_GAP) if i else 0.0
-            self._offsets.append(total)
-        self._total = total
+    def _set_open(self, value):
+        self._open = float(value)
         self.update()
 
-    def x_of(self, index):
-        span = max(1, self.width() - 2 * self.MARGIN)
-        if self.count <= 1 or not self._total:
-            return self.MARGIN + span / 2
-        return self.MARGIN + span * self._offsets[index] / self._total
+    def set_data(self, marks, current, divergence):
+        self.marks, self.current, self.divergence = list(marks), current, divergence
+        self.steps = []
+        for i, mark in enumerate(self.marks):
+            if mark.big or not self.steps:
+                self.steps.append([])
+            self.steps[-1].append(i)
+        self.rows = min(self.MAX_ROWS, max((len(column) - 1 for column in self.steps), default=0))
+        height = self.ROW_H + (self.rows * self.PITCH + 6 if self.rows else 0)
+        if self.height() != height:
+            self.setFixedHeight(height)  # (once per fight: the column's room is kept while stepping)
+        step = self.step_of(current)
+        if step != self._open_step:
+            self._open_step = step
+            self.opening.stop()
+            if settings.get(settings.reduce_motion) or not self.isVisible():
+                self._set_open(1.0)
+            else:
+                self.opening.setStartValue(0.0)
+                self.opening.setEndValue(1.0)
+                self.opening.start()
+        self.update()
 
-    def index_at(self, x):
-        if self.count <= 1:
+    def step_of(self, index):
+        return next((n for n, column in enumerate(self.steps) if index in column), None)
+
+    # --- where things are ---
+
+    def base_y(self):
+        return self.height() - self.ROW_H / 2
+
+    def x_of_step(self, step):
+        span = max(1, self.width() - 2 * self.MARGIN)
+        return self.MARGIN + (span * step / (len(self.steps) - 1) if len(self.steps) > 1 else span / 2)
+
+    def pitch(self, step):
+        effects = len(self.steps[step]) - 1
+        return min(self.PITCH, self.rows * self.PITCH / effects) if effects else self.PITCH
+
+    def point_of(self, index):
+        """Where a mark is drawn: its step's dot, or its place in the open column (None for a closed column's)."""
+        step = self.step_of(index)
+        if step is None:
+            return None
+        row = self.steps[step].index(index)
+        if row and step != self._open_step:
+            return None
+        return QPointF(self.x_of_step(step), self.base_y() - row * self.pitch(step) * self._open)
+
+    def x_of(self, index):
+        step = self.step_of(index)
+        return self.x_of_step(step) if step is not None else self.MARGIN
+
+    def index_at(self, x, y=None):
+        if not self.steps:
             return 0
-        return min(range(self.count), key=lambda i: abs(self.x_of(i) - x))
+        step = min(range(len(self.steps)), key=lambda n: abs(self.x_of_step(n) - x))
+        column = self.steps[step]
+        if y is not None and step == self._open_step and len(column) > 1 and abs(self.x_of_step(step) - x) < 16:
+            row = round((self.base_y() - y) / self.pitch(step))
+            return column[max(0, min(row, len(column) - 1))]
+        return column[0]
+
+    # --- drawing ---
 
     def paintEvent(self, event):
         if not self.count:
@@ -368,41 +427,89 @@ class TimelineBar(QWidget):
         painter = QPainter(self)
         try:
             painter.setRenderHint(QPainter.Antialiasing)
-            y = self.height() / 2
-            painter.setPen(QPen(QColor("#546e7a"), 2))
-            painter.drawLine(int(self.x_of(0)), int(y), int(self.x_of(self.count - 1)), int(y))
-            grey, amber = QColor("#9e9e9e"), QColor("#ffb300")
-            for i, mark in enumerate(self.marks):
-                x = self.x_of(i)
-                r = 5 if mark.big else 3
-                after = self.divergence is not None and i > self.divergence
-                if i == self.divergence:
-                    d = 9 if mark.big else 6
-                    painter.setPen(Qt.NoPen)
-                    painter.setBrush(DIFFERENT)
-                    painter.drawPolygon(QPolygonF([QPointF(x, y - d), QPointF(x + d, y), QPointF(x, y + d),
-                                                   QPointF(x - d, y)]))
+            y = self.base_y()
+            grey, amber, line = QColor("#9e9e9e"), QColor("#ffb300"), QColor("#546e7a")
+            painter.setPen(QPen(line, 2))
+            painter.drawLine(QPointF(self.x_of_step(0), y), QPointF(self.x_of_step(len(self.steps) - 1), y))
+            parted = self.step_of(self.divergence) if self.divergence is not None else None
+            for step, column in enumerate(self.steps):
+                x = self.x_of_step(step)
+                big = self.marks[column[0]]
+                effects = [self.marks[i] for i in column[1:]]
+                after = parted is not None and step > parted
+                if effects and step != self._open_step:  # (a closed column: a tick, as long as it has effects)
+                    color = DIFFERENT if step == parted else amber if any(m.for_now for m in effects) and not after \
+                        else grey
+                    painter.setPen(QPen(color, 2, Qt.SolidLine, Qt.RoundCap))
+                    painter.drawLine(QPointF(x, y - 8), QPointF(x, y - 9 - 3 * min(len(effects), 4)))
+                if step == parted:
+                    self._diamond(painter, x, y, 9)
                     continue
-                color = amber if mark.for_now and not after else grey
-                painter.setPen(QPen(color, 2 if mark.big else 1.5))
+                color = amber if big.for_now and not after else grey
+                painter.setPen(QPen(color, 2))
                 painter.setBrush(Qt.NoBrush if after else color)
-                if i == self.count - 1 and i > 0:
-                    painter.drawRect(QRectF(x - r, y - r, 2 * r, 2 * r))
+                rect = QRectF(x - 5, y - 5, 10, 10)
+                if step == len(self.steps) - 1 and step > 0:
+                    painter.drawRect(rect)
                 else:
-                    painter.drawEllipse(QRectF(x - r, y - r, 2 * r, 2 * r))
-            if 0 <= self.current < self.count:
-                ring = 9 if self.marks[self.current].big else 6
-                painter.setPen(QPen(QColor(primary_color), 3 if self.marks[self.current].big else 2.5))
+                    painter.drawEllipse(rect)
+            if self._open_step is not None:
+                self._draw_column(painter, self._open_step, parted)
+            point = self.point_of(self.current)
+            if point is not None:
+                big = self.marks[self.current].big
+                ring = 9 if big else 6
+                painter.setPen(QPen(QColor(primary_color), 3 if big else 2.5))
                 painter.setBrush(Qt.NoBrush)
-                painter.drawEllipse(QRectF(self.x_of(self.current) - ring, y - ring, 2 * ring, 2 * ring))
+                painter.drawEllipse(QRectF(point.x() - ring, point.y() - ring, 2 * ring, 2 * ring))
         finally:
             painter.end()
 
+    def _diamond(self, painter, x, y, d):
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(DIFFERENT)
+        painter.drawPolygon(QPolygonF([QPointF(x, y - d), QPointF(x + d, y), QPointF(x, y + d), QPointF(x - d, y)]))
+
+    def _draw_column(self, painter, step, parted):
+        column = self.steps[step]
+        if len(column) < 2:
+            return
+        x, y = self.x_of_step(step), self.base_y()
+        top = self.point_of(column[-1]).y()
+        painter.setPen(QPen(QColor(84, 110, 122, int(255 * self._open)), 2))
+        painter.drawLine(QPointF(x, y - 6), QPointF(x, top))
+        grey, amber = QColor("#b0bec5"), QColor("#ffb300")
+        for i in column[1:]:
+            point, mark = self.point_of(i), self.marks[i]
+            after = self.divergence is not None and i > self.divergence
+            if i == self.divergence:
+                self._diamond(painter, point.x(), point.y(), 6)
+                continue
+            color = QColor(amber if mark.for_now and not after else grey)
+            color.setAlphaF(self._open)
+            painter.setPen(QPen(color, 1.5))
+            painter.setBrush(Qt.NoBrush if after else color)
+            painter.drawEllipse(QRectF(point.x() - 3.5, point.y() - 3.5, 7, 7))
+        if not self.marks[self.current].big and self.current in column and self._open > 0.6:
+            point = self.point_of(self.current)
+            text = self.marks[self.current].title.split(' · ', 1)[-1]
+            font = QFont(self.font())
+            font.setPixelSize(11)
+            painter.setFont(font)
+            width = painter.fontMetrics().horizontalAdvance(text) + 8
+            left = point.x() + 12 if point.x() + 12 + width < self.width() else point.x() - 12 - width
+            label = QRectF(left, point.y() - 9, width, 18)
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(38, 50, 56, 220))
+            painter.drawRoundedRect(label, 5, 5)
+            painter.setPen(QColor("#eceff1"))
+            painter.drawText(label, Qt.AlignCenter, text)
+
     def mousePressEvent(self, event):
-        self.step_requested.emit(self.index_at(event.position().x()))
+        self.step_requested.emit(self.index_at(event.position().x(), event.position().y()))
 
     def mouseMoveEvent(self, event):
-        index = self.index_at(event.position().x())
+        index = self.index_at(event.position().x(), event.position().y())
         if event.buttons() & Qt.LeftButton:
             self.step_requested.emit(index)
         if 0 <= index < self.count:
@@ -423,7 +530,7 @@ def timeline_marks(detail: fr.DetailedReplay, positions: list, side_by_side: boo
         for_now = side_by_side and (bool(detail.for_now(step, beat)) or one_sided)
         if one_sided:
             title += "  (" + (tr("only in the game") if current.sim.beat is None else tr("only in the simulator")) + ")"
-        marks.append(Mark(beat == 0, title, for_now))
+        marks.append(Mark(beat == 0, title, for_now, step))
     return marks
 
 
@@ -1021,12 +1128,13 @@ class FightReplayWindow(QMainWindow):
         step, beat, side_by_side = m.step, m.beat, m.view_mode == VIEW_SIDE
         animate, self._animate_next = self._animate_next and not settings.get(settings.reduce_motion), False
         game, sim = panel_states(detail, step, side_by_side, beat)
+        duration = self.animation_time(attack=beat == 0 and step > 0)
         self.board_game.set_state(game)
-        self.board_game.play_in(animate)
+        self.board_game.play_in(animate, duration)
         self.board_sim.setVisible(side_by_side)
         if sim is not None:
             self.board_sim.set_state(sim)
-            self.board_sim.play_in(animate)
+            self.board_sim.play_in(animate, duration)
         self.real_button.setChecked(not side_by_side)
         self.side_button.setChecked(side_by_side)
         self.rerun_button.setVisible(m.shared is not None)
@@ -1131,6 +1239,12 @@ class FightReplayWindow(QMainWindow):
             self.timer.start(self.interval())
 
     EFFECT_TIME = 0.5  # (an effect's beat plays in half the time of an attack's)
+
+    def animation_time(self, attack: bool) -> int:
+        """How long a beat's animation runs: an attack's lunge and impact take longer than an effect, and both fit in
+        the time the speed leaves before the next beat."""
+        beat_time = 1000 / self.speed.currentData() * (1 if attack else self.EFFECT_TIME)
+        return int(min(650 if attack else 320, 0.8 * beat_time))
 
     def interval(self) -> int:
         """How long until the next beat: an attack's is the speed's whole second, an effect's half of it."""
