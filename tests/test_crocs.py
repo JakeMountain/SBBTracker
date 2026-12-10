@@ -138,6 +138,47 @@ class YourCrocTest(unittest.TestCase):
                        *fight([create('CaptainCroc', 'f0000001', 'Char', 3, '20/20', flags='G')])])
         self.assertEqual(crocs(boards(updates)[0]), {'3': [('WickedWitchoftheEast', 208, 52, True)]})
 
+    def test_croc_bait_cast_twice_swallows_the_croc_it_made(self):
+        # Wand of Weirding casts a bought spell twice; the log shows only the first cast. The second Croc Bait shows
+        # as the new Croc removed and another made in its place: a Croc holding a Croc holding the Witch.
+        updates = run([SHOP, MY_WITCH, *cast_croc_bait(WITCH, '0000c001', 3),
+                       "[RECV] @0 [ActionRemoveCard] CaptainCroc<0000c001>",
+                       create('CaptainCroc', '0000c002', 'Char', 3, '10/10', flags='M'),
+                       *fight([create('CaptainCroc', 'f0000001', 'Char', 3, '10/10')])])
+        board = boards(updates)[0]
+        self.assertEqual(crocs(board), {'3': [('CaptainCroc', 10, 10, False)]})
+        inner = sim_input.to_sim_input(board)[ME]['characters'][0]['swallowed'][0]
+        self.assertEqual([(c['id'], c['attack'], c['health']) for c in inner['swallowed']],
+                         [('SBB_CHARACTER_WICKEDWITCHOFTHEWEST', 208, 52)])
+
+    def test_a_croc_removed_later_is_not_swallowed(self):
+        # (selling the Croc after the cast is no second cast: the next card made holds nothing of it)
+        updates = run([SHOP, MY_WITCH, *cast_croc_bait(WITCH, '0000c001', 3),
+                       "[RECV] @0 [ActionCastSpell] FreeRoll<0000d001> --> NONE<00000000>",
+                       "[RECV] @0 [ActionRemoveCard] CaptainCroc<0000c001>",
+                       create('CaptainCroc', '0000c002', 'Char', 3, '10/10', flags='M'),
+                       *fight([create('CaptainCroc', 'f0000001', 'Char', 3, '10/10')])])
+        self.assertEqual(crocs(boards(updates)[0]), {'3': None})
+
+    def test_a_plain_copy_of_a_croc_holds_nothing(self):
+        # Evil Twin: "Create a plain copy of a Good character". Cast twice (Wand of Weirding), it makes two.
+        updates = run([SHOP, MY_WITCH, *cast_croc_bait(WITCH, '0000c001', 3),
+                       "[RECV] @0 [ActionCastSpell] EvilTwin<0000b003> --> CaptainCroc<0000c001>",
+                       create('CaptainCroc', '0000c002', 'Hand', 0, '10/10'),
+                       create('CaptainCroc', '0000c003', 'Hand', 1, '10/10'),
+                       "[RECV] @0 [ActionMoveCard] CaptainCroc<0000c003> --> Char[4]",
+                       *fight([create('CaptainCroc', 'f0000001', 'Char', 3, '10/10'),
+                               create('CaptainCroc', 'f0000002', 'Char', 4, '10/10')])])
+        # (the one left in the hand, slot 0, holds nothing too)
+        self.assertEqual(crocs(boards(updates)[0]), {'3': [('WickedWitchoftheEast', 208, 52, True)], '4': [], '0': []})
+
+    def test_a_croc_in_your_hand_is_followed_too(self):
+        # (a card summons from the hand: Time Flies, Mordred)
+        updates = run([SHOP, MY_WITCH, *cast_croc_bait(WITCH, '0000c001', 3),
+                       "[RECV] @0 [ActionMoveCard] CaptainCroc<0000c001> --> Hand[2]",
+                       *fight([create('CaptainCroc', 'f0000001', 'Hand', 2, '10/10')])])
+        self.assertEqual(crocs(boards(updates)[0]), {'2': [('WickedWitchoftheEast', 208, 52, True)]})
+
     def test_a_croc_made_before_the_tracker_was_watching_is_learned_when_it_comes_out(self):
         first = fight([create('CaptainCroc', 'f0000001', 'Char', 3, '10/10')],
                       events=pop('CaptainCroc<f0000001>',
@@ -205,6 +246,57 @@ class PlayedFightTest(unittest.TestCase):
         self.assertEqual(held, [{'3': [('WickedWitchoftheEast', 208, 52, True)]}])
 
 
+class RecordedGameTest(unittest.TestCase):
+    """
+    The game of 2026-12-06 23:22 (the game's record file: record_4ec9dc53, read with the record layout of
+    docs/data-sources.md section 2), its Crocs as the text log shows them, with the record's uids. Wand of Weirding
+    came in between the first triple and the next Croc Bait.
+    """
+
+    def test_two_golden_crocs_one_made_of_crocs_holding_crocs(self):
+        def bait(name, uid, slot, croc, twice=None):
+            lines = [create(name, uid, 'Char', slot, '30/30', flags='M'),
+                     *cast_croc_bait(f'{name}<{uid}>', croc, slot)]
+            if twice:  # (Wand of Weirding: the second cast swallows the Croc the first made)
+                lines += [f"[RECV] @0 [ActionRemoveCard] CaptainCroc<{croc}>",
+                          create('CaptainCroc', twice, 'Char', slot, '10/10', flags='M')]
+            return lines
+
+        def triple(crocs, golden, slot):
+            return [fx('FX_TRIPLECARDS_START', f'CaptainCroc<{crocs[0]}>', *[f'CaptainCroc<{c}>' for c in crocs]),
+                    *[f"[RECV] @0 [ActionRemoveCard] CaptainCroc<{c}>" for c in crocs],
+                    create('CaptainCroc', golden, 'Char', slot, '20/20', flags='MG')]
+
+        lines = [SHOP,
+                 *bait('ScionoftheStorm', 'ee0cadac', 2, '6263ca33'),
+                 *bait('MonsterBook', '05222928', 3, '38cad386'),
+                 *bait('TheGreatPumpkin', '55f0e776', 1, '33b4b3a7'),
+                 *triple(['6263ca33', '38cad386', '33b4b3a7'], '26efbc40', 2),
+                 "[RECV] @0 [ActionMoveCard] CaptainCroc<26efbc40> --> Char[6]",
+                 *bait('ScionoftheStorm', '2e3ad995', 1, '69c03bc5', twice='aab203a6'),
+                 *bait('TheGreatPumpkin', '5e765cb0', 3, '0032892e', twice='e4384d51'),
+                 "[RECV] @0 [ActionCastSpell] EvilTwin<c6368e5d> --> CaptainCroc<26efbc40>",
+                 create('CaptainCroc', 'e6069621', 'Hand', 1, '10/10'),
+                 create('CaptainCroc', '1839de2a', 'Hand', 2, '10/10'),
+                 *triple(['aab203a6', 'e4384d51', 'e6069621'], 'b17cf01d', 5),
+                 "[RECV] @0 [ActionMoveCard] CaptainCroc<1839de2a> --> Char[3]",
+                 *fight([create('CaptainCroc', '35411cbc', 'Char', 3, '10/10'),
+                         create('CaptainCroc', '3c6e93b1', 'Char', 5, '74/26', flags='G'),
+                         create('CaptainCroc', 'beebf6cc', 'Char', 6, '81/47', flags='G')])]
+        board = boards(run(lines))[0]
+        names = {slot: None if held is None else [name for name, *_ in held] for slot, held in crocs(board).items()}
+        # In the fight, slot 6 gave Scion, Monster Book, Great Pumpkin; slot 5 two Crocs, which gave the Scion and
+        # the Great Pumpkin; slot 3 (Evil Twin's copy) nothing.
+        self.assertEqual(names, {'6': ['ScionoftheStorm', 'MonsterBook', 'TheGreatPumpkin'],
+                                 '5': ['CaptainCroc', 'CaptainCroc'], '3': []})
+        golden = next(card for card in board[ME] if card.content_id == 'CaptainCroc' and card.slot == '5')
+        self.assertEqual([inner.swallowed[0].content_id for inner in golden.swallowed],
+                         ['ScionoftheStorm', 'TheGreatPumpkin'])
+        # (and the fight can be simulated: no Croc is unknown)
+        from sbbbattlesim.simulate import simulate_brawl
+        self.assertEqual(len(simulate_brawl(sim_input.to_sim_input(board), 2)), 2)
+
+
 class NotesTest(unittest.TestCase):
     def test_the_stats_panel_says_what_your_croc_holds(self):
         from sbbtracker.windows import main_windows as mw
@@ -213,6 +305,15 @@ class NotesTest(unittest.TestCase):
                                                                      'swallowed': [witch]}]}}
         notes = mw.hand_notes({ME: []}, from_stated, ME)
         self.assertEqual(notes, {'In your Captain Croc': 'Golden Wicked Witch of the East 208/52'})
+
+    def test_a_croc_inside_a_croc_says_what_that_one_holds(self):
+        from sbbtracker.windows import main_windows as mw
+        witch = {'id': 'SBB_CHARACTER_WICKEDWITCHOFTHEWEST', 'attack': 208, 'health': 52, 'golden': True}
+        inner = {'id': 'SBB_CHARACTER_CAPTAINCROC', 'attack': 10, 'health': 10, 'golden': False, 'swallowed': [witch]}
+        from_stated = {ME: {'hero': 'H', 'hand': [], 'characters': [{'id': 'SBB_CHARACTER_CAPTAINCROC',
+                                                                     'swallowed': [inner]}]}}
+        self.assertEqual(mw.hand_notes({ME: []}, from_stated, ME),
+                         {'In your Captain Croc': 'Captain Croc 10/10 (Golden Wicked Witch of the East 208/52)'})
 
 
 if __name__ == '__main__':

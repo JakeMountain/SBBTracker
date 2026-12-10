@@ -879,6 +879,7 @@ def assumed_cards(playerid, hand):
 
 CROC = 'CaptainCroc'  # (the log's names)
 CROC_BAIT = 'CrocBait'
+EVIL_TWIN = 'EvilTwin'
 FX_LAST_BREATH = 'FX_GENERIC_LASTBREATH'
 FX_CROC_SUMMON = 'FX_UNIQUE_CAPTAINCROC_SUMMON'
 FX_TRIPLE = 'FX_TRIPLECARDS_START'
@@ -906,7 +907,10 @@ class Crocs:
       were while it is inside: the played Croc gave back a golden 208/52 Witch swallowed at 208/52; what auras gave
       it, its own included, is worked out again when it comes out: TO-035). Three Crocs combined (FX_TRIPLECARDS_START names them) or one
       upgraded (Knighthood, Hand of Midas: an ActionTransformCard and a new card) hold all that theirs held, in that
-      order. A fight board's cards are copies with new uids, so your Croc there is matched by its slot.
+      order. A spell cast twice (Wand of Weirding, Forking Rod) logs only the first cast: Croc Bait's second one
+      shows as the new Croc removed and another made in its place, which holds that Croc (and so what it holds).
+      A copy of a Croc (Evil Twin's "plain copy") holds nothing. A fight board's cards are copies with new uids, so
+      your Croc there is matched by its place: its slot, or its place in your hand (a card can summon from there).
     - When a Croc dies its summons are logged: FX_GENERIC_LASTBREATH on the Croc, then each character with its own
       stats (as for any summon: the board's auras come as updates after it) and FX_UNIQUE_CAPTAINCROC_SUMMON. That
       shows what an opponent's Croc held, and one of yours the tracker didn't see made (it was started mid-game).
@@ -925,8 +929,10 @@ class Crocs:
         self.spells_cast = 0  # your ActionCastSpell lines this game (a few spells a game have none: only a
         # difference between two counts is exact)
         self.held = {}  # uid of one of your Crocs -> the Cards it holds, in the order swallowed
-        self.slot = {}  # uid of one of your Crocs -> its board slot, or None while it is off the board
+        self.place = {}  # uid of one of your Crocs -> (zone, slot) on the board or in the hand, or None
         self.pending = None  # what the next Croc of yours is made with (a cast, a triple, an upgrade)
+        self.casting = None  # the last spell you cast, until the next one or a triple: what its repeats do
+        self.bait_croc = None  # the uid of the Croc the Croc Bait being cast made last
         self.fight = None  # fight uid -> _FightCroc, while a fight is on
         self.created = {}  # fight uid -> the card's CreateCard line, during the fight
         self.last_breath = None  # the uid of the character whose Last Breath played last, during the fight
@@ -945,12 +951,18 @@ class Crocs:
                 pending, self.pending = self.pending, None  # (whatever the next card is: a Shard of the Ice
                 if action.content_id == CROC and pending is not _UNKNOWN:  # Queen turns a Croc into another card)
                     self.held[uid] = pending
+                if action.content_id == CROC and self.casting == CROC_BAIT:
+                    self.bait_croc = uid
+            elif action.task == TASK_GETROUNDGATHER and action.content_id == CROC and self.casting == EVIL_TWIN:
+                self.held[uid] = []  # (a plain copy: nothing in it)
             self.cards[uid] = action
             if action.content_id == CROC:
-                self.slot[uid] = action.slot if action.zone == 'Char' else None
+                self.place[uid] = self._place(action)
         elif isinstance(action, CardMove):
-            if action.card_uid in self.slot:
-                self.slot[action.card_uid] = action.slot if action.zone == 'Char' else None
+            if action.card_uid in self.place:
+                self.place[action.card_uid] = self._place(action)
+            if action.task == TASK_REMOVECARD and action.card_uid == self.bait_croc and self.casting == CROC_BAIT:
+                self.pending = self._swallowing(action.card_uid)  # (Croc Bait cast again swallows the Croc it made)
         elif isinstance(action, CardEffect):
             self._effect(action)
         return None
@@ -958,24 +970,36 @@ class Crocs:
     def _effect(self, effect):
         if effect.action_type == EVENT_CASTSPELL:
             self.spells_cast += 1
+            self.casting, self.bait_croc = (effect.source[0] if effect.source else None), None
         if effect.action_type == EVENT_CASTSPELL and effect.source and effect.source[0] == CROC_BAIT:
-            uid = effect.targets[0][1] if effect.targets else None
-            target = self.cards.get(uid)
-            if target is not None and target.content_id == CROC:  # (a Croc swallowed: it keeps what it holds)
-                held = self.held.get(uid)
-                target = copy.copy(target)
-                target.swallowed = None if held is None else self._placed(held, target)
-                if held is None:
-                    target = None
-            if target is not None:
-                target = copy.copy(target)
-                target.spells_cast = self.spells_cast - 1  # (before this cast)
-            self.pending = [target] if target is not None else _UNKNOWN
+            self.pending = self._swallowing(effect.targets[0][1] if effect.targets else None)
         elif effect.action_type == EVENT_TRANSFORMCARD and effect.source and effect.source[0] == CROC:
             self.pending = self.held.get(effect.source[1], _UNKNOWN)
-        elif effect.fx == FX_TRIPLE and any(name == CROC for name, _ in effect.targets):
-            held = [self.held.get(uid) for _, uid in effect.targets]
-            self.pending = _UNKNOWN if None in held else [card for cards in held for card in cards]
+        elif effect.fx == FX_TRIPLE:
+            self.casting = None
+            if any(name == CROC for name, _ in effect.targets):
+                held = [self.held.get(uid) for _, uid in effect.targets]
+                self.pending = _UNKNOWN if None in held else [card for cards in held for card in cards]
+
+    @staticmethod
+    def _place(card):
+        return (card.zone, card.slot) if card.zone in ('Char', 'Hand') else None
+
+    def _swallowing(self, uid):
+        """What a Croc made by swallowing your character `uid` holds: [that card] with the spells cast before this
+        cast, or _UNKNOWN. A Croc swallowed keeps what it holds."""
+        target = self.cards.get(uid)
+        if target is not None and target.content_id == CROC:
+            held = self.held.get(uid)
+            if held is None:
+                return _UNKNOWN
+            target = copy.copy(target)
+            target.swallowed = self._placed(held, target)
+        if target is None:
+            return _UNKNOWN
+        target = copy.copy(target)
+        target.spells_cast = self.spells_cast - 1  # (before this cast)
+        return [target]
 
     # -- a fight -------------------------------------------------------------------------------------------------
 
@@ -1002,13 +1026,14 @@ class Crocs:
     def start_fight(self, brawldt):
         """Give each Croc on the fight's boards what it holds, when that is known, and watch the fight for the rest."""
         self.fight, self.created, self.last_breath = {}, {}, None
+        self.casting = self.bait_croc = None
         for playerid, board in brawldt.items():
-            for card in board:
-                if card.zone != 'Char' or card.content_id != CROC:
+            for card in board:  # (a Croc in the hand counts too: a card can summon from there)
+                if card.zone not in ('Char', 'Hand') or card.content_id != CROC:
                     continue
                 mine = None
                 if card.current_player:
-                    mine = next((uid for uid, slot in self.slot.items() if slot == card.slot), None)
+                    mine = next((uid for uid, place in self.place.items() if place == self._place(card)), None)
                 held = self.held.get(mine)
                 if held is not None:
                     card.swallowed = self._placed(held, card)

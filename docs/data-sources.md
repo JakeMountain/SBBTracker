@@ -189,9 +189,12 @@ fight through the simulator. What it relies on, checked on 0.74.16 logs:
 - **Opponents' hands and shops.** Opponents' cards appear only on their fight boards. The tracker infers part of a
   hand from what a fight reveals, for example a Time Flies summoned from the hand (`RevealedHands`).
 - **What a Captain Croc holds.** A fight board shows only the Croc. `log_parser.Crocs` follows your Crocs from the
-  Croc Bait cast (and through triples and upgrades), matches them to the fight board by slot, and learns any Croc,
+  Croc Bait cast (and through triples and upgrades), matches them to the fight board by slot or hand place, and
+  learns any Croc,
   an opponent's included, from what its Last Breath summons. A fight with a Croc whose contents are unknown has no
-  odds; once every such Croc has come out, the odds are worked out again (hindsight).
+  odds; once every such Croc has come out, the odds are worked out again (hindsight). **A spell cast twice** (Wand of
+  Weirding, Forking Rod) logs one `ActionCastSpell`: the second cast shows only in what it does (Croc Bait: the
+  Croc it made removed and another made; Evil Twin: a second copy).
 - **Your own hand on the fight board.** The fight boards never include a hand. `HandTracker` follows your hand
   through the shop phase and adds it.
 - **Your own hero at fight start.** The revived client re-creates every card at fight start except the local
@@ -249,6 +252,19 @@ if every field is in range, its strings are well formed and another action (or t
 | 0x01 | `ActionConnectionInfo` | strings SessionId, BuildId (`0.74.16\|Atlantis`), ServerIP, CardDatabaseVersion. The old struct in this repo didn't have the last one. On the original servers SessionId was a GUID with dashes and BuildId another GUID |
 | 0x02 | `ActionAddPlayer` | a player block |
 | 0x13 | `ActionEnterResultsPhase` | your player block, then int32s unknown (0), Placement, Dust, Rank (the MMR change, signed), Crowns, WinOfDay, unknown (0), then your final board (an int32 count and cards), not read |
+
+Some fight and shop actions were decoded by hand to read golden Croc fights from records (December 2026, against the
+text log of the same game). The reader doesn't use them. A text log's `Name<uid>` is the first 4 bytes of the card's
+GUID read as a little-endian number.
+
+| Id | Action | Layout |
+|---|---|---|
+| 0x0b | `ActionCreateCard` | GUID, int32 template id, 8 bytes whose last is the zone (1 Char, 2 Spell, 3 Treasure, 5 Hand, 6 Shop), int32s slot, cost, attack, health, then more, including the owner's account id string |
+| 0x0c | `ActionRemoveCard` | GUID |
+| 0x0d | `ActionMoveCard` | GUID, then the new place |
+| 0x0e | `ActionCastSpell` | the spell's GUID, the target's GUID (all zeros for none) |
+| 0x17 | `ActionPlayFX` | source GUID, the fx name (string), a byte, an int32 count of targets, their GUIDs |
+| 0x1b | `ActionDeath` | GUID |
 
 A **player block** is int32s Health, Gold, XP, NextLevelXP, Level, Place, Wins, Treasures; an int16 alignment (0x7FFF
 for none, 0x0C seen for Evil); the account id (32 hex digits, or `bot-N`) and the display name, as strings; a byte 1;

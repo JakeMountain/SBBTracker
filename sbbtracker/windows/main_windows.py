@@ -171,13 +171,21 @@ def hand_notes(board, from_stated, playerid) -> dict:
     for player_id, data in from_stated.items():
         if player_id != playerid and data.get('hero') == 'SBB_HERO_MORDRED' and not data.get('hand'):
             notes[tr("Mordred's hand")] = tr("unknown")
-    held = [inside for char in from_stated.get(playerid, {}).get('characters', ())
+    mine = from_stated.get(playerid, {})
+    held = [inside for char in [*mine.get('characters', ()), *(c for c in mine.get('hand', ()) if isinstance(c, dict))]
             for inside in char.get('swallowed') or ()]
     if held:
-        notes[tr("In your Captain Croc")] = ", ".join(
-            ("Golden " if inside['golden'] else "") + asset_utils.name_of_id(inside['id'])
-            + f" {inside['attack']}/{inside['health']}" for inside in held)
+        notes[tr("In your Captain Croc")] = ", ".join(_held_text(inside) for inside in held)
     return notes
+
+
+def _held_text(inside: dict) -> str:
+    """'Golden Wicked Witch of the East 208/52'; a Croc inside a Croc says what that one holds."""
+    text = (("Golden " if inside['golden'] else "") + asset_utils.name_of_id(inside['id'])
+            + f" {inside['attack']}/{inside['health']}")
+    if inside.get('swallowed'):
+        text += " (" + ", ".join(_held_text(deeper) for deeper in inside['swallowed']) + ")"
+    return text
 
 
 # What the re-run after a fight learned, by kind (log_parser.LogState.hindsight)
