@@ -126,15 +126,15 @@ Counts are from one 5-game, 25 MB log.
 | `ActionAttack` | per attack | `Attacker<uid> --> Melee!0 --> Defender<uid>` (`Ranged!0` for ranged) | Fight replay only |
 | `ActionDealDamage` | per hit | `Source<uid> --> N --> Target<uid>`. Damage from a treasure is credited to its owner's hero | Fight replay only |
 | `ActionDeath` | per death | `Name<uid>` | Fight replay only |
-| `ActionCastSpell` | | `Spell<uid> --> Target<uid>` or `NONE<00000000>`. Seen in the shop; spells in a fight show as `PlayFX` | Fight replay only |
-| `ActionTransformCard` | | `Name<uid>`. Seen in the shop (triples, Lonely Prince); in a fight a transform is a `RemoveCard` and a `CreateCard` | Not read |
+| `ActionCastSpell` | | `Spell<uid> --> Target<uid>` or `NONE<00000000>`. Seen in the shop; spells in a fight show as `PlayFX` | Fight replay; Croc Bait's target (what your Captain Croc holds) |
+| `ActionTransformCard` | | `Name<uid>`. Seen in the shop (triples, Lonely Prince); in a fight a transform is a `RemoveCard` and a `CreateCard` | An upgraded Captain Croc keeps what it holds |
 | `ActionBrawlComplete` | 1/fight, the last one included | `Winner<x> --> damage --> Loser<U>`, or `<?> --> Draw:0 --> <?>` | The fight's result (`JOB_FIGHTRESULT`), saved with the fight since 4.21; also revealed-hand bookkeeping |
 | `ActionEnterResultsPhase` | 1/game | Your final block plus `Placement:`, `Rank:` (MMR change), `Dust:`, `Crowns:`, `WinOfDay:`, and your **final board** in `{…}` | End of game: placement and MMR |
 | `ActionModifyGold` | | `Mountain23<U> $-2` | Marks the end of the post-fight player updates |
 | `ActionUpdateTurnTimer` | | `Enabled:True Sec:36 TimeStamp:…` | Re-arms player updates |
 | `ActionModifyXP`, `ActionModifyLevel`, `ActionModifyNextLevelXP` | | Per-player XP and level changes | Ignored. The player blocks carry the totals |
 | `ActionPresentDiscover` | | Treasure or card choices, shown as `UNKNOWN<uid>` | Ignored. They are hidden in the log |
-| `ActionPlayFX` | | `FX_NAME Source<uid> --> Target<uid>[,Target<uid>…]`: an effect's animation, from the card that did it | Fight replay only |
+| `ActionPlayFX` | | `FX_NAME Source<uid> --> Target<uid>[,Target<uid>…]`: an effect's animation, from the card that did it | Fight replay; `FX_TRIPLECARDS_START` (the three uids merged), `FX_GENERIC_LASTBREATH` and `FX_UNIQUE_CAPTAINCROC_SUMMON` for Captain Croc |
 | `ActionRoll`, `ActionUpdateLocked`, `ActionPlayVO`, `ActionEmote`, `ActionUpdateEmotes`, `ActionShopkeeperText` | | Cosmetic | Not read |
 
 **How a fight board is gathered:** after `ActionEnterBrawlPhase`, every `ActionCreateCard` is added to one of the two
@@ -188,6 +188,10 @@ fight through the simulator. What it relies on, checked on 0.74.16 logs:
 
 - **Opponents' hands and shops.** Opponents' cards appear only on their fight boards. The tracker infers part of a
   hand from what a fight reveals, for example a Time Flies summoned from the hand (`RevealedHands`).
+- **What a Captain Croc holds.** A fight board shows only the Croc. `log_parser.Crocs` follows your Crocs from the
+  Croc Bait cast (and through triples and upgrades), matches them to the fight board by slot, and learns any Croc,
+  an opponent's included, from what its Last Breath summons. A fight with a Croc whose contents are unknown has no
+  odds; once every such Croc has come out, the odds are worked out again (hindsight).
 - **Your own hand on the fight board.** The fight boards never include a hand. `HandTracker` follows your hand
   through the shop phase and adds it.
 - **Your own hero at fight start.** The revived client re-creates every card at fight start except the local

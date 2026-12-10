@@ -28,7 +28,7 @@ lang = {
     "This month": "今月",
     "Last month": "先月",
 
-    "Captain Croc not Supported": "Captain Croc はサポートしていません",
+    "Captain Croc: contents unknown": "Captain Croc: 中身が不明です",
     "Simulation timed out!": "シミュレータがタイムアウトしました",
     "Error in simulation!": "シミュレータにエラーが発生しました",
     "Couldn't get player id (try reattaching)": "プレイヤーIDが取得できません(再接続してください)",

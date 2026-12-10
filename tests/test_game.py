@@ -290,7 +290,11 @@ class TypedEventTest(unittest.TestCase):
         self.assertIsInstance(event(result()), log_parser.FightResult)
         self.assertIsInstance(event(shop(3)), log_parser.RoundStart)
         self.assertIsInstance(event(start()), log_parser.GameStart)
-        self.assertEqual(type(event(recv("[ActionPlayFX] x"))), log_parser.Event)
+        self.assertEqual(type(event(recv("[ActionRoll] x"))), log_parser.Event)
+        effect = event(recv("[ActionPlayFX] FX_UNIQUE_CAPTAINCROC_SUMMON Aon<0000a001> --> Aon<0000a001>,Cat<0000a002>"))
+        self.assertIsInstance(effect, log_parser.CardEffect)
+        self.assertEqual((effect.fx, effect.source, effect.targets),
+                         ("FX_UNIQUE_CAPTAINCROC_SUMMON", ("Aon", "0000a001"), (("Aon", "0000a001"), ("Cat", "0000a002"))))
         fight_start = event(brawl())
         self.assertEqual(fight_start.levels, {ref(ME): 2, ref(THEM): 3})
         self.assertEqual(fight_start.you, (True, False))

@@ -66,17 +66,12 @@ def sim_card_id(content_id: str) -> str:
 TIME_FLIES = 'SBB_CHARACTER_LEAPFROG'
 CAPTAIN_CROC = 'SBB_CHARACTER_CAPTAINCROC'
 
-_names = {}  # card id -> name, built on first use
-
 
 def card_name(content_id: str) -> str:
     """A readable name for an id from card_id()/sim_card_id()."""
     if content_id.startswith('name:'):
         return content_id[5:]
-    if not _names:
-        for data in asset_utils.content_id_lookup.values():
-            _names.setdefault(data['Id'], data['Name'])
-    return _names.get(content_id, content_id)
+    return asset_utils.name_of_id(content_id)
 
 
 # --- what the log says ------------------------------------------------------------------------------------------

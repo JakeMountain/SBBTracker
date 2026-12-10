@@ -89,6 +89,7 @@ TASK_HERODISCOVER = "TaskHeroDiscover"
 TASK_ENDPLAYERUPDATES = "TaskEndPlayerUpdates"
 TASK_MOVECARD = "TaskMoveCard"
 TASK_REMOVECARD = "TaskRemoveCard"
+TASK_CARDEFFECT = "TaskCardEffect"
 
 JOB_PLAYERINFO = "PlayerInfo"
 JOB_PLAYERINFODONE = "PlayerInfoDone"
@@ -101,7 +102,7 @@ JOB_HEALTHUPDATE = "HealthUpdate"
 JOB_MATCHMAKING = "StateMatchmaking"
 JOB_CARDUPDATE = "CardUpdate"
 JOB_HERODISCOVER = "HeroDiscover"
-JOB_HINDSIGHT = "Hindsight"  # (fight boards with what the fight revealed of a hand, revealed counts)
+JOB_HINDSIGHT = "Hindsight"  # (fight boards with what the fight revealed, {'hand'/'croc': revealed counts})
 JOB_FIGHTRESULT = "FightResult"  # an ActionBrawlComplete: who won the fight just shown (every fight has one)
 
 
@@ -177,6 +178,7 @@ def process_fullname(string):
 
 _BRAWL_RESULT = re.compile(r'(.{10})<([Ux?])> --> (\S+) --> (.{10})<([Ux?])>')
 _LEVEL = re.compile(r'\bLevel:(\d+)')
+_CARD_REF = re.compile(r'([^\s<>,]+)<([^>]*)>')  # Name<uid>, as in CrocBait<391452c8>
 
 
 def _level(text):
@@ -348,6 +350,17 @@ def process_line(line, ifs):
             dt = {**dt, 'card_uid': match.group(1)}
         return dt
 
+    elif event in (EVENT_CASTSPELL, EVENT_PLAYFX, EVENT_TRANSFORMCARD):
+        # CastSpell: Spell<uid> --> Target<uid>. PlayFX: FX_NAME Source<uid> --> Target<uid>,Target<uid>,...
+        # TransformCard: Card<uid>
+        if event == EVENT_PLAYFX:
+            fx, _line = readuntil(_line, ' ')
+            dt['fx'] = fx.strip()
+        source, _, targets = _line.partition('-->')
+        dt['source'] = next(iter(_CARD_REF.findall(source)), None)
+        dt['targets'] = tuple(_CARD_REF.findall(targets))
+        return dt
+
     elif event == EVENT_PRESENTHERODISCOVER:
         line_data = line.replace(', ', '  ').split(' ')
         choices = []
@@ -491,6 +504,22 @@ class Card(Event):
     current_player: bool = False  # the owner is you (<U>)
     level: Optional[int] = None  # a hero's level, on a fight board (set_hero_levels)
     assumed: bool = False  # in a hand only because a fight revealed it (RevealedHands)
+    # A Captain Croc's: the cards it holds (Crocs), placed where it is. None when that isn't known.
+    swallowed: Optional[list] = None
+    # Your hero's on a fight board: the spells you have cast this game, as the log shows them (Crocs). A card a Croc
+    # holds: that count when it was swallowed (a Scion of the Storm's bonus grows with the spells cast since).
+    spells_cast: Optional[int] = None
+    own_stats: bool = False  # a card a Croc holds, learned from what came out of it: its stats are its own
+
+
+@_event
+class CardEffect(Event):
+    """ActionCastSpell (a spell cast in the shop), ActionPlayFX (an effect shown: `fx`, such as
+    FX_GENERIC_LASTBREATH) and ActionTransformCard. `source` and `targets` are (log name, card uid) pairs."""
+    task: str = TASK_CARDEFFECT
+    fx: Optional[str] = None
+    source: Optional[tuple] = None
+    targets: tuple = ()
 
 
 @_event
@@ -553,6 +582,8 @@ def Action(info) -> Event:
                     cardattack=info['cardattack'], cardhealth=info['cardhealth'], is_golden=info['is_golden'],
                     cost=info['cost'], subtypes=info['subtypes'], counter=info['counter'],
                     card_uid=info.get('card_uid'), current_player=info.get('current_player', False))
+    if event in (EVENT_CASTSPELL, EVENT_PLAYFX, EVENT_TRANSFORMCARD) and 'targets' in info:
+        return CardEffect(action_type=event, fx=info.get('fx'), source=info['source'], targets=info['targets'])
     if event in (EVENT_MOVECARD, EVENT_REMOVECARD) and info.get('card_uid'):
         return CardMove(action_type=event, task=TASK_MOVECARD if event == EVENT_MOVECARD else TASK_REMOVECARD,
                         card_uid=info['card_uid'], zone=info.get('zone'), slot=info.get('slot'))
@@ -846,6 +877,193 @@ def assumed_cards(playerid, hand):
     return cards
 
 
+CROC = 'CaptainCroc'  # (the log's names)
+CROC_BAIT = 'CrocBait'
+FX_LAST_BREATH = 'FX_GENERIC_LASTBREATH'
+FX_CROC_SUMMON = 'FX_UNIQUE_CAPTAINCROC_SUMMON'
+FX_TRIPLE = 'FX_TRIPLECARDS_START'
+_UNKNOWN = object()
+
+
+@dataclass(eq=False)
+class _FightCroc:
+    """A Captain Croc on a fight's board."""
+    playerid: str
+    card: Card
+    mine: Optional[str]  # its uid in your shop, for one of yours
+    known: bool  # whether the board was given what it holds
+    came_out: list  # what each of its Last Breaths summoned (a list of Cards per Last Breath)
+
+
+class Crocs:
+    """
+    What each Captain Croc holds. Croc Bait swallows a character on its caster's board and puts a 10/10 Croc in its
+    place; the Croc's Last Breath summons that character (a golden Croc: all it holds). A fight board shows only the
+    Croc, so the simulator is told what is inside (`Card.swallowed`), when it is known:
+
+    - Your own Crocs are followed through the shop by card uid. The cast names the character swallowed; the Croc made
+      next holds it, with the stats it had then and the spells you had cast by then (its own stats stay as they
+      were while it is inside: the played Croc gave back a golden 208/52 Witch swallowed at 208/52; what auras gave
+      it, its own included, is worked out again when it comes out: TO-035). Three Crocs combined (FX_TRIPLECARDS_START names them) or one
+      upgraded (Knighthood, Hand of Midas: an ActionTransformCard and a new card) hold all that theirs held, in that
+      order. A fight board's cards are copies with new uids, so your Croc there is matched by its slot.
+    - When a Croc dies its summons are logged: FX_GENERIC_LASTBREATH on the Croc, then each character with its own
+      stats (as for any summon: the board's auras come as updates after it) and FX_UNIQUE_CAPTAINCROC_SUMMON. That
+      shows what an opponent's Croc held, and one of yours the tracker didn't see made (it was started mid-game).
+      Once every Croc of a fight whose contents weren't known has come out, end_fight gives the boards with them
+      filled in, so the odds can be worked out again (hindsight), as RevealedHands does for a hand.
+
+    Only your casts and merges are logged: an opponent's Croc is known only from a fight where it came out. A golden
+    Croc that had no room for all it holds shows only what came out.
+    """
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.cards = {}  # uid -> the latest line of each of your characters, outside fights
+        self.spells_cast = 0  # your ActionCastSpell lines this game (a few spells a game have none: only a
+        # difference between two counts is exact)
+        self.held = {}  # uid of one of your Crocs -> the Cards it holds, in the order swallowed
+        self.slot = {}  # uid of one of your Crocs -> its board slot, or None while it is off the board
+        self.pending = None  # what the next Croc of yours is made with (a cast, a triple, an upgrade)
+        self.fight = None  # fight uid -> _FightCroc, while a fight is on
+        self.created = {}  # fight uid -> the card's CreateCard line, during the fight
+        self.last_breath = None  # the uid of the character whose Last Breath played last, during the fight
+
+    # -- the shop ------------------------------------------------------------------------------------------------
+
+    def observe(self, action):
+        """Follow one action. Returns end_fight()'s result when a fight ends, else None."""
+        if self.fight is not None:
+            return self._observe_fight(action)
+        if isinstance(action, Card):
+            if not action.current_player or action.zone not in ('Char', 'Hand'):
+                return None
+            uid = action.card_uid
+            if action.task == TASK_GETROUNDGATHER and self.pending is not None:
+                pending, self.pending = self.pending, None  # (whatever the next card is: a Shard of the Ice
+                if action.content_id == CROC and pending is not _UNKNOWN:  # Queen turns a Croc into another card)
+                    self.held[uid] = pending
+            self.cards[uid] = action
+            if action.content_id == CROC:
+                self.slot[uid] = action.slot if action.zone == 'Char' else None
+        elif isinstance(action, CardMove):
+            if action.card_uid in self.slot:
+                self.slot[action.card_uid] = action.slot if action.zone == 'Char' else None
+        elif isinstance(action, CardEffect):
+            self._effect(action)
+        return None
+
+    def _effect(self, effect):
+        if effect.action_type == EVENT_CASTSPELL:
+            self.spells_cast += 1
+        if effect.action_type == EVENT_CASTSPELL and effect.source and effect.source[0] == CROC_BAIT:
+            uid = effect.targets[0][1] if effect.targets else None
+            target = self.cards.get(uid)
+            if target is not None and target.content_id == CROC:  # (a Croc swallowed: it keeps what it holds)
+                held = self.held.get(uid)
+                target = copy.copy(target)
+                target.swallowed = None if held is None else self._placed(held, target)
+                if held is None:
+                    target = None
+            if target is not None:
+                target = copy.copy(target)
+                target.spells_cast = self.spells_cast - 1  # (before this cast)
+            self.pending = [target] if target is not None else _UNKNOWN
+        elif effect.action_type == EVENT_TRANSFORMCARD and effect.source and effect.source[0] == CROC:
+            self.pending = self.held.get(effect.source[1], _UNKNOWN)
+        elif effect.fx == FX_TRIPLE and any(name == CROC for name, _ in effect.targets):
+            held = [self.held.get(uid) for _, uid in effect.targets]
+            self.pending = _UNKNOWN if None in held else [card for cards in held for card in cards]
+
+    # -- a fight -------------------------------------------------------------------------------------------------
+
+    @staticmethod
+    def _own(cards) -> list:
+        """Copies of cards that came out of a Croc, marked: their stats are their own."""
+        own = []
+        for card in cards:
+            card = copy.copy(card)
+            card.own_stats = True
+            own.append(card)
+        return own
+
+    @staticmethod
+    def _placed(cards, croc: Card) -> list:
+        """Copies of `cards` placed where `croc` is: its player, board and slot."""
+        placed = []
+        for card in cards:
+            card = copy.copy(card)
+            card.playerid, card.zone, card.slot, card.task = croc.playerid, 'Char', croc.slot, TASK_GETROUNDGATHER
+            placed.append(card)
+        return placed
+
+    def start_fight(self, brawldt):
+        """Give each Croc on the fight's boards what it holds, when that is known, and watch the fight for the rest."""
+        self.fight, self.created, self.last_breath = {}, {}, None
+        for playerid, board in brawldt.items():
+            for card in board:
+                if card.zone != 'Char' or card.content_id != CROC:
+                    continue
+                mine = None
+                if card.current_player:
+                    mine = next((uid for uid, slot in self.slot.items() if slot == card.slot), None)
+                held = self.held.get(mine)
+                if held is not None:
+                    card.swallowed = self._placed(held, card)
+                self.fight[card.card_uid] = _FightCroc(playerid, card, mine, held is not None, [])
+            # The spells cast by now, for what a Croc holds that counts them since (only then: the log's count runs a
+            # few short of the game's, and the simulator otherwise works it out from the board's Scions)
+            if any(inside.spells_cast is not None for card in board for inside in card.swallowed or ()):
+                for card in board:
+                    if card.zone == 'Hero':
+                        card.spells_cast = self.spells_cast
+
+    def _observe_fight(self, action):
+        if isinstance(action, Card) and action.task == TASK_GETROUNDGATHER:
+            self.created[action.card_uid] = action
+        elif isinstance(action, CardEffect) and action.fx == FX_LAST_BREATH and action.source:
+            self.last_breath = action.source[1]
+            croc = self.fight.get(self.last_breath)
+            if croc is not None:
+                croc.came_out.append([])  # (a Last Breath that plays twice summons twice: the first one counts)
+        elif isinstance(action, CardEffect) and action.fx == FX_CROC_SUMMON and action.source:
+            croc = self.fight.get(self.last_breath)
+            card = self.created.get(action.source[1])
+            if croc is not None and croc.came_out and card is not None:
+                croc.came_out[-1].append(card)
+        elif action.action_type == EVENT_BRAWLCOMPLETE or action.task in (TASK_GATHERIDS, TASK_GETROUND,
+                                                                          TASK_NEWGAME):
+            return self.end_fight()
+        return None
+
+    def end_fight(self):
+        """
+        What the fight showed. Your Crocs that came out are known from now on. Returns ({fight uid of a Croc whose
+        contents weren't known: that Croc's card, now holding them}, {playerid: Counter of (content_id, golden)
+        revealed}) when every such Croc came out, else None.
+        """
+        crocs, self.fight, self.created, self.last_breath = self.fight or {}, None, {}, None
+        filled, revealed = {}, defaultdict(Counter)
+        for uid, croc in crocs.items():
+            came_out = next((cards for cards in croc.came_out if cards), None)
+            if came_out is None:
+                continue
+            if croc.mine is not None and len(came_out) >= len(self.held.get(croc.mine) or ()):
+                # (what came out is what the game holds, with its own stats; a golden Croc short of room showed
+                # only part of it)
+                self.held[croc.mine] = self._own(came_out)
+            if not croc.known:
+                card = copy.copy(croc.card)
+                card.swallowed = self._placed(self._own(came_out), croc.card)
+                filled[uid] = card
+                revealed[croc.playerid].update((c.content_id, bool(c.is_golden)) for c in came_out)
+        if not filled or len(filled) < sum(not croc.known for croc in crocs.values()):
+            return None
+        return filled, dict(revealed)
+
+
 class GameIds:
     """
     Gives every game its own id. The revived client keeps one SessionId for a whole client launch,
@@ -1001,6 +1219,7 @@ class LogState:
         self.game_ids = GameIds()
         self.hands = HandTracker()
         self.reveals = RevealedHands()
+        self.crocs = Crocs()
         self.new_game()
 
     def new_game(self):
@@ -1011,6 +1230,8 @@ class LogState:
         self.players = PlayerIds()
         self.hands.reset()
         self.reveals.reset()
+        self.crocs.reset()
+        self.fight_boards = None
         self.last_hero_card = {}
         self.last_player_info = {}
         self.brawldt = None
@@ -1049,9 +1270,9 @@ class LogState:
             # (and the event that ended the boards is handled as usual)
 
         self.hands.observe(action)
-        ended = self.reveals.observe(action)
-        if ended is not None:
-            out.append(Update(JOB_HINDSIGHT, ended))
+        hindsight = self.hindsight(self.reveals.observe(action), self.crocs.observe(action))
+        if hindsight is not None:
+            out.append(Update(JOB_HINDSIGHT, hindsight))
         if isinstance(action, Card) and action.zone == 'Hero':
             self.last_hero_card[action.playerid] = action
         elif action.task == TASK_ADDPLAYER:
@@ -1084,6 +1305,20 @@ class LogState:
         if isinstance(action, FightResult):
             out.append(Update(JOB_FIGHTRESULT, action))
 
+    def hindsight(self, hand, crocs):
+        """
+        The fight's boards again with what the fight showed that they lacked, when it showed something: (boards,
+        {'hand': RevealedHands' counts, 'croc': Crocs' counts}, each only when there is one). None otherwise.
+        """
+        if hand is None and crocs is None:
+            return None
+        boards, revealed = (hand[0], {'hand': hand[1]}) if hand is not None else (self.fight_boards, {})
+        if crocs is not None:
+            filled, revealed['croc'] = crocs
+            boards = {playerid: [filled.get(card.card_uid, card) for card in cards]
+                      for playerid, cards in boards.items()}
+        return boards, revealed
+
     def add_to_board(self, card):
         board = self.brawldt.get(card.playerid)
         if board is None:
@@ -1103,6 +1338,8 @@ class LogState:
         set_hero_levels(brawldt, self.brawl_levels, self.last_player_info)
         self.hands.add_to(brawldt)
         self.reveals.start_fight(brawldt)
+        self.crocs.start_fight(brawldt)
+        self.fight_boards = brawldt
         for playerid, board in brawldt.items():
             if not any(card.zone == 'Hero' for card in board):
                 # (every board has a hero: one without was cut short, e.g. by an event the parser doesn't know)
