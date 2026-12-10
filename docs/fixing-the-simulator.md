@@ -82,6 +82,11 @@ When you know what's wrong, decide what level it is at:
 | **Mechanic** | A concept several cards share is modelled wrongly or loosely: what a support gives, what a copy takes along, which tribe a character has mid-fight, what an `ActionReason` means. | Fix the concept in the shared code, then move each card that uses it onto the fix. |
 | **Engine** | Order, timing or state across the whole fight: when auras recompute, when deaths resolve, slots freeing, the event stack. | Change the rule in [combat-trigger-order.md](combat-trigger-order.md) first, then the engine. |
 
+An engine-level example: Good Boy's Last Breath reaching a Time Flies that his own death brought out of the hand was
+first fixed by changing Good Boy's priority whenever a Time Flies was in hand. That's really a death-ordering rule:
+a hand summon arrives after Last Breaths that summon and before Last Breaths that give to a group (TO-022). It now
+lives in `die_together`, where every Last Breath of that kind follows it.
+
 Most bugs that look like card bugs are mechanic bugs. Warning signs that you are about to patch a mechanic bug as if
 it were a card bug:
 
@@ -133,6 +138,18 @@ A test should state a rule of the game and check that the simulator follows it. 
   checked. It's in addition to the rule tests, not instead of them.
 
 If you can't write the test without naming the exact board that diverged, you probably haven't found the rule yet.
+
+Two things that catch people out. Players are always built raw (`Player.__init__` forces it), so supports and auras
+don't add stats at setup: a test of a support's stats needs the supporter to arrive mid-fight. And the replay
+corpus is also evidence. If changing a card makes a clean corpus fight diverge, the game disagrees with the change.
+That's how the Tweedle Dee and Romeo "double counts" turned out to be what the game does.
+
+## Card data
+
+The simulator's test `tests/test_card_data.py` checks every card against `assets/CardFile.txt`: tribes, level, cost,
+base stats (regular and golden), and whether random summons can pick it. Run it when you add or change a card. A card
+that differs from the card data on purpose goes in its exclusion list, with the reason. A second test,
+`test_every_card_id_the_simulator_names_is_registered`, catches a card id in the code that names no card.
 
 ## Check the whole simulator, not just the fight you fixed
 

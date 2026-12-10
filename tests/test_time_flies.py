@@ -137,7 +137,7 @@ class SimulatorTest(unittest.TestCase):
     def test_transform_is_not_a_summon(self):
         from sbbbattlesim.characters import registry
         p = player([char(position=1)])
-        p.transform(1, registry['SBB_CHARACTER_CAT'].new(player=p, position=1, golden=False))
+        p.transform(p.characters[1], registry['SBB_CHARACTER_CAT'].new(player=p, position=1, golden=False))
         self.assertEqual([r for r in p.combat_records if r.reason == ActionReason.SUMMON], [])
 
     def test_no_hand_no_summon(self):

@@ -32,16 +32,43 @@ Applies to:  start of brawl
 Evidence:    held 2/2 steps; counterexamples: none (validator, 2 log(s))
 Confidence:  likely
 Validator:   TO-007
-Simulator:   matches (SBBBattleSim#9: priorities 50 Robin Wood, 45 Helm, -5 Lightning Dragon)
+Simulator:   matches (`start_of_brawl.py` bands: Robin Wood 50, Helm 45; the Dragon: TO-030)
 
 ### TO-020  Other start-of-brawl effects
 Rule:        Wand of Weirding casts a spell twice, three times with a Mimic. Forking Rod does the same for a spell
-             that costs 2 or less, discounts included (a dearer spell cast twice shows it was discounted). Helm of the Ugly Gosling ties are random.
+             that costs 2 or less, discounts included (a dearer spell cast twice shows it was discounted). Each
+             treasure says how many extra casts it gives (`Treasure.extra_casts`); a Mimic doubles each extra.
+             Helm of the Ugly Gosling ties: TO-032.
 Applies to:  start of brawl
 Evidence:    played games (SBBBattleSim#10, #11; Forking Rod: an opponent's Lightning Bolt hit twice); no validator
 Confidence:  likely
 Validator:   none
 Simulator:   matches
+
+### TO-030  Start-of-brawl order; the Lightning Dragon's bonus attack comes last
+Rule:        Start-of-brawl effects play in the bands of `sbbbattlesim/start_of_brawl.py`. Lightning Dragon's start
+             attack is not among them: it is a bonus attack (TO-004) and plays after every start effect: spells,
+             treasures, Robin Wood, Lordy, King Arthur, Ivory Owl, Helm (and Ring of Meteors, by the same rule).
+Applies to:  start of brawl
+Evidence:    11 played fights, 9 different effects before the Dragon, no counterexample (hand count; no validator).
+             Pairs also seen in order: Ivory Owl before Smite, Lordy before Lightning Bolt, King Arthur before Helm,
+             Robin Wood before Jack's Beans, Helm before Lightning Bolt, Jack's Beans before Lightning Bolt.
+Confidence:  likely (Ring of Meteors with a Dragon: hypothesis)
+Validator:   none (to do: a start-of-brawl Dragon's ATTACK_EXTRA follows every other step-0 effect)
+Simulator:   matches (the `OnStartAttack` phase; test_start_of_brawl_order.py)
+
+Every other order between two bands (Heartwood Elder, Ashwood Elm, Round Table, Poison Apple, Ring of Meteors; Puff
+Puff and Storm King's snapshot first; the setup bands) is *hypothesis*: the simulator's original authors' order.
+Several Dragons: the first player's, then the highest slot first; one fight shows Me then the opponent (hypothesis).
+
+### TO-033  Who attacks first
+Rule:        Each "you attack first" source is worth 1: hero Sad Dracula, spell Hermes' Magic Beans, treasure
+             Hermes' Boots (a treasure counts `times()`, so a Mimic and The Collector add 1 each). The player with
+             more goes first; a tie is a coin flip.
+Evidence:    card text; played games. Two copies of the same card count once: *hypothesis* (no log).
+Confidence:  likely
+Validator:   none
+Simulator:   matches (`attacks_first` on heroes, spells and treasures; test_attack_first.py)
 
 ## 2. One attack
 
@@ -59,6 +86,9 @@ Evidence:    held 101/101 steps; counterexamples: none (validator, 5 log(s))
 Confidence:  confirmed
 Validator:   TO-004
 Simulator:   matches (SBBBattleSim#9)
+
+A Court Wizard's bonus attack is made from the slot the Wizard holds when it plays (it may have been brought back
+into another slot meanwhile).
 
 ### TO-006  Slay plays after the death of the slain character
 Rule:        A `SLAY` / `SLAY_ROYAL` effect comes after a `Death` in the same step.
@@ -79,7 +109,7 @@ Characters that die at the same moment (both fighters of an attack, the targets 
 4. The dead characters' Last Breaths (TO-001), each followed by what it summons (TO-003).
 
 Also, from SBBBattleSim#12 (143 death steps in the saved logs; no validator for these): Phoenix Feather, Charon and
-Coin of Charon come first; Mordred and Time Flies come after the Last Breaths (Good Boy's excepted, TO-022); at equal priority watchers come before
+Coin of Charon come first; Mordred and Time Flies come after the Last Breaths (except those that give to a group, TO-022); at equal priority watchers come before
 Last Breaths; a dead character keeps the stats it died with. Last Breath order between characters: the first
 player's characters go first, and within one side the highest slot goes first. Both are *likely*: see below.
 
@@ -144,16 +174,23 @@ Confidence:  confirmed
 Validator:   TO-003
 Simulator:   matches
 
-### TO-022  Good Boy's Last Breath comes after Time Flies
-Rule:        When Good Boy's death brings a Time Flies out of the hand, it arrives first and gets Good Boy's buff.
-             (A Black Cat's Cat, by contrast, takes the slot before Time Flies comes out.)
-Evidence:    one played fight (round 12, 2026-12-09); no validator
+### TO-022  Time Flies comes out after Last Breaths that summon, before Last Breaths that give to a group
+Rule:        When a death brings a Time Flies out of the hand, it takes the first free slot after the dead
+             character's own Last Breath summons (a Black Cat's Cat takes the slot first), and before a Last
+             Breath that gives to a group of "your characters" (Good Boy: "your other Good characters"), so the
+             Time Flies is one of them if it is Good. Time Flies is Animal only: in the played fight a Crown of
+             Atlas made it Good as it arrived.
+Evidence:    one played fight (round 12, 2026-12-09, Player-prev.log): Vulture buff, Time Flies, then Good Boy's
+             Last Breath; no validator
 Confidence:  likely
 Validator:   none
-Simulator:   matches (with a Time Flies in hand, Good Boy's Last Breath has priority -25, after its -20)
+Simulator:   matches (engine: `OnDeath.group_buff` Last Breaths play just after a pending hand summon that
+             `arrives_before_group_buffs`; `action._death_priority`)
 
 ### Still to settle
-- Where Good Boy's Last Breath falls among other Last Breaths when a Time Flies is in hand (the simulator: last).
+- Which other Last Breaths that give to "your characters" follow Time Flies (Friendly Spirit's random pick:
+  hypothesis, no log), and whether Mordred's summon also comes before Good Boy's Last Breath (hypothesis).
+- Mordred with an empty hand or a full board (the simulator spends the trigger, and the card stays in hand): no log.
 - **Order between Last Breaths of different sides.** SBBBattleSim#12 chose first player first, highest slot first
   within a side, from two logged cases. The validator now reads sides (TO-011): with Last Breaths on both sides in
   one step, the attacker's side played first in all but one step (5 of 6, one step being in two logs). The
@@ -163,6 +200,15 @@ Simulator:   matches (with a Time Flies in hand, Good Boy's Last Breath has prio
 - Whether a summon fills a slot freed by a simultaneous death before another Last Breath plays.
 
 ## 4. Summons and transforms
+
+### TO-031  A Trojan Donkey summons after the deaths of an effect that hurts several characters
+Rule:        When one effect hurts several characters (Falling Stars, Ring of Meteors), the Donkey's summon plays
+             after the deaths that effect causes, so a slot they freed takes it. After the one hit of an attack it
+             summons at once.
+Evidence:    one played fight ("stars -> units die -> donkey ability"); no validator
+Confidence:  likely
+Validator:   none
+Simulator:   matches (`Action.hits_several`; test_fallingstars_damageorder.py)
 
 ### TO-021  Where a summon appears
 Rule:        The slot is the first empty one in this order, by the starting slot:
@@ -179,24 +225,67 @@ transforms included; Shoulder Faeries copy the strongest Evil's Attack and keep 
 summons itself first, then the other dead in the order they died (when there is no room for all, the highest levels;
 from one fight, *hypothesis*); a character summoned into the back row gets no Banner of Command support.
 
+- **Transforms.** A transform (Polywoggle, Medusa, Pigomorph) turns that character, and only if it is still there:
+  a Polywoggle that died in its trade doesn't transform what was summoned into its slot. Evidence: a played fight;
+  likely. Code: `Player.transform(old, new)`, `Player.can_transform`.
+- **Random summons.** A random summon (Trojan Donkey, Pumpkin King, Wombats in Disguise) with no room picks nothing
+  (`Player.summon_random`). Hypothesis: Pumpkin King fires OnSummon once per summon, not once per batch.
+
 ## 5. Buffs and auras
 
-- The slay Riverwish Mermaid gives plays once per copy Empress Pea holds; its stats are not doubled again as a
-  support buff.
-- Jormungand gains once for its own slay, Bad Moon on it or not ("another one of your characters").
-- Empress Pea gets a support's effects twice (three times if golden), its abilities included: with a golden Baba Yaga
-  behind her, one kill played her slays 5 times. One played fight; no validator.
-- Reduplicator copies a Tweedle Dum with the stats Tweedle Dee gave it. One played fight; no validator.
-- A Polywoggle's new character keeps only what Polywoggle itself had gained: a 4/4 under Cloak of the Assassin became
-  a 4/8 Riverwish Mermaid, without the Cloak's +3/+3 (it has no Slay). One played fight; no validator.
-- A Southern Siren's copy has none of what the slain character's side lent it (auras and supports; Crown of Atlas's
-  +1/+1 and Good): an opponent's Sheep, 8/8 under the Crown, was copied as 7/7. One played fight; no validator.
-- Burn Beard reacts to gains only, not losses (SBBBattleSim#10). Played games; no validator.
+- **What a support gives.** A support's bonus is the difference the supporter makes: its stats, the extra triggers it
+  gives (Baba Yaga), and the abilities it grants (Riverwish Mermaid's Slay). Evil Eye adds one copy per bonus (with a
+  Mimic, another: hypothesis). Empress Pea multiplies the whole bonus by 2 (golden 3). What a granted ability does
+  later is not a support bonus. Evidence: Player.log 2026-12-08 fight 15, Pea with a Riverwish and a golden Baba
+  Yaga: one kill played 10 slay triggers (2 Riverwish copies x 5), each +1/+1. Code: `Character.support_multiplier`,
+  `Support`.
+- Heartwood Elder ("Treant Support: +2/+2 permanently") is a support by its keyword: back row only, and Banner of
+  Command, Evil Eye, Empress Pea and Gandalf act on it. It's given once as the brawl starts and kept when the
+  supporter leaves (`Support(permanent=True)`). Hypothesis: card text only, no log.
+- **Conditional auras.** An aura that depends on the character (Slay: Cloak of the Assassin; a tribe) applies exactly
+  while the character qualifies. When a character gains or loses an ability or a tribe in place, its player re-checks
+  every conditional aura for it at the end of a spawn, of a character leaving the board, and of setup
+  (`Player.reevaluate_auras`). Conditional supports (Angry Dwarf, Good Witch, Wicked Witch) aren't re-checked yet.
+- Jormungand gains once for its own slay, Bad Moon on it or not, and a slay Riverwish gave it is its own
+  ("another one of your characters").
+- **What a copy takes along** (`Character.own_stats`). Southern Siren's copy: the character without what its own side
+  lent it (aura and support stats, and the tribes auras changed, recorded by `Action.tribe_shift`); it then gets its
+  new side's auras. An opponent's Sheep, 8/8 under Crown of Atlas, was copied as 7/7; an aura that changes no tribe
+  (Trophy Hunter's) takes none away. Polywoggle: the stats it gained itself, and the new card's tribes (a 4/4 under
+  Cloak of the Assassin became a 4/8 Riverwish Mermaid). Mirror Mirror: a new 1/1 of the same card with its own
+  tribes. Reduplicator and Phoenix Feather: `Character.copy()`, which keeps what the board lends (a Tweedle Dum keeps
+  the stats Tweedle Dee gave it). Tweedle Dee's Dum and Romeo's Juliet: the character's current stats, lent ones
+  included (corpus fights 2026-12-07 #22 and #24 diverge otherwise). Hypothesis: a tribe a character got by itself
+  is copied by Mirror Mirror and not by `copy()`.
+- Burn Beard and Echowood react to gains only (`OnBuff.gains`). Dubly doubles losses too: hypothesis, no log (that is
+  also what takes its doubled stats back when an aura ends).
+- **Mimic and The Collector.** A Mimic doubles every other treasure; The Collector doubles those of level 3 or less. A
+  treasure does its effect 1 + (Mimic) + (Collector) times, in one place: `Treasure.times()`. Hypothesis: the
+  doublings add (both give 3); no log has had both. Summoning Portal with a Mimic gives +3 per count in the simulator
+  where the card text suggests +4: hypothesis, no log.
 - The simulator separates permanent from this-fight buffs (`temp` actions); the log shows only the new stats.
+
+- **Abilities from the board.** A character's player-level ability (Bearstine, Hungry Hippocampus, Aon, Wizard's
+  Familiar, Spell Weaver, Scion of the Storm, Robin Wood, ...) works only while the character is on the board: not
+  after it died or was transformed, not while it waits in the hand, not if its summon found no room. Likely (played
+  fights, SBBBattleSim 89f75c0). Something a character sets up for after it has gone (Romeo's Last Breath waiting for
+  Juliet) is registered with `board_only=False`; every character registering on its player must say which.
+- **Quests.** All four brawl quests (Brave Princess, Nutcracker, Cinder-Ella, Lancelot) skip progress when golden,
+  although the golden card text is the same: hypothesis, unverified. A completed quest stops counting. Lancelot
+  progresses at most once per brawl. Hercules' quest ("I deal 100 damage") isn't implemented.
 
 ## 6. Random choices
 
-- Helm of the Ugly Gosling ties: random.
+### TO-032  "Your weakest / strongest character": lowest / highest Attack, then cheapest / dearest
+Rule:        Ties in both Attack and cost are random. Used by Helm of the Ugly Gosling and Robin Wood
+             (`utils.stat_extreme_characters`).
+Evidence:    Helm chose Baby Root (cost 2) over Soltak Ancient (4) and Rotten Appletree (5), all at 0 Attack; Robin
+             Wood debuffed a cost-6 Jormungand over a cost-2 Frog Prince at 20 Attack (2026-12-07 fight 9).
+Confidence:  likely
+Validator:   none
+Simulator:   matches
+
+- A tie in Attack and cost for Helm or Robin Wood: random.
 - Pigomorph's target: random ("a random enemy"). The log names the pick as the source of its `FX_UNIQUE_PIGOMORPH`
   line, which is how the replay steers it.
 - Toil and Trouble's two targets: random. The log names both on its one `FX_UNIQUE_TOILANDTROUBLE` line, which is how
