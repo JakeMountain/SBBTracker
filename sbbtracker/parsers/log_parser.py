@@ -736,9 +736,13 @@ class HandTracker:
 class RevealedHands:
     """
     What a fight showed of an opponent's hand. The log never shows an opponent's hand, but a Time Flies that comes
-    out of it during a fight is logged when it is summoned. The card stays in the hand afterwards (the summoned one
-    is a copy), so it is assumed there for the rest of the game, until one appears on that player's board (played).
-    These are only what was seen: a copy that never came out stays unknown.
+    out of it during a fight is logged when it is summoned, with the stats it had in the hand (it may have been
+    buffed in the shop). The card stays in the hand afterwards (the summoned one is a copy), so it is assumed there
+    for the rest of the game, until one appears on that player's board (played). These are only what was seen: a
+    copy that never came out stays unknown.
+
+    Cards are kept as hand cards, (content_id, golden, attack, health), in the order the fight summoned them: the
+    game takes the one it summoned first, so what a later fight (or the re-run of this one) assumes puts it first.
     """
     FROM_HAND = {'TimeFlies'}
 
@@ -746,39 +750,63 @@ class RevealedHands:
         self.reset()
 
     def reset(self):
-        self.known = defaultdict(Counter)  # playerid -> Counter of (content_id, golden)
-        self.fight = None  # playerid -> Counter, while a fight is on
-        self.assumed = {}  # playerid -> Counter added to this fight's board
+        self.known = defaultdict(list)  # playerid -> [(content_id, golden, attack, health)], leftmost first
+        self.fight = None  # playerid -> [hand card], in the order summoned, while a fight is on
+        self.assumed = {}  # playerid -> [hand card] added to this fight's board
         self.board = None
 
     @staticmethod
     def _real_hand(board):
         return any(card.zone == 'Hand' and not getattr(card, 'assumed', False) for card in board)
 
+    @staticmethod
+    def without_merged(hand, seen):
+        """`hand` less the ones `seen` replaces: a card of the same kind, and for a golden seen the three regular
+        copies it was made of (fight 28 of the 2026-12-10 log: the golden Time Flies came out, and when it died no
+        second one followed: the regular one an earlier fight had shown had been merged into it)."""
+        rest = list(hand)
+        for card in seen:
+            like = next((k for k in rest if k[:2] == card[:2]), None)
+            if like is not None:
+                rest.remove(like)
+            if card[1]:
+                for _ in range(3):
+                    regular = next((k for k in rest if k[:2] == (card[0], False)), None)
+                    if regular is not None:
+                        rest.remove(regular)
+        return rest
+
+    @staticmethod
+    def _kinds(cards):
+        return Counter((content_id, golden) for content_id, golden, _, _ in cards)
+
     def start_fight(self, brawldt):
         """Add what is known of each opponent's hand to the fight's boards (marked `assumed`)."""
-        self.fight = {playerid: Counter() for playerid in brawldt}
+        self.fight = {playerid: [] for playerid in brawldt}
         self.assumed = {}
         self.board = brawldt
         for playerid, board in brawldt.items():
             if self._real_hand(board):
                 continue  # the local player's hand is known exactly
-            known = self.known[playerid]
+            known = list(self.known[playerid])
             for card in board:  # one on the board was probably played from the hand
-                key = (card.content_id, bool(card.is_golden))
-                if card.zone == 'Char' and key in known and known[key] > 0:
-                    known[key] -= 1
-            self.assumed[playerid] = Counter(+known)
-            board.extend(assumed_cards(playerid, self.assumed[playerid]))
+                if card.zone == 'Char':
+                    played = next((k for k in known if k[:2] == (card.content_id, bool(card.is_golden))), None)
+                    if played is not None:
+                        known.remove(played)
+            self.known[playerid] = known
+            self.assumed[playerid] = list(known)
+            board.extend(assumed_cards(playerid, known))
 
     def observe(self, action):
-        """During a fight: count the hand cards summoned. Returns (boards, revealed) when a fight that revealed more
+        """During a fight: note the hand cards summoned. Returns (boards, revealed) when a fight that revealed more
         than was assumed ends, else None."""
         if self.fight is None:
             return None
         if action.task == TASK_GETROUNDGATHER:
             if action.zone == 'Char' and action.content_id in self.FROM_HAND and action.playerid in self.fight:
-                self.fight[action.playerid][(action.content_id, bool(action.is_golden))] += 1
+                self.fight[action.playerid].append((action.content_id, bool(action.is_golden),
+                                                    action.cardattack, action.cardhealth))
             return None
         if action.action_type == EVENT_BRAWLCOMPLETE or action.task in (TASK_GATHERIDS, TASK_GETROUND, TASK_NEWGAME):
             return self.end_fight()
@@ -790,32 +818,31 @@ class RevealedHands:
         for playerid, seen in fight.items():
             if playerid not in self.assumed:
                 continue  # (the local player)
-            more = seen - self.assumed[playerid]
+            assumed = self.assumed[playerid]
+            more = Counter(seen) - Counter(assumed)  # (a card with other stats than assumed counts as more)
             if more:
-                revealed[playerid] = more
-            known = self.known[playerid]
-            for key, count in seen.items():
-                known[key] = max(known[key], count)
+                revealed[playerid] = self._kinds(more.elements())
+            # what was seen comes first, in the order it was summoned, replacing what was assumed of the same kind
+            self.known[playerid] = seen + self.without_merged(self.known[playerid], seen)
         if not revealed:
             return None
         hindsight = {}
         for playerid, cards in board.items():
             cards = [card for card in cards if not getattr(card, 'assumed', False)]
             if playerid in self.assumed:
-                cards += assumed_cards(playerid, self.assumed[playerid] | fight[playerid])
+                cards += assumed_cards(playerid, fight[playerid] + self.without_merged(self.assumed[playerid],
+                                                                                         fight[playerid]))
             hindsight[playerid] = cards
         return hindsight, revealed
 
 
-def assumed_cards(playerid, counts: Counter):
-    """Stand-ins for hand cards known only from what a fight revealed."""
+def assumed_cards(playerid, hand):
+    """Stand-ins for hand cards known only from what a fight revealed: [(content_id, golden, attack, health)]."""
     cards = []
-    for (content_id, golden), count in sorted(counts.items()):
-        for _ in range(count):
-            stats = (4, 4) if golden else (2, 2)
-            cards.append(Card(action_type=EVENT_CREATECARD, playerid=playerid, content_id=content_id, zone='Hand',
-                              slot=str(len(cards)), cardattack=stats[0], cardhealth=stats[1], is_golden=golden,
-                              cost='4', subtypes=['Animal'], counter=-1, assumed=True))
+    for slot, (content_id, golden, attack, health) in enumerate(hand):
+        cards.append(Card(action_type=EVENT_CREATECARD, playerid=playerid, content_id=content_id, zone='Hand',
+                          slot=str(slot), cardattack=attack, cardhealth=health, is_golden=golden,
+                          cost='4', subtypes=['Animal'], counter=-1, assumed=True))
     return cards
 
 

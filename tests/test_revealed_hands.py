@@ -36,12 +36,37 @@ class RevealedHandsTest(unittest.TestCase):
     def fight(self, summoned=(), my_hand=()):
         boards = fight_boards(my_hand)
         self.reveals.start_fight(boards)
-        for player, golden in summoned:
-            self.reveals.observe(card(player, 'TimeFlies', 'Char', 1, '2/2', 'G' if golden else ''))
+        for player, golden, *stats in summoned:
+            stats = f'{stats[0]}/{stats[0]}' if stats else ('4/4' if golden else '2/2')
+            self.reveals.observe(card(player, 'TimeFlies', 'Char', 1, stats, 'G' if golden else ''))
         return boards, self.reveals.observe(BRAWL_DONE)
 
     def hand(self, boards, player=OPP):
         return [(c.content_id, c.is_golden, c.cardattack) for c in boards[player] if c.zone == 'Hand']
+
+    def test_it_is_assumed_with_the_stats_it_came_out_with(self):
+        # (bought and buffed in the shop: 3/3 in the hand)
+        boards, ended = self.fight(summoned=[(OPP, False, 3)])
+        self.assertEqual(self.hand(ended[0]), [('TimeFlies', False, 3)])
+        boards, _ = self.fight()
+        self.assertEqual(self.hand(boards), [('TimeFlies', False, 3)])
+
+    def test_what_the_fight_took_comes_first_and_a_golden_replaces_the_regular_ones(self):
+        # round 7: a regular one came out. Round 13: a golden one, and when it died nothing followed it: the
+        # regular one had been merged into it.
+        self.fight(summoned=[(OPP, False)])
+        boards, ended = self.fight(summoned=[(OPP, True)])
+        self.assertEqual(self.hand(boards), [('TimeFlies', False, 2)])  # (assumed going in)
+        hindsight, revealed = ended
+        self.assertEqual(revealed, {OPP: Counter({('TimeFlies', True): 1})})
+        self.assertEqual(self.hand(hindsight), [('TimeFlies', True, 4)])
+        boards, _ = self.fight()
+        self.assertEqual(self.hand(boards), [('TimeFlies', True, 4)])
+
+    def test_a_card_that_came_out_with_other_stats_than_assumed_reruns(self):
+        self.fight(summoned=[(OPP, False)])
+        _, ended = self.fight(summoned=[(OPP, False, 5)])
+        self.assertEqual(self.hand(ended[0]), [('TimeFlies', False, 5)])
 
     def test_first_fight_reveals_and_reruns(self):
         boards, ended = self.fight(summoned=[(OPP, False)])
@@ -87,7 +112,7 @@ class NotesTest(unittest.TestCase):
     def test_notes(self):
         from sbbtracker.windows import main_windows as mw
         boards = fight_boards()
-        boards[OPP] += log_parser.assumed_cards(OPP, Counter({('TimeFlies', False): 2}))
+        boards[OPP] += log_parser.assumed_cards(OPP, [('TimeFlies', False, 2, 2)] * 2)
         from_stated = {ME: {'hero': 'SBB_HERO_FATE', 'hand': []}, OPP: {'hero': 'SBB_HERO_MORDRED', 'hand': []}}
         notes = mw.hand_notes(boards, from_stated, ME)
         self.assertEqual(notes, {'Assumed in their hand': 'Time Flies x2', "Mordred's hand": 'unknown'})

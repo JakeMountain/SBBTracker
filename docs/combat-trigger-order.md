@@ -257,6 +257,14 @@ from one fight, *hypothesis*); a character summoned into the back row gets no Ba
   the stats Tweedle Dee gave it). Tweedle Dee's Dum and Romeo's Juliet: the character's current stats, lent ones
   included (corpus fights 2026-12-07 #22 and #24 diverge otherwise). Hypothesis: a tribe a character got by itself
   is copied by Mirror Mirror and not by `copy()`.
+- **Losing a bonus doesn't hurt.** When a bonus ends (a support's supporter leaves, an aura ends, a temporary buff runs
+  out, including the doubled shares Dubly and Empress Pea hold), a damaged character keeps its current health unless
+  that is above its new max, which it then equals. A debuff does reduce current health. Evidence: Player.log
+  2026-12-09 fight 23 (a Dubly 18/18 hit down to 5 stayed 10/5 when Fanny died) and 37 other rollbacks of damaged
+  characters in the corpus. Confirmed. Code: `Action._lose_max_health`, `Action(takes_back=...)`.
+- Bearstine doubles a summoned Animal's stats with the board's auras already on it: a golden Time Flies (4/4 in the
+  hand) came out 18/12 under Three of Swords (+3 Attack) and Bearstine's own +2/+2: (4+3+2) x 2 / (4+2) x 2.
+  Player.log 2026-12-09 fight 28.
 - Burn Beard and Echowood react to gains only (`OnBuff.gains`). Dubly doubles losses too: hypothesis, no log (that is
   also what takes its doubled stats back when an aura ends).
 - **Mimic and The Collector.** A Mimic doubles every other treasure; The Collector doubles those of level 3 or less. A
@@ -273,6 +281,13 @@ from one fight, *hypothesis*); a character summoned into the back row gets no Ba
 - **Quests.** All four brawl quests (Brave Princess, Nutcracker, Cinder-Ella, Lancelot) skip progress when golden,
   although the golden card text is the same: hypothesis, unverified. A completed quest stops counting. Lancelot
   progresses at most once per brawl. Hercules' quest ("I deal 100 damage") isn't implemented.
+
+- **What a fight reveals of an opponent's hand.** The log never shows an opponent's hand; a fight shows a Time Flies
+  when it comes out, with the stats it had in the hand (it may have been buffed in the shop). The first card the
+  fight took is the leftmost. Seeing a golden one implies its three regular copies were merged away. The tracker
+  uses this in Fight Replay and in the after-fight re-run and later fights of the game (`RevealedHands`). What a
+  Captain Croc swallowed is likewise only known from its Last Breath. Hypothesis apart from the stats, which the
+  log shows.
 
 ## 6. Random choices
 
