@@ -357,6 +357,12 @@ Simulator:   matches
   line, which is how the replay steers it.
 - Toil and Trouble's two targets: random. The log names both on its one `FX_UNIQUE_TOILANDTROUBLE` line, which is how
   the replay steers them.
+- Fireball's front-row pick: random. The `FX_UNIQUE_FIREBALL` line names the pick first, then the characters behind it
+  (5 of 5 casts in the logs). Only the pick is steered in a replay (`fight_replay._PICKS_NAMED_FIRST`).
+- "Reduce a stat to 1" (Poison Apple and Rotten Appletree for Health, Fog for Attack): the stat as it is *now* becomes 1,
+  damage already taken and buffs included (2026-12-10 log: Scion of the Storm 238/213, hit for 10, Poison Apple leaves
+  it 238/1). The simulator lowers max Health by current Health less 1 and keeps the damage. Hypothesis: the game stores
+  it the same way; a later heal or a lost support/aura bonus (`_lose_max_health`) would tell, and no log shows one yet.
 - The Great Pumpkin's picks: see section 4.
 - Everything else the replay can't match to the log is listed per fight as "left to chance".
 
