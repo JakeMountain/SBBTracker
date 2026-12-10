@@ -114,27 +114,46 @@ After that step the simulator plays its own fight, so its panel keeps drifting. 
 differences are still outlined, but they aren't new findings.
 
 ### Timeline and controls
-- **Timeline:** one mark per step; clicking or dragging moves through the fight.
-  - Step 0 is "start of fight": start-of-fight effects and spells.
-  - The first divergence is a red ◆, and steps after it are hollow ○.
-  - The last mark is the result.
+- **Steps and beats** (added 2026-12-10): a step is an attack and everything up to the next one; each step is cut
+  finer into **beats**: the attack itself (its hits and the deaths they cause), then each effect after it that
+  changed the board (a Last Breath, a slay, a buff, a spell...), in order. Step 0's first beat is the starting
+  boards. The game's beats start at its effect lines (`PlayFX`, `CastSpell`); the simulator's at each ability it
+  fires (the fight observer's `trigger` / `trigger_end`). An effect that changed nothing (a quest counter, gold)
+  joins the beat before. Fights are still *compared* by step: within a step the simulator may do the effects in
+  another order.
+- **Matching the two sides' beats:** side by side, a step's beats are matched by the card that acted (a diff of the
+  two lists); a beat only one side has stands alone, and the other panel shows its board as it was ("nothing here").
+  That is what shows *where* in a step the simulator goes wrong: the game does Water Wraith's buff first, the
+  simulator last; the Shoulder Faeries' buff gives 35/14 in the game and 16/14 in the simulator.
+- **Timeline:** a **big dot** per step (attack), a **small dot** per effect after it; clicking or dragging moves
+  through the fight.
+  - The divergence is a red ◆, on the beat of the differing step where a difference that lasts to the step's end
+    first shows (the culprit), and everything after it is hollow ○.
+  - Side by side, an amber dot is a beat where the two sides differ only for the moment, or only one side has it:
+    the effects' order, which the step's end doesn't keep. Characters that differ only for the moment are outlined
+    amber, not red.
+  - The last mark (the fight's end) is a square.
 - **Buttons:**
-  - first, previous, **Play/Pause**, next, last;
-  - "Step N of M · <what happens>";
-  - a speed menu: 0.5×, 1× (one step a second), 2×, 4×.
+  - fight's start, previous attack, previous beat, **Play/Pause**, next beat, next attack, fight's end;
+  - "Step N of M · <the attack> · effect k/n: <what acted>";
+  - a speed menu: 0.5×, 1× (an attack a second; an effect takes half that), 2×, 4×.
+- **Panels:** each panel's title says what its beat is ("IN THE GAME · Last Breath: Wombats in Disguise").
 - **Animation:** Play moves the boards on smoothly. The attack arrow is drawn and the stat badges fade in over about
   300 ms; stepping by hand is instant. "Reduce motion" in Settings turns animation off.
 - **Keys:**
-  - ← / →: step;
+  - ← / →: a beat;
+  - Ctrl+← / Ctrl+→: an attack;
   - Space: play/pause;
-  - Home / End: first/last step;
+  - Home / End: the fight's start/end;
   - D: jump to the divergence;
   - ↑ / ↓: previous/next fight;
-  - Ctrl+C: copy report.
+  - Ctrl+C: copy report (it lists the step beat by beat, both sides).
 
 ### What happened (bottom)
 - Each side's events for this step in plain sentences, e.g. "Lancelot (5/9) attacks Tiny (2/8)", "Tiny → 2/3", "Statue
-  +3 attack (from: Medusa?)".
+  +3 attack (from: Medusa?)". The simulator's buffs have no event of their own, so its beats end with the same
+  "Name → a/h" lines the game's log has.
+- The beat shown stands out and the rest of the step is faded, scrolled to the beat.
 - Lines that differ between the two sides are tinted.
 - "Show raw log lines" swaps the left column for the exact log lines of the step, with line numbers, for debugging.
 - The divider can be dragged, and the panel can be collapsed.

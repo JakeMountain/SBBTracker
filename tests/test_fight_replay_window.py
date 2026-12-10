@@ -86,10 +86,45 @@ class ModelTest(unittest.TestCase):
         model.set_step(99)
         self.assertEqual(model.step, 14)
 
+    def test_beat_by_beat_and_attack_by_attack(self):
+        model = loaded_model(first=DIVERGING)
+        model.set_step(8)
+        self.assertEqual((model.step, model.beat), (8, 0))
+        visited = []
+        while model.step == 8:
+            visited.append(model.beat)
+            model.next_beat()
+        self.assertEqual(visited, [0, 1, 2, 3, 4])  # (side by side: the beats of both sides)
+        model.previous_beat()
+        self.assertEqual((model.step, model.beat), (8, 4))
+        model.previous_step()  # (to this step's attack first)
+        self.assertEqual((model.step, model.beat), (8, 0))
+        model.previous_step()
+        self.assertEqual((model.step, model.beat), (7, 0))
+        model.next_step()
+        self.assertEqual((model.step, model.beat), (8, 0))
+        model.last_step()
+        self.assertEqual(model.position, len(model.positions()) - 1)
+        self.assertFalse(model.next_beat())
+
+    def test_the_real_view_stops_only_at_the_games_beats(self):
+        model = loaded_model(first=DIVERGING)
+        model.set_view(VIEW_REAL)
+        self.assertEqual([b for s, b in model.positions() if s == 8], [0, 1, 2, 3])  # (not the simulator's own)
+        model.set_view(VIEW_SIDE)
+        model.set_step(8)
+        for _ in range(4):
+            model.next_beat()
+        self.assertEqual((model.step, model.beat), (8, 4))
+        model.set_view(VIEW_REAL)  # (that beat is the simulator's only: back to the game's last)
+        self.assertEqual((model.step, model.beat), (8, 3))
+        settings.set_(settings.fight_replay_view, '')
+
     def test_jump_to_the_divergence(self):
         model = loaded_model(first=DIVERGING)
         self.assertTrue(model.jump_to_divergence())
         self.assertEqual((model.step, model.divergence_step), (8, 8))
+        self.assertEqual(model.beat, 3)  # (the Shoulder Faeries' buff: the beat where the difference starts)
         model.select_fight(CLEAN)
         self.assertEqual(model.step, 0)  # (another fight starts at its start)
         self.assertFalse(model.jump_to_divergence())
@@ -270,7 +305,9 @@ class WindowTest(unittest.TestCase):
         self.assertFalse(w.banner.isHidden())
         self.assertIn('Shoulder Faeries 35/14', w.banner_label.text())
         self.assertIn('Shoulder Faeries 16/14', w.banner_label.text())
-        self.assertEqual(w.timeline.divergence, 8)
+        self.assertEqual(w.model.positions()[w.timeline.divergence], (8, 3))
+        self.assertEqual(w.timeline.current, w.timeline.divergence)
+        self.assertIn('effect 3/4: Shoulder Faeries', w.step_label.text())
         self.assertGreater(w.game_events.count(), 3)
         w.model.select_fight(CLEAN)
         self.assertTrue(w.banner.isHidden())
@@ -281,12 +318,18 @@ class WindowTest(unittest.TestCase):
         w = self.window
         w.open_text(TEXT, {}, first=DIVERGING)
         keys = {s.key().toString(): s for s in w.findChildren(QShortcut)}
-        self.assertEqual(set(keys), {'Left', 'Right', 'Home', 'End', 'Space', 'D', 'Up', 'Down', 'Ctrl+C'})
-        keys['Right'].activated.emit()
-        keys['Right'].activated.emit()
+        self.assertEqual(set(keys), {'Left', 'Right', 'Ctrl+Left', 'Ctrl+Right', 'Home', 'End', 'Space', 'D', 'Up',
+                                     'Down', 'Ctrl+C'})
+        keys['Ctrl+Right'].activated.emit()
+        keys['Ctrl+Right'].activated.emit()
         self.assertEqual(w.model.step, 2)
-        keys['Left'].activated.emit()
+        keys['Ctrl+Left'].activated.emit()
         self.assertEqual(w.model.step, 1)
+        w.model.set_step(8)
+        keys['Right'].activated.emit()
+        self.assertEqual((w.model.step, w.model.beat), (8, 1))
+        keys['Left'].activated.emit()
+        self.assertEqual((w.model.step, w.model.beat), (8, 0))
         keys['D'].activated.emit()
         self.assertEqual(w.model.step, 8)
         keys['End'].activated.emit()
@@ -306,10 +349,49 @@ class WindowTest(unittest.TestCase):
         self.assertEqual(w.timer.interval(), 1000)
         w.speed.setCurrentIndex(3)
         self.assertEqual(w.timer.interval(), 250)
-        for _ in range(10):
+        for _ in range(len(w.model.positions()) + 2):
             w.tick()
         self.assertEqual(w.model.step, w.model.n_steps - 1)
         self.assertFalse(w.playing)
+
+    def test_play_goes_beat_by_beat_and_an_effect_takes_half_the_time(self):
+        w = self.window
+        w.open_text(TEXT, {}, first=DIVERGING)
+        w.model.set_step(8)
+        w.toggle_play()
+        self.assertEqual(w.timer.interval(), 500)  # (next: the Water Wraith's buff, an effect)
+        w.model.set_step(7)
+        for _ in range(4):
+            w.tick()
+        self.assertEqual((w.model.step, w.model.beat), (8, 3))
+        w.model.set_step(7)
+        self.assertEqual(w.interval(), 1000)  # (next: step 8's attack)
+        w.stop_play()
+
+    def test_the_events_of_the_beat_shown_stand_out(self):
+        w = self.window
+        w.open_text(TEXT, {}, first=DIVERGING)
+        w.model.jump_to_divergence()
+
+        def rows(widget):
+            return [(widget.item(i).text(), not widget.item(i).data(frw.OTHER_BEAT)) for i in range(widget.count())]
+        game, sim = rows(w.game_events), rows(w.sim_events)
+        self.assertIn(('Shoulder Faeries → 35/14', True), game)
+        self.assertIn(('Shoulder Faeries → 16/14', True), sim)  # (the simulator's buff, worded like the game's)
+        self.assertIn(('Wombats in Disguise attacks Nian, Sea Terror', False), sim)  # (the step's other beats: faded)
+        self.assertEqual(sum(shown for _, shown in game), 2)
+
+    def test_the_panels_say_what_each_beat_is(self):
+        w = self.window
+        w.open_text(TEXT, {}, first=DIVERGING)
+        w.model.set_step(8)
+        w.model.next_beat()
+        self.assertEqual(w.board_game.state.caption, 'Water Wraith')
+        self.assertIn('nothing here', w.board_sim.state.caption)
+        self.assertEqual(w.board_game.state.for_now, set(w.board_game.state.differences))  # (amber: only the order)
+        marks = w.timeline.marks
+        self.assertTrue(marks[w.timeline.current].for_now and not marks[w.timeline.current].big)
+        self.assertIn('only in the game', marks[w.timeline.current].title)
 
     def test_reduce_motion_turns_the_animation_off(self):
         w = self.window
@@ -403,6 +485,7 @@ class WindowTest(unittest.TestCase):
         self.assertTrue(any('(you)' in t for t in lines) and any('(opponent)' in t for t in lines))
         # while the copied report keeps the slots
         self.assertIn('Opponent slot 6 Wombats in Disguise attacks Me slot 3', fight_share.report_text(model.detail, 8))
+        self.assertIn('  4. - | Water Wraith\n', fight_share.report_text(model.detail, 8))  # (and the step's beats)
 
     def test_the_fight_list_marks_each_fight(self):
         w = self.window
@@ -480,6 +563,23 @@ class FightFileTest(unittest.TestCase):
         self.assertEqual({k: v for k, v in detail.steps[8].differences.items()}, fresh.steps[8].differences)
         self.assertEqual([c.key for chars in detail.steps[8].sim.board.values() for c in chars],
                          [c.key for chars in fresh.steps[8].sim.board.values() for c in chars])
+        # and its beats
+        self.assertEqual(detail.divergence_beat(), fresh.divergence_beat())
+        self.assertEqual([(b.kind, b.log and b.log.caption, b.sim and b.sim.beat, b.differences)
+                          for b in detail.beats(8)],
+                         [(b.kind, b.log and b.log.caption, b.sim and b.sim.beat, b.differences)
+                          for b in fresh.beats(8)])
+
+    def test_a_file_from_before_beats_shows_each_step_as_one(self):
+        body = json.loads(gzip.decompress(fight_file.build(self.fights[DIVERGING])))
+        for step in body['steps']['steps']:
+            step.pop('beats')
+        shared = fight_file.read(gzip.compress(json.dumps(body).encode()))
+        model = FightReplayModel(background=False)
+        model.load_shared(shared)
+        self.assertEqual(model.positions(), [(i, 0) for i in range(model.n_steps)])
+        self.assertTrue(model.jump_to_divergence())
+        self.assertEqual((model.step, model.beat), (8, 0))
 
     def test_it_holds_nothing_personal(self):
         for index in (DIVERGING, CLEAN):

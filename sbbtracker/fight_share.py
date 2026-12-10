@@ -67,6 +67,15 @@ def report_text(detail: DetailedReplay, step: int, note: str = '') -> str:
         out += [f'  {line}' for line in side.events] if side and side.events else ['  none']
         out.append(f'{title} boards after this step:')
         out += _side_board(detail, side) if side else ['  (no such step)']
+    beats = detail.beats(step)
+    if len(beats) > 1:  # (what happened in order, the two sides' effects matched by the card that acted)
+        out.append('This step beat by beat (log | simulator):')
+
+        def said(side):
+            if side is None:
+                return '(no such step)'
+            return side.caption if side.beat is not None else '-'
+        out += [f'  {n}. {said(b.log)} | {said(b.sim)}' for n, b in enumerate(beats)]
     out.append('Differences at this step:')
     out += [f'  {detail.describe_key(key)}: {", ".join(aspects)}' for key, aspects in current.differences.items()] \
         or ['  none']

@@ -1,6 +1,10 @@
 """
 What the fight replay window shows, kept apart from how it looks (the widgets only draw from this, like the overlays
-do from OverlayState): the loaded game's fights, the selected fight, the current step and the view mode.
+do from OverlayState): the loaded game's fights, the selected fight, where in it (a step, and a beat of that step:
+fight_replay.Beat) and the view mode.
+
+Moving goes beat by beat (next_beat, previous_beat), or attack by attack (next_step, previous_step: a step's first
+beat). Side by side every beat of either side is a place to stop; the real view stops only at the game's own.
 
 Loading a log and replaying its fights run on a QThread, so the window never freezes; picking another game cancels
 the one being loaded. Every change is a signal.
@@ -63,7 +67,7 @@ class FightReplayModel(QObject):
         self.game = {}  # what the title bar says: 'title' and the like (see the window)
         self.shared = None  # the fight_file.SharedFight being shown, if the fights came from a .sbbfight file
         self.fights, self.details = [], {}
-        self.fight_index, self.step = 0, 0
+        self.fight_index, self.step, self.beat = 0, 0, 0
         self._view = ''
         self._generation = 0
         self._open_first = None  # the fight to open when a log's fights are read
@@ -77,7 +81,7 @@ class FightReplayModel(QObject):
         for loader in self._loaders:
             loader.requestInterruption()
         self.game, self.shared = dict(game or {}), None
-        self.fights, self.details, self.fight_index, self.step, self._view = [], {}, 0, 0, ''
+        self.fights, self.details, self.fight_index, self.step, self.beat, self._view = [], {}, 0, 0, 0, ''
         return self._generation
 
     def _start(self, loader):
@@ -150,6 +154,7 @@ class FightReplayModel(QObject):
         self.fight_ready.emit(index)
         if index == self.fight_index:
             self.step = min(self.step, self.n_steps - 1)
+            self.step, self.beat = self._snap(self.step, self.beat)
             self.view_changed.emit()
             self.step_changed.emit()
 
@@ -209,14 +214,53 @@ class FightReplayModel(QObject):
             return
         self._view = mode
         settings.set_(settings.fight_replay_view, mode)  # (remembered)
+        self.step, self.beat = self._snap(self.step, self.beat)  # (a beat only the simulator has isn't in real view)
         self.view_changed.emit()
+
+    # --- where in the fight ---
+
+    def positions(self) -> list:
+        """[(step, beat)] of every place to stop, in order: the timeline's marks."""
+        detail = self.detail
+        if detail is None:
+            return [(i, 0) for i in range(self.n_steps)]
+        real = self.view_mode == VIEW_REAL
+        return [(s, b) for s in range(len(detail.steps)) for b, beat in enumerate(detail.beats(s))
+                if not (real and b and (beat.log is None or beat.log.beat is None))]
+
+    def _snap(self, step, beat) -> tuple:
+        """The place to stop at or just before (step, beat)."""
+        return max((p for p in self.positions() if p <= (step, beat)), default=(0, 0))
+
+    @property
+    def position(self) -> int:
+        """The index of where we are in positions()."""
+        here = (self.step, self.beat)
+        return max((i for i, p in enumerate(self.positions()) if p <= here), default=0)
+
+    @property
+    def is_big(self) -> bool:
+        """Whether we are at a step's start (its attack) rather than an effect after it."""
+        return self.beat == 0
+
+    def _go(self, step, beat):
+        step, beat = self._snap(step, beat)
+        if (step, beat) != (self.step, self.beat):
+            self.step, self.beat = step, beat
+            self.step_changed.emit()
+
+    def set_position(self, index: int):
+        positions = self.positions()
+        if positions:
+            self._go(*positions[max(0, min(index, len(positions) - 1))])
 
     # --- moving ---
 
     def select_fight(self, index: int):
-        if not self.fights or not 0 <= index < len(self.fights) or (index == self.fight_index and self.step == 0):
+        if not self.fights or not 0 <= index < len(self.fights) or (index == self.fight_index and
+                                                                     (self.step, self.beat) == (0, 0)):
             return
-        self.fight_index, self.step = index, 0
+        self.fight_index, self.step, self.beat = index, 0, 0
         self.fight_changed.emit()
         self.step_changed.emit()
 
@@ -227,30 +271,42 @@ class FightReplayModel(QObject):
         self.select_fight(max(self.fight_index - 1, 0))
 
     def set_step(self, step: int):
-        step = max(0, min(step, self.n_steps - 1))
-        if step != self.step:
-            self.step = step
-            self.step_changed.emit()
+        """To a step's start (its attack)."""
+        self._go(max(0, min(step, self.n_steps - 1)), 0)
+
+    def next_beat(self) -> bool:
+        """One beat on; False at the end."""
+        index = self.position
+        if index >= len(self.positions()) - 1:
+            return False
+        self.set_position(index + 1)
+        return True
+
+    def previous_beat(self):
+        self.set_position(self.position - 1)
 
     def next_step(self) -> bool:
-        """One step on; False at the last step."""
+        """To the next attack; False at the last."""
         if self.step >= self.n_steps - 1:
             return False
         self.set_step(self.step + 1)
         return True
 
     def previous_step(self):
-        self.set_step(self.step - 1)
+        """To this step's attack, or from there to the one before."""
+        self.set_step(self.step if self.beat else self.step - 1)
 
     def first_step(self):
-        self.set_step(0)
+        self._go(0, 0)
 
     def last_step(self):
-        self.set_step(self.n_steps - 1)
+        """To the end of the fight: the last step's last beat."""
+        self.set_position(len(self.positions()) - 1)
 
     def jump_to_divergence(self) -> bool:
-        step = self.divergence_step
-        if step is None:
+        """To where the simulator parts ways: the beat of the differing step where the boards first differ."""
+        where = self.detail.divergence_beat() if self.detail else None
+        if where is None:
             return False
-        self.set_step(step)
+        self._go(*where)
         return True

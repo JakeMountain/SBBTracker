@@ -169,6 +169,100 @@ class DetailedReplayTest(unittest.TestCase):
         self.assertEqual(fr.replay_fight(self.fights[21]).to_dict(), self.diverging.replay.to_dict())
 
 
+class BeatsTest(unittest.TestCase):
+    """Each step is cut finer into beats (fight_replay.Beat): its attack (or the fight's start), then each effect that
+    changed the board, on both sides; the detailed view matches the two sides' beats by the card that acted."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.fights = fr.read_fights(FIXTURE)
+        cls.sim = [fr.replay_with_steps(fight)[1] for fight in cls.fights]
+        cls.diverging = fr.detail_replay(cls.fights[21])
+        cls.clean = fr.detail_replay(cls.fights[24])
+
+    def sides(self):
+        for fight, sim_steps in zip(self.fights, self.sim):
+            for name, steps in (('log', fight.steps), ('sim', sim_steps)):
+                for step in steps:
+                    yield f'fight {fight.index} {name} step {step.index}', step
+
+    def test_beats_cut_each_step_without_losing_anything(self):
+        for where, step in self.sides():
+            beats = step.beats
+            self.assertEqual(beats[0].kind, 'start' if step.index == 0 else 'attack', where)
+            self.assertTrue(all(b.kind == 'effect' for b in beats[1:]), where)
+            self.assertEqual([k for b in beats for k in b.summons], step.summons, where)
+            self.assertEqual([k for b in beats for k in b.deaths], step.deaths, where)
+            self.assertEqual([d for b in beats for d in b.damage], [d[:2] for d in step.damage], where)
+            self.assertEqual(beats[-1].stats, step.stats, where)  # (the last beat ends where the step does)
+
+    def test_an_effect_beat_always_changes_the_board(self):
+        for where, step in self.sides():
+            for before, beat in zip(step.beats, step.beats[1:]):
+                self.assertTrue(beat.summons or beat.deaths or beat.damage or beat.stats != before.stats, where)
+                self.assertTrue(beat.source.startswith('SBB_'), (where, beat.source))  # (it says who acted)
+
+    def test_the_logs_beats_start_at_its_effect_lines_and_cover_the_step(self):
+        for fight in self.fights:
+            for step in fight.steps:
+                ranges = fr.beat_line_ranges(fight, step.index)
+                self.assertEqual(len(ranges), len(step.beats))
+                self.assertTrue(all(a[1] == b[0] for a, b in zip(ranges, ranges[1:])))
+                for beat in step.beats[1:]:
+                    line = fight.lines[beat.line - 1]
+                    self.assertTrue('[ActionPlayFX]' in line or '[ActionCastSpell]' in line, line)
+                    self.assertNotIn('FX_GENERIC_ATTACK_EXTRA', line)  # (that one goes with the bonus attack)
+
+    def captions(self, detail, step):
+        def caption(side):
+            return side.caption if side is not None and side.beat is not None else None
+        return [(caption(b.log), caption(b.sim)) for b in detail.beats(step)]
+
+    def test_the_two_sides_beats_are_matched_by_what_acted(self):
+        # The game does the Water Wraith's buff before Wombats in Disguise's Last Breath, the simulator after the
+        # Shoulder Faeries it summons: matched, the rest line up and the Water Wraith stands alone on each side.
+        self.assertEqual(self.captions(self.diverging, 8), [
+            ('Wombats in Disguise attacks Nian, Sea Terror', 'Wombats in Disguise attacks Nian, Sea Terror'),
+            ('Water Wraith', None),
+            ('Last Breath: Wombats in Disguise', 'Last Breath: Wombats in Disguise'),
+            ('Shoulder Faeries', 'Shoulder Faeries'),
+            (None, 'Water Wraith')])
+        last_breath = self.diverging.beats(8)[2]
+        faeries = ('Player13  ', 6, 'SBB_CHARACTER_GOODANDEVILSISTERS')
+        self.assertEqual((last_breath.log.summons, last_breath.sim.summons), ([faeries], [faeries]))
+        attack = self.diverging.beats(8)[0]
+        self.assertNotIn(faeries, [c.key for c in attack.log.board['Player13  '] if c.alive])  # (not yet)
+
+    def test_where_it_parts_ways_is_the_beat_whose_difference_lasts(self):
+        d = self.diverging
+        water_wraith = ('Me        ', 2, 'SBB_CHARACTER_WATERWRAITH')
+        faeries = ('Player13  ', 6, 'SBB_CHARACTER_GOODANDEVILSISTERS')
+        self.assertEqual(d.divergence_beat(), (8, 3))  # (the Shoulder Faeries' buff, not the Water Wraith's order)
+        self.assertEqual(d.beats(8)[1].differences, {water_wraith: ['stats']})
+        self.assertEqual(d.for_now(8, 1), {water_wraith})  # (only the order: the step ends with it the same)
+        self.assertEqual(set(d.beats(8)[3].differences) - d.for_now(8, 3), {faeries})
+        self.assertEqual(d.beats(8)[-1].differences, d.steps[8].differences)
+
+    def test_a_clean_fight_differs_at_no_steps_end(self):
+        d = self.clean
+        self.assertIsNone(d.divergence_beat())
+        for step in range(len(d.steps)):
+            beats = d.beats(step)
+            self.assertEqual(beats[-1].differences, {})
+            for beat in range(len(beats)):
+                self.assertEqual(d.for_now(step, beat), set(beats[beat].differences))
+
+    def test_a_step_worked_out_without_beats_is_one_beat(self):
+        step = copy.copy(self.diverging.steps[8])
+        step.beats = []
+        detail = copy.copy(self.diverging)
+        detail.steps = list(detail.steps)
+        detail.steps[8] = step
+        (only,) = detail.beats(8)
+        self.assertEqual((only.kind, only.log.beat, only.sim.beat, only.differences), ('attack', 0, 0, step.differences))
+        self.assertEqual(only.log.board, step.log.board)
+
+
 class WithoutThePlantedBugTest(unittest.TestCase):
     def setUp(self):
         planted_bug.remove()

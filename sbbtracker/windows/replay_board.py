@@ -3,7 +3,8 @@ One panel of the fight replay window: both boards of a fight at one step, the op
 like the game does. It draws the card art, frames and numbers with BoardComp's own methods (windows/board_comps.py),
 on a layout of its own, and adds what a replay needs: the attacker lifted with an arrow to the defender, stat
 badges, the dead greyed out, summons glowing, and a red outline and a ≠ on every character that differs from the
-other panel.
+other panel (amber where it differs only for the moment: the two do a step's effects in another order). Its
+title line says what the beat shown is (a Last Breath, a spell...).
 
 It draws from a PanelState and never reads the model. `progress` (0 to 1) is how far the step's changes have
 come in: the window animates it when playing, and it is 1 otherwise.
@@ -34,6 +35,7 @@ LOGICAL_H = 2 * BLOCK_H + BLOCK_GAP
 TITLE_H = 26  # (in widget pixels: the panel's title, above the scaled boards)
 
 DIFFERENT = QColor("#ff5252")  # (also marked with a ≠, so it doesn't rely on the colour)
+FOR_NOW = QColor("#ffb300")  # (a difference within a step that the step's end doesn't keep: the effects' order)
 GAIN, LOSS = QColor("#4caf50"), QColor("#ff5252")
 ATTACK = QColor("#ffd54f")
 SUMMON = QColor("#80deea")
@@ -59,6 +61,8 @@ class PanelState:
     differences: dict = field(default_factory=dict)  # character key -> aspects, to outline (side by side only)
     tips: dict = field(default_factory=dict)  # character key -> tooltip text
     message: str = ''  # drawn instead of the boards (a skipped fight, a step the side doesn't have)
+    caption: str = ''  # what this beat is (after the title, muted)
+    for_now: set = field(default_factory=set)  # keys among the differences that differ only for the moment: amber
 
 
 def tile_pos(block: int, slot: int) -> tuple:
@@ -122,8 +126,7 @@ class ReplayBoard(BoardComp):
             font.setPixelSize(14)
             font.setBold(True)
             painter.setFont(font)
-            painter.setPen(QColor("#b0bec5"))
-            painter.drawText(QRectF(0, 0, self.width(), TITLE_H), Qt.AlignCenter, self.state.title)
+            self.draw_title(painter, font)
             if self.state.message:
                 painter.setPen(QColor("white"))
                 font.setBold(False)
@@ -143,6 +146,28 @@ class ReplayBoard(BoardComp):
             self.draw_attack(painter)
         finally:
             painter.end()
+
+    def draw_title(self, painter, font):
+        """The panel's title, and after it what the beat is."""
+        title, caption = self.state.title, self.state.caption
+        rect = QRectF(0, 0, self.width(), TITLE_H)
+        if not caption:
+            painter.setPen(QColor("#b0bec5"))
+            painter.drawText(rect, Qt.AlignCenter, title)
+            return
+        plain = QFont(font)
+        plain.setBold(False)
+        caption = f"  ·  {caption}"
+        width = painter.fontMetrics().horizontalAdvance(title)
+        painter.setFont(plain)
+        caption = painter.fontMetrics().elidedText(caption, Qt.ElideRight, max(40, int(self.width() - width - 16)))
+        total = width + painter.fontMetrics().horizontalAdvance(caption)
+        x = max(4.0, (self.width() - total) / 2)
+        painter.setPen(QColor("#e0e0e0"))
+        painter.drawText(QRectF(x + width, 0, self.width() - x - width, TITLE_H), Qt.AlignLeft | Qt.AlignVCenter, caption)
+        painter.setFont(font)
+        painter.setPen(QColor("#b0bec5"))
+        painter.drawText(QRectF(x, 0, width + 2, TITLE_H), Qt.AlignLeft | Qt.AlignVCenter, title)
 
     def draw_block(self, painter, block, player, scale, ox, oy):
         y0 = block * (BLOCK_H + BLOCK_GAP)
@@ -232,11 +257,13 @@ class ReplayBoard(BoardComp):
         elif before is not None and (before.attack, before.health) != (char.attack, char.health):
             self.draw_badge(painter, rect, char.attack - before.attack, char.health - before.health)
         if char.key in self.state.differences:
-            painter.setPen(QPen(DIFFERENT, 9))
+            for_now = char.key in self.state.for_now
+            color = FOR_NOW if for_now else DIFFERENT
+            painter.setPen(QPen(color, 9))
             painter.setBrush(Qt.NoBrush)
             painter.drawRoundedRect(rect.adjusted(-5, -5, 5, 5), 14, 14)
-            self.draw_tag(painter, QRectF(rect.right() - 62, rect.top() - 4, 62, 0), "≠", DIFFERENT, QColor("white"),
-                          corner=True)
+            self.draw_tag(painter, QRectF(rect.right() - 62, rect.top() - 4, 62, 0), "≠", color,
+                          QColor("#212121") if for_now else QColor("white"), corner=True)
         painter.restore()
 
     def draw_tag(self, painter, rect, text, background, foreground, corner=False):
