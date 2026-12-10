@@ -48,7 +48,8 @@ def cast_croc_bait(target, croc_uid, slot):
 
 def fight(my_board, their_board=(), events=()):
     """A fight: the boards (as fight-board lines, with fresh uids) and what happens in it."""
-    return [BRAWL, create('Hero', '0000e001', 'Hero', 0, '0/20', player=OPP), *my_board, *their_board,
+    return [BRAWL, create('Hero', '0000e001', 'Hero', 0, '0/20', player=OPP),
+            create('Hero', '0000e000', 'Hero', 0, '0/20'), *my_board, *their_board,
             *events, DONE]
 
 
@@ -90,11 +91,22 @@ class YourCrocTest(unittest.TestCase):
                        *fight([create('CaptainCroc', 'f0000001', 'Char', 3, '11/11')])])
         board = boards(updates)[0]
         self.assertEqual(crocs(board), {'3': [('WickedWitchoftheEast', 208, 52, True)]})
-        # (the simulator is given it in the Croc's slot; the card's id is the game's, "WEST" for the East)
-        croc = sim_input.to_sim_input(board)[ME]['characters'][0]
-        self.assertEqual(croc['swallowed'], [{
+        # The simulator is given it in the Croc's slot, with the spells cast before the swallow, and the spells
+        # cast by now (Croc Bait itself is one): what a Scion of the Storm would count since. (The card's id is the
+        # game's: "WEST" for the East.)
+        data = sim_input.to_sim_input(board)[ME]
+        self.assertEqual(data['characters'][0]['swallowed'], [{
             'id': 'SBB_CHARACTER_WICKEDWITCHOFTHEWEST', 'attack': 208, 'health': 52, 'golden': True, 'cost': 3,
-            'position': 4, 'tribes': ['evil', 'mage'], 'quest_counter': -1}])
+            'position': 4, 'tribes': ['evil', 'mage'], 'quest_counter': -1, 'spells_cast': 0}])
+        self.assertEqual(data['spells_cast'], 1)
+
+    def test_the_spells_cast_since_the_swallow_are_counted(self):
+        spell = '[RECV] @0 [ActionCastSpell] {}<0000d00{}> --> NONE<00000000>'
+        updates = run([SHOP, spell.format('FreeRoll', 1), MY_WITCH, *cast_croc_bait(WITCH, '0000c001', 3),
+                       spell.format('ForGlory!', 2), spell.format('FreeRoll', 3),
+                       *fight([create('CaptainCroc', 'f0000001', 'Char', 3, '10/10')])])
+        data = sim_input.to_sim_input(boards(updates)[0])[ME]
+        self.assertEqual((data['characters'][0]['swallowed'][0]['spells_cast'], data['spells_cast']), (1, 4))
 
     def test_a_croc_is_found_on_the_fight_board_by_its_slot(self):
         updates = run([SHOP, MY_WITCH, *cast_croc_bait(WITCH, '0000c001', 3),
@@ -136,6 +148,10 @@ class YourCrocTest(unittest.TestCase):
         before, after = boards(updates)
         self.assertEqual(crocs(before), {'3': None})
         self.assertEqual(crocs(after), {'3': [('Cat', 7, 7, False)]})
+        # (what came out had its own stats: the simulator takes no aura off them)
+        inside = sim_input.to_sim_input(after)[ME]['characters'][0]['swallowed'][0]
+        self.assertTrue(inside['own_stats'])
+        self.assertNotIn('spells_cast', sim_input.to_sim_input(after)[ME])
         # (and that fight's odds are worked out again with it)
         hindsight, revealed = boards(updates, log_parser.JOB_HINDSIGHT)[0]
         self.assertEqual(revealed, {'croc': {ME: Counter({('Cat', False): 1})}})

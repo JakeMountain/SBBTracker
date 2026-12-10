@@ -506,6 +506,10 @@ class Card(Event):
     assumed: bool = False  # in a hand only because a fight revealed it (RevealedHands)
     # A Captain Croc's: the cards it holds (Crocs), placed where it is. None when that isn't known.
     swallowed: Optional[list] = None
+    # Your hero's on a fight board: the spells you have cast this game, as the log shows them (Crocs). A card a Croc
+    # holds: that count when it was swallowed (a Scion of the Storm's bonus grows with the spells cast since).
+    spells_cast: Optional[int] = None
+    own_stats: bool = False  # a card a Croc holds, learned from what came out of it: its stats are its own
 
 
 @_event
@@ -898,8 +902,9 @@ class Crocs:
     Croc, so the simulator is told what is inside (`Card.swallowed`), when it is known:
 
     - Your own Crocs are followed through the shop by card uid. The cast names the character swallowed; the Croc made
-      next holds it, with the stats it had (they stay as they were while it is inside: the played Croc gave back a
-      golden 208/52 Witch swallowed at 208/52). Three Crocs combined (FX_TRIPLECARDS_START names them) or one
+      next holds it, with the stats it had then and the spells you had cast by then (its own stats stay as they
+      were while it is inside: the played Croc gave back a golden 208/52 Witch swallowed at 208/52; what auras gave
+      it, its own included, is worked out again when it comes out: TO-035). Three Crocs combined (FX_TRIPLECARDS_START names them) or one
       upgraded (Knighthood, Hand of Midas: an ActionTransformCard and a new card) hold all that theirs held, in that
       order. A fight board's cards are copies with new uids, so your Croc there is matched by its slot.
     - When a Croc dies its summons are logged: FX_GENERIC_LASTBREATH on the Croc, then each character with its own
@@ -917,6 +922,8 @@ class Crocs:
 
     def reset(self):
         self.cards = {}  # uid -> the latest line of each of your characters, outside fights
+        self.spells_cast = 0  # your ActionCastSpell lines this game (a few spells a game have none: only a
+        # difference between two counts is exact)
         self.held = {}  # uid of one of your Crocs -> the Cards it holds, in the order swallowed
         self.slot = {}  # uid of one of your Crocs -> its board slot, or None while it is off the board
         self.pending = None  # what the next Croc of yours is made with (a cast, a triple, an upgrade)
@@ -949,6 +956,8 @@ class Crocs:
         return None
 
     def _effect(self, effect):
+        if effect.action_type == EVENT_CASTSPELL:
+            self.spells_cast += 1
         if effect.action_type == EVENT_CASTSPELL and effect.source and effect.source[0] == CROC_BAIT:
             uid = effect.targets[0][1] if effect.targets else None
             target = self.cards.get(uid)
@@ -958,6 +967,9 @@ class Crocs:
                 target.swallowed = None if held is None else self._placed(held, target)
                 if held is None:
                     target = None
+            if target is not None:
+                target = copy.copy(target)
+                target.spells_cast = self.spells_cast - 1  # (before this cast)
             self.pending = [target] if target is not None else _UNKNOWN
         elif effect.action_type == EVENT_TRANSFORMCARD and effect.source and effect.source[0] == CROC:
             self.pending = self.held.get(effect.source[1], _UNKNOWN)
@@ -966,6 +978,16 @@ class Crocs:
             self.pending = _UNKNOWN if None in held else [card for cards in held for card in cards]
 
     # -- a fight -------------------------------------------------------------------------------------------------
+
+    @staticmethod
+    def _own(cards) -> list:
+        """Copies of cards that came out of a Croc, marked: their stats are their own."""
+        own = []
+        for card in cards:
+            card = copy.copy(card)
+            card.own_stats = True
+            own.append(card)
+        return own
 
     @staticmethod
     def _placed(cards, croc: Card) -> list:
@@ -991,6 +1013,12 @@ class Crocs:
                 if held is not None:
                     card.swallowed = self._placed(held, card)
                 self.fight[card.card_uid] = _FightCroc(playerid, card, mine, held is not None, [])
+            # The spells cast by now, for what a Croc holds that counts them since (only then: the log's count runs a
+            # few short of the game's, and the simulator otherwise works it out from the board's Scions)
+            if any(inside.spells_cast is not None for card in board for inside in card.swallowed or ()):
+                for card in board:
+                    if card.zone == 'Hero':
+                        card.spells_cast = self.spells_cast
 
     def _observe_fight(self, action):
         if isinstance(action, Card) and action.task == TASK_GETROUNDGATHER:
@@ -1023,11 +1051,12 @@ class Crocs:
             if came_out is None:
                 continue
             if croc.mine is not None and len(came_out) >= len(self.held.get(croc.mine) or ()):
-                # (what came out is what the game holds; a golden Croc short of room showed only part of it)
-                self.held[croc.mine] = [copy.copy(card) for card in came_out]
+                # (what came out is what the game holds, with its own stats; a golden Croc short of room showed
+                # only part of it)
+                self.held[croc.mine] = self._own(came_out)
             if not croc.known:
                 card = copy.copy(croc.card)
-                card.swallowed = self._placed(came_out, croc.card)
+                card.swallowed = self._placed(self._own(came_out), croc.card)
                 filled[uid] = card
                 revealed[croc.playerid].update((c.content_id, bool(c.is_golden)) for c in came_out)
         if not filled or len(filled) < sum(not croc.known for croc in crocs.values()):

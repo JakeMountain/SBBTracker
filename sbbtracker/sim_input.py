@@ -7,7 +7,9 @@ nothing about the parser. No Qt, so it can be tested on its own.
                                  "cost": 4, "position": 1-7, "tribes": ["evil", "monster"], "quest_counter": 0}],
                  "treasures": ["SBB_TREASURE_..."], "hero": "SBB_HERO_...", "spells": ["SBB_SPELL_..."],
                  "level": 2, "hand": [<characters, as above>],
-                 (a Captain Croc's character also has "swallowed": [<characters, as above>], when it is known)
+                 (a Captain Croc's character also has "swallowed": [<characters, as above>], when it is known,
+                  each with "spells_cast" then, or "own_stats": True when its stats are its own)
+                 "spells_cast": n   (yours: the spells you have cast this game, as the log shows them)
                  "mihri_buff": n   (King Lion only)}}
 
 Ids are always the card database's SBB_ ids, never the log's card names. matches/*.json saves this, with
@@ -32,7 +34,17 @@ def _character(card) -> dict:
         'quest_counter': int(card.counter) if card.counter else 0,
     }
     if getattr(card, 'swallowed', None) is not None:  # (a Captain Croc whose contents are known: log_parser.Crocs)
-        character['swallowed'] = [_character(inside) for inside in card.swallowed]
+        character['swallowed'] = [_swallowed(inside) for inside in card.swallowed]
+    return character
+
+
+def _swallowed(card) -> dict:
+    """A card a Captain Croc holds: the spell count when it was swallowed, or that its stats are its own."""
+    character = _character(card)
+    if getattr(card, 'own_stats', False):
+        character['own_stats'] = True
+    elif getattr(card, 'spells_cast', None) is not None:
+        character['spells_cast'] = card.spells_cast
     return character
 
 
@@ -51,6 +63,8 @@ def from_boards(boards: dict) -> dict:
                 player_data['hero'] = card.content_id
                 hero_counter = card.counter
                 player_data['level'] = int(card.level) if getattr(card, 'level', None) else 0
+                if getattr(card, 'spells_cast', None) is not None:  # (yours: log_parser.Crocs)
+                    player_data['spells_cast'] = card.spells_cast
             elif card.zone == 'Spell' or (card.zone == 'NONE' and '_SPELL_' in card.content_id):
                 player_data['spells'].append(card.content_id)
             elif card.zone == 'Hand':
