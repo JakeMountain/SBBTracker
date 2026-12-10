@@ -95,8 +95,9 @@ it were a card bug:
 - There's a `TODO` or "this probably doesn't work with X" next to the code you're changing (Empress Pea's file says
   exactly that about Riverwish Mermaid). Someone already saw the flaw and patched around it.
 - You're copying logic from another card's file. Move it to the shared code instead, as `Character.own_stats()` was
-  for Southern Siren, Polywoggle and the Reduplicator: three cards that all needed "a character without what its board
-  lends it".
+  for Southern Siren's copy and Polywoggle's transform, which both need "a character without what its board lends it".
+  Check that the shared idea really fits each card: the Reduplicator's copy stays on the same board, so it keeps
+  those stats and doesn't use `own_stats()`.
 
 A special case is sometimes right: the game has card-specific exceptions too. When it is, say in a comment what game
 behaviour it models and why the general rule doesn't cover it.
