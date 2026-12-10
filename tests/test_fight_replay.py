@@ -202,13 +202,36 @@ class LogReaderTest(unittest.TestCase):
 class WhatTheFightShowedTest(unittest.TestCase):
     def shown(self, step, treasures=()):
         fight = fr.LoggedFight('x', 0, 1, 'Me', {}, [step])
-        data = {player: {'treasures': list(treasures), 'hand': []} for player in ('Me', 'Them')}
+        data = {player: {'treasures': list(treasures), 'hand': [], 'characters': []} for player in ('Me', 'Them')}
         return fr.with_what_the_fight_showed(fight, data)
 
-    def test_an_opponents_time_flies_is_put_in_their_hand(self):
-        data = self.shown(fr.Step(0, from_hand=[('Them', False), ('Me', False)]))
-        self.assertEqual([card['id'] for card in data['Them']['hand']], [fr.TIME_FLIES])
+    def test_an_opponents_time_flies_is_put_in_their_hand_with_the_stats_it_came_out_with(self):
+        data = self.shown(fr.Step(0, from_hand=[('Them', False, 5, 3), ('Me', False, 2, 2)]))
+        self.assertEqual([(card['id'], card['attack'], card['health']) for card in data['Them']['hand']],
+                         [(fr.TIME_FLIES, 5, 3)])
         self.assertEqual(data['Me']['hand'], [])  # (mine is logged)
+
+    def hand_after(self, hand, shown):
+        fight = fr.LoggedFight('x', 0, 1, 'Me', {}, [fr.Step(0, from_hand=[('Them',) + card for card in shown])])
+        cards = [{'id': fr.TIME_FLIES, 'golden': golden, 'attack': 4 if golden else 2, 'health': 4 if golden else 2,
+                  'position': 0} for golden in hand]
+        data = {player: {'treasures': [], 'characters': [], 'hand': list(cards) if player == 'Them' else []} for player in ('Me', 'Them')}
+        return [(card['golden'], card['attack']) for card in fr.with_what_the_fight_showed(fight, data)['Them']['hand']]
+
+    def test_the_card_the_fight_took_comes_first(self):
+        # an assumed regular one from an earlier fight, and the golden one the fight took out first
+        self.assertEqual(self.hand_after([False, True], [(True, 4, 4)]), [(True, 4)])  # (the golden took the regular's place)
+        self.assertEqual(self.hand_after([False, False], [(False, 7, 7)]), [(False, 7), (False, 2)])
+
+    def test_a_captains_croc_gets_what_its_last_breath_summoned(self):
+        step = fr.Step(0, swallowed=[('Them', 'SBB_CHARACTER_WICKEDWITCHOFTHEWEST', True, 208, 52)])
+        fight = fr.LoggedFight('x', 0, 1, 'Me', {}, [step])
+        croc = {'id': fr.CAPTAIN_CROC, 'attack': 11, 'health': 11, 'golden': False, 'position': 4}
+        data = {'Me': {'treasures': [], 'hand': [], 'characters': []},
+                'Them': {'treasures': [], 'hand': [], 'characters': [croc]}}
+        swallowed = fr.with_what_the_fight_showed(fight, data)['Them']['characters'][0]['swallowed']
+        self.assertEqual([(c['id'], c['golden'], c['attack'], c['health']) for c in swallowed],
+                         [('SBB_CHARACTER_WICKEDWITCHOFTHEWEST', True, 208, 52)])
 
     def test_a_dear_spell_cast_twice_marks_forking_rod(self):
         twice = fr.Step(0, casts=[(None, 'SBB_SPELL_PIGOMORPH', 'Me')] * 2)

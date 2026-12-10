@@ -64,6 +64,7 @@ def sim_card_id(content_id: str) -> str:
 
 
 TIME_FLIES = 'SBB_CHARACTER_LEAPFROG'
+CAPTAIN_CROC = 'SBB_CHARACTER_CAPTAINCROC'
 
 _names = {}  # card id -> name, built on first use
 
@@ -94,7 +95,8 @@ class Step:
     # for steering random choices: characters the step's effects picked (in order), and card ids that appeared
     hints: list = field(default_factory=list)  # (key, source card id) of single-target effects (PlayFX, CastSpell)
     hint_ids: list = field(default_factory=list)  # (the cards created: summons, and spells cast at random)
-    from_hand: list = field(default_factory=list)  # (player, golden) of each Time Flies that came out of a hand
+    swallowed: list = field(default_factory=list)  # (player, card id, golden, attack, health) of what a Captain Croc's Last Breath summoned
+    from_hand: list = field(default_factory=list)  # (player, golden, attack, health) of each Time Flies that came out of a hand, with the stats it had in it
     casts: list = field(default_factory=list)  # (caster, or None if the log doesn't say; spell; the card picked's owner)
     causes: dict = field(default_factory=dict)  # key -> card ids that targeted it with an effect (PlayFX)
     events: list = field(default_factory=list)  # (simulator only) what happened, as tuples for sim_event_text()
@@ -121,10 +123,11 @@ class LoggedFight:
 
 
 class _LogCard:
-    __slots__ = ('player', 'zone', 'slot', 'id', 'attack', 'health', 'alive')
+    __slots__ = ('player', 'zone', 'slot', 'id', 'attack', 'health', 'alive', 'golden')
 
-    def __init__(self, player, zone, slot, id, attack=0, health=0):
+    def __init__(self, player, zone, slot, id, attack=0, health=0, golden=False):
         self.player, self.zone, self.slot, self.id = player, zone, int(slot), id
+        self.golden = golden
         self.attack, self.health, self.alive = attack, health, True
 
     def key(self):
@@ -188,12 +191,14 @@ class _FightReader:
             uid, zone, slot = m['uid'], m['zone'], int(m['slot'])
             card = self.cards.get(uid)
             if kind == 'ActionCreateCard' or card is None:
-                card = self.cards[uid] = _LogCard(m['player'], zone, slot, card_id(m['name']))
+                card = self.cards[uid] = _LogCard(m['player'], zone, slot, card_id(m['name']),
+                                                  golden='Flags:+G' in text)
                 step.hint_ids.append(card.id)
                 if zone == 'Char':
                     step.summons.append(card.key())
                     if card.id == TIME_FLIES:
-                        step.from_hand.append((card.player, 'Flags:+G' in text))
+                        step.from_hand.append((card.player, 'Flags:+G' in text,
+                                               int(m['attack'] or 0), int(m['health'] or 0)))
             else:
                 card.zone, card.slot = zone, slot
             if m['attack'] is not None:
@@ -231,6 +236,11 @@ class _FightReader:
             src = _CARD.match(src)
             if not src:
                 return
+            if kind == 'ActionPlayFX' and fx == 'FX_UNIQUE_CAPTAINCROC_SUMMON':
+                swallowed = self._card(src['uid'])  # (the character the Croc swallowed, as it comes out)
+                if swallowed is not None:
+                    step.swallowed.append((swallowed.player, swallowed.id, swallowed.golden,
+                                           swallowed.attack, swallowed.health))
             if kind == 'ActionPlayFX' and fx == 'FX_GENERIC_ATTACK_EXTRA':
                 self.extra_attacks.add(src['uid'])
             if kind == 'ActionPlayFX' and fx == 'FX_UNIQUE_PIGOMORPH':
@@ -620,13 +630,34 @@ def with_what_the_fight_showed(fight: LoggedFight, data: dict) -> dict:
     data = copy.deepcopy(data)
     for player, board in data.items():
         if player != fight.me:
-            shown = Counter(golden for step in fight.steps for owner, golden in step.from_hand if owner == player)
-            known = Counter(card['golden'] for card in board.get('hand', ()) if card['id'] == TIME_FLIES)
-            for golden, count in (shown - known).items():
-                stats = 4 if golden else 2
-                board.setdefault('hand', []).extend(
-                    {'id': TIME_FLIES, 'attack': stats, 'health': stats, 'golden': golden, 'cost': 4, 'position': 0,
-                     'tribes': ['animal'], 'quest_counter': 0} for _ in range(count))
+            # The cards the fight took out of the hand, as they came out (stats the hand card had, in the order the
+            # game took them: the leftmost first), then whatever else is known to be in it.
+            shown = [(golden, attack, health) for step in fight.steps
+                     for owner, golden, attack, health in step.from_hand if owner == player]
+            hand = board.setdefault('hand', [])
+            others = [card for card in hand if card['id'] != TIME_FLIES]
+            flies = [card for card in hand if card['id'] == TIME_FLIES]
+            first = []
+            for golden, attack, health in shown:
+                like = next((card for card in flies if card['golden'] == golden), None)
+                if like is not None:
+                    flies.remove(like)
+                if golden:  # made of three regular ones (see RevealedHands.without_merged)
+                    for regular in [card for card in flies if not card['golden']][:3]:
+                        flies.remove(regular)
+                first.append({'id': TIME_FLIES, 'attack': attack, 'health': health, 'golden': golden, 'cost': 4,
+                              'position': 0, 'tribes': ['animal'], 'quest_counter': 0})
+            board['hand'] = others + first + flies
+            for position, card in enumerate(board['hand']):
+                card['position'] = position
+        swallowed = [card for step in fight.steps for owner, *card in step.swallowed if owner == player]
+        crocs = [char for char in board['characters'] if char['id'] == CAPTAIN_CROC and 'swallowed' not in char]
+        if swallowed and crocs:
+            # What a Croc swallowed is never logged, only what its Last Breath summoned. (With several Crocs on a
+            # side, all of it goes to the first one.)
+            crocs[0]['swallowed'] = [{'id': card_id_, 'attack': attack, 'health': health, 'golden': golden,
+                                      'cost': 0, 'tribes': card_tribes(card_id_), 'quest_counter': 0}
+                                     for card_id_, golden, attack, health in swallowed]
         treasures = board['treasures']
         if 'SBB_TREASURE_COMPACTMIRROR' in treasures:
             # casts without the Rod: the Wand of Weirding's (and the Mimic's) are not the Rod's doing
