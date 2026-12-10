@@ -36,6 +36,9 @@ Bug reports and pull requests are welcome at https://github.com/JakeMountain/SBB
   Save a copy of a log from a game that shows the problem, and test by replaying it rather than waiting for live games.
 - **Logs in tests:** to add a game to `tests/fixtures/logs`, run `tools/make_fixture_log.py`, which strips and
   anonymizes it. Read the result before committing it.
+- **Fixing the simulator:** read [docs/fixing-the-simulator.md](docs/fixing-the-simulator.md) first. A wrong fight
+  means some mechanic is modelled wrongly: find and fix the mechanic, sweep the other cards that share it, and test
+  the rule rather than the one board that showed it.
 - **Simulator changes:** check them with `tools/simcheck` (see the README's Tests section). If one changes the
   odds, say so in the PR, with `tools/sim_accuracy.py`'s Brier score before and after if you have logs. Simulator
   changes go to [the simulator fork](https://github.com/JakeMountain/SBBBattleSim) first (open the PR
@@ -58,6 +61,14 @@ Bug reports and pull requests are welcome at https://github.com/JakeMountain/SBB
   differs only in how it's dealt (a stat change instead of damage) is noted, not counted, and "left to chance" counts
   the random choices it couldn't match to the log. What's compared is described in `sbbtracker/fight_replay.py`,
   and the log events it reads in [docs/data-sources.md](docs/data-sources.md#the-fight-play-by-play).
+- **The replay corpus:** `tests/fixtures/logs/corpus` holds anonymized logs (93 real fights) with `baseline.json`,
+  what each fight did when it was last checked. `tests/test_replay_corpus.py` replays them all in a few seconds and
+  fails when a fight that replayed cleanly now diverges (or is skipped), or diverges at an earlier step; the failure
+  names the fight, step, what differs and the cards. Fights that got better pass, with a note. After a change you
+  have checked, `tools/replay_corpus.py --update` writes the new baseline (without `--update` it shows the
+  comparison; extra log paths are replayed too, not compared). When a log shows a bug, add its fixture to the
+  corpus: `tools/make_fixture_log.py <log> tests/fixtures/logs/corpus/<name>.log.gz --games 99`, read the result
+  (nothing in it may identify anyone), then `--update`.
 - **Combat order:** [docs/combat-trigger-order.md](docs/combat-trigger-order.md) says in what order a fight's
   triggers happen, with the log evidence for each rule. Read it before touching combat code, and when a fix changes
   an order, change its rule there first. `tools/trigger_order.py` checks the rules against logs (and `--discover`
