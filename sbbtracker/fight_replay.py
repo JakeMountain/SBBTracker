@@ -54,6 +54,16 @@ _CARD_LINE = re.compile(r'(?P<name>\S+?)<(?P<uid>[0-9a-fA-F]{8})> (?P<player>.{1
                         r'(?: (?P<attack>-?\d+)/(?P<health>-?\d+)(?:\((?P<damage>-?\d+)\))?)?')
 _ARROW = re.compile(r'(?P<src>\S+?)<(?P<suid>[0-9a-fA-F]{8})> --> (?P<mid>\S+) --> (?P<dst>\S+)')
 
+# Which of the characters an effect line (ActionPlayFX) names were random picks, for steering the replay's choices.
+# An effect that names one character picked it; one that names several did something to all of them (an Earthquake,
+# a Falling Stars), except where the game's effect for a card says otherwise. Here: how many of the characters named
+# first were picked.
+_PICKS_NAMED_FIRST = {
+    'FX_LIGHTNINGBOLT_BACKGROUND': 0,  # a Lightning Bolt shows as two effects on its pick: the other one counts
+    'FX_UNIQUE_TOILANDTROUBLE': 2,  # its one effect names both of the characters it picked
+    'FX_UNIQUE_FIREBALL': 1,  # its pick, then the characters behind it (5 casts in the logs, every one so)
+}
+
 
 def card_id(name: str) -> str:
     """The simulator's id for a card name as the log writes it, or 'name:<Name>' if the card file doesn't know it."""
@@ -320,12 +330,11 @@ class _FightReader:
             if fx.startswith('FX_UNIQUE_') and '_SPELL_' in source_id and caster is not None:
                 step.casts.append((caster.player, source_id, None))  # one such line per cast
             targets = _CARD.findall(dst)
-            for name, uid in targets:
+            picks = _PICKS_NAMED_FIRST.get(fx, 1 if len(targets) == 1 else 0)
+            for i, (name, uid) in enumerate(targets):
                 key = self._key(uid)
                 if key is not None and uid != src['uid']:
-                    # (a random pick shows as an effect on one character; a Lightning Bolt shows as two effects.
-                    # Toil and Trouble's one effect names both of the characters it picked)
-                    if fx == 'FX_UNIQUE_TOILANDTROUBLE' or (len(targets) == 1 and fx != 'FX_LIGHTNINGBOLT_BACKGROUND'):
+                    if i < picks:
                         self._hint(key, source_id)
                     step.causes.setdefault(key, [])
                     if source_id not in step.causes[key]:
