@@ -1,6 +1,6 @@
 """
-The Fight Replay window: watch a fight again step by step, and compare the game with the simulator at every step
-(docs/specs/fight-replay.md). It draws from a FightReplayModel (windows/fight_replay_model.py); the boards are
+The Fight Replay window: watch a fight again step by step, and beat by beat within a step (an attack, then each
+effect after it), and compare the game with the simulator at every step (docs/specs/fight-replay.md). It draws from a FightReplayModel (windows/fight_replay_model.py); the boards are
 ReplayBoards (windows/replay_board.py).
 
 Open it from Match History (a game's fights), the Board Comps tab (the game in progress), or Open… (any log file, or a
@@ -9,9 +9,10 @@ saves the fight as a .sbbfight file.
 """
 import logging
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QByteArray, QEasingCurve, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QFont, QIcon, QKeySequence, QPainter, QPen, QPixmap, QPolygonF, QShortcut
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel,
                                QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPlainTextEdit,
@@ -30,6 +31,7 @@ from sbbtracker.windows.replay_board import DIFFERENT, PanelState, ReplayBoard, 
 NO_LOG_TEXT = "This game's fight log is no longer available. Fights are kept from 4.22 on."
 SPEEDS = ((0.5, "0.5×"), (1.0, "1×"), (2.0, "2×"), (4.0, "4×"))
 MUTED = "#90a4ae"
+OTHER_BEAT = Qt.UserRole + 1  # (an event row's data: it belongs to another beat of the step than the one shown)
 RESULT_WORDS = {'win': "Won", 'loss': "Lost", 'tie': "Draw"}
 STATUS_MARKS = {'clean': ("●", "#9e9e9e"), 'diverged': ("◆", "#ff5252"), 'skipped': ("○", "#9e9e9e"),
                 'pending': ("…", "#9e9e9e")}
@@ -41,15 +43,38 @@ def _plain(text: str) -> str:
     return re.sub(r'[^a-z0-9]', '', text.lower())
 
 
-def panel_states(detail: fr.DetailedReplay, step: int, side_by_side: bool):
-    """(the game's panel, the simulator's panel) for a step. The simulator's is None when only the game is shown."""
-    current = detail.steps[step]
-    before = detail.steps[step - 1] if step else None
+def beat_before(detail: fr.DetailedReplay, step: int, beat: int):
+    """The beat before one (the previous step's last, for a step's first), or None at the fight's start."""
+    if beat:
+        return detail.beats(step)[beat - 1]
+    return detail.beats(step - 1)[-1] if step else None
+
+
+def caption(side, other_side_label: str) -> str:
+    """What a side shows at a beat: its own beat's caption, or that it has nothing here."""
+    if side is None:
+        return ''
+    return side.caption if side.beat is not None else tr("nothing here; {0} has this").format(other_side_label)
+
+
+def panel_states(detail: fr.DetailedReplay, step: int, side_by_side: bool, beat: int = None):
+    """(the game's panel, the simulator's panel) for a step, at one of its beats (fight_replay.Beat), or with `beat`
+    None the step as a whole. The simulator's is None when only the game is shown."""
+    if beat is None:
+        current = detail.steps[step]
+        before = detail.steps[step - 1] if step else None
+        for_now, captions = set(), ('', '')
+    else:
+        current = detail.beats(step)[beat]
+        before = beat_before(detail, step, beat)
+        for_now = detail.for_now(step, beat)
+        captions = (caption(current.log, tr("the simulator")), caption(current.sim, tr("the game")))
     players = sorted(detail.players.values(), key=lambda p: p.label != fr.LABEL_OPPONENT)  # the opponent on top
-    tips = step_tips(detail, step)
+    tips = step_tips(detail, step, beat)
     differences = current.differences if side_by_side else {}
     game = PanelState(tr("IN THE GAME"), players, current.log, before.log if before else None, differences, tips,
-                      '' if current.log else tr("The game's log has no step {0}.").format(step))
+                      '' if current.log else tr("The game's log has no step {0}.").format(step),
+                      captions[0], for_now)
     if not side_by_side:
         return game, None
     if detail.replay.status == 'skipped':
@@ -58,14 +83,15 @@ def panel_states(detail: fr.DetailedReplay, step: int, side_by_side: bool):
         message = tr("The simulator's fight ended before step {0}.").format(step)
     else:
         message = ''
-    sim = PanelState(tr("SIMULATOR"), players, current.sim, before.sim if before else None, differences, tips, message)
+    sim = PanelState(tr("SIMULATOR"), players, current.sim, before.sim if before else None, differences, tips, message,
+                     captions[1], for_now)
     return game, sim
 
 
-def step_tips(detail: fr.DetailedReplay, step: int) -> dict:
-    """The tooltip of each character at a step: its name, its stats in the game and in the simulator, and the step's
-    events that mention it."""
-    current = detail.steps[step]
+def step_tips(detail: fr.DetailedReplay, step: int, beat: int = None) -> dict:
+    """The tooltip of each character at a step (or one of its beats): its name, its stats in the game and in the
+    simulator, and the events there that mention it."""
+    current = detail.steps[step] if beat is None else detail.beats(step)[beat]
     chars = {}
     for side in (current.log, current.sim):
         for board in (side.board.values() if side else ()):
@@ -105,21 +131,40 @@ def uid_sides(fight: fr.LoggedFight) -> dict:
 
 def _game_sentences(fight, step) -> list:
     """The game's events at a step as sentences, each card's name followed by MARK and its side."""
+    return [text for text, _ in _game_sentences_at(fight, step)]
+
+
+def _game_sentences_at(fight, step) -> list:
+    """[(sentence, log line number)] of _game_sentences."""
     sides = uid_sides(fight)
     labels = {p: p for p in fight.data}  # (the players' names are replaced below: Me and Opponent)
     out = []
-    for _, line in fr.raw_log_lines(fight, step):
+    for number, line in fr.raw_log_lines(fight, step):
         line = _CARD_UID.sub(lambda m: m.group(1) + (MARK + sides[m.group(2)] if m.group(2) in sides else '')
                              + '<' + m.group(2) + '>', line)
-        out.append(fr.sentence(fr.log_event_text(line, {p: (fr.LABEL_ME if p == fight.me else fr.LABEL_OPPONENT)
-                                                        for p in labels})))
+        out.append((fr.sentence(fr.log_event_text(line, {p: (fr.LABEL_ME if p == fight.me else fr.LABEL_OPPONENT)
+                                                         for p in labels})), number))
     return out
+
+
+def line_beats(detail: fr.DetailedReplay, step: int) -> dict:
+    """{log line number: which of the game's beats of the step it is in}."""
+    if len(detail.beats(step)) == 1:  # (a step worked out before beats: one beat)
+        return {}
+    return {n: beat for beat, (first, end) in enumerate(fr.beat_line_ranges(detail.fight, step))
+            for n in range(first, end)}
 
 
 def happened(detail: fr.DetailedReplay, step: int) -> tuple:
     """([(sentence, differs)] of the game's events at a step, the same for the simulator's), worded alike so that lines
     that match read identically: card names, with (you) or (opponent) added only to a name both players have. A line
     differs if it is about a character that differs between the two."""
+    log, sim = happened_beats(detail, step)
+    return [row[:2] for row in log], [row[:2] for row in sim]
+
+
+def happened_beats(detail: fr.DetailedReplay, step: int) -> tuple:
+    """happened(), each row with the side's beat it belongs to: [(sentence, differs, beat)]."""
     current = detail.steps[step]
     differing = {_plain(fr.card_name(key[2])) for key in current.differences}
     on_board = {p: {c.name for c in view.start} | {c.name for side in (current.log, current.sim) if side
@@ -143,20 +188,26 @@ def happened(detail: fr.DetailedReplay, step: int) -> tuple:
         return line
 
     def rows(lines):
-        out = [line for line in lines if line]
-        return [(line, any(n and n in _plain(line) for n in differing)) for line in out]
-    lines = [finish(line) for line in _game_sentences(detail.fight, step)] if current.log else []
+        return [(line, any(n and n in _plain(line) for n in differing), beat) for line, beat in lines if line]
+    beat_of = line_beats(detail, step)
+    lines = [(finish(line), beat_of.get(number, 0)) for line, number in _game_sentences_at(detail.fight, step)] \
+        if current.log else []
     if step == 0:  # (the boards being set up are the starting boards, not events)
         setup = {f"{_plain(c.name)} appears in slot {c.slot} ({c.attack}/{c.health})"
                  for view in detail.players.values() for c in view.start}
         squash = lambda t: re.sub(r'[^a-z0-9()/ ]', '', t.lower()).replace(' ', '')
-        lines = [line for line in lines if squash(line) not in {squash(t) for t in setup}]
-    return rows(lines), rows(sim_short(_sim_sentence(e)) for e in (current.sim.events if current.sim else []))
+        lines = [(line, beat) for line, beat in lines if squash(line) not in {squash(t) for t in setup}]
+    sim_beats = [b.sim for b in detail.beats(step) if b.sim is not None and b.sim.beat is not None]
+    if len(sim_beats) > 1:
+        sim_lines = [(sim_short(_sim_sentence(e)), side.beat) for side in sim_beats for e in side.events]
+    else:
+        sim_lines = [(sim_short(_sim_sentence(e)), 0) for e in (current.sim.events if current.sim else [])]
+    return rows(lines), rows(sim_lines)
 
 
 _SIM_SENTENCES = ((re.compile(r'^Death: (.+)$'), r'\1 dies'), (re.compile(r'^Summon: (.+)$'), r'\1 appears'),
                   (re.compile(r'^Damage: (.+?) deals (\d+) to (.+)$'), r'\1 deals \2 damage to \3'),
-                  (re.compile(r'^(?:Attack|Transform): '), ''))
+                  (re.compile(r'^(?:Attack|Transform|Stats): '), ''))
 
 
 def _sim_sentence(event: str) -> str:
@@ -240,6 +291,18 @@ class FightRow(QWidget):
         self.setToolTip(tip)
 
 
+class EventRows(QStyledItemDelegate):
+    """Draws a step's event rows, those of the other beats faded (the theme's stylesheet overrides item colours)."""
+
+    def paint(self, painter, option, index):
+        if not index.data(OTHER_BEAT):
+            return super().paint(painter, option, index)
+        painter.save()
+        painter.setOpacity(0.4)
+        super().paint(painter, option, index)
+        painter.restore()
+
+
 class ClickableFrame(QFrame):
     clicked = Signal()
 
@@ -248,32 +311,115 @@ class ClickableFrame(QFrame):
         super().mousePressEvent(event)
 
 
+@dataclass
+class Mark:
+    """One place to stop on the timeline."""
+    big: bool  # a step's start (an attack, or the fight's start) rather than an effect after it
+    title: str  # for the tooltip
+    for_now: bool = False  # (side by side, before the simulator parts ways) the two boards differ here for a moment, or
+    #                        only one side has this beat: they do the step's effects in another order
+    step: int = 0
+
+
 class TimelineBar(QWidget):
-    """One mark per step: click or drag to move through the fight. The first step where the simulator differs is a
-    red diamond, the steps after it are hollow, and the last mark (the result) is a square."""
-    step_requested = Signal(int)
+    """The fight as a row of big dots, the fight's start and then each attack, to click or drag along. The selected
+    step opens a column of small dots above it, one per effect after its attack (a Last Breath, a slay, a spell...),
+    the first nearest; a closed step with effects has a short tick instead. Where the simulator parts ways is a red
+    diamond (on its step, and in its column on the beat) and what follows is hollow; an amber dot is a beat where
+    the two sides differ only for the moment (Mark.for_now). The last step is a square."""
+    step_requested = Signal(int)  # the index of a mark
 
     MARGIN = 18
+    ROW_H = 36  # (the row of big dots)
+    PITCH = 15  # (between the dots of a column)
+    MAX_ROWS = 6  # (a longer column packs its dots closer)
+    OPEN_MS = 180
 
     def __init__(self):
         super().__init__()
-        self.count, self.current, self.divergence, self.titles = 0, 0, None, []
-        self.setFixedHeight(36)
+        self.marks, self.current, self.divergence = [], 0, None
+        self.steps = []  # [[mark index]] by step: its big mark, then its effects
+        self.rows = 0
+        self._open, self._open_step = 1.0, None
+        self.opening = QVariantAnimation(self)
+        self.opening.setDuration(self.OPEN_MS)
+        self.opening.setEasingCurve(QEasingCurve.OutCubic)
+        self.opening.valueChanged.connect(self._set_open)
+        self.setFixedHeight(self.ROW_H)
         self.setMouseTracking(True)
 
-    def set_data(self, count, current, divergence, titles):
-        self.count, self.current, self.divergence, self.titles = count, current, divergence, titles
+    @property
+    def count(self):
+        return len(self.marks)
+
+    def _set_open(self, value):
+        self._open = float(value)
         self.update()
 
-    def x_of(self, index):
-        span = max(1, self.width() - 2 * self.MARGIN)
-        return self.MARGIN + (span * index / (self.count - 1) if self.count > 1 else span / 2)
+    def set_data(self, marks, current, divergence):
+        self.marks, self.current, self.divergence = list(marks), current, divergence
+        self.steps = []
+        for i, mark in enumerate(self.marks):
+            if mark.big or not self.steps:
+                self.steps.append([])
+            self.steps[-1].append(i)
+        self.rows = min(self.MAX_ROWS, max((len(column) - 1 for column in self.steps), default=0))
+        height = self.ROW_H + (self.rows * self.PITCH + 6 if self.rows else 0)
+        if self.height() != height:
+            self.setFixedHeight(height)  # (once per fight: the column's room is kept while stepping)
+        step = self.step_of(current)
+        if step != self._open_step:
+            self._open_step = step
+            self.opening.stop()
+            if settings.get(settings.reduce_motion) or not self.isVisible():
+                self._set_open(1.0)
+            else:
+                self.opening.setStartValue(0.0)
+                self.opening.setEndValue(1.0)
+                self.opening.start()
+        self.update()
 
-    def index_at(self, x):
-        if self.count <= 1:
-            return 0
+    def step_of(self, index):
+        return next((n for n, column in enumerate(self.steps) if index in column), None)
+
+    # --- where things are ---
+
+    def base_y(self):
+        return self.height() - self.ROW_H / 2
+
+    def x_of_step(self, step):
         span = max(1, self.width() - 2 * self.MARGIN)
-        return max(0, min(self.count - 1, round((x - self.MARGIN) / span * (self.count - 1))))
+        return self.MARGIN + (span * step / (len(self.steps) - 1) if len(self.steps) > 1 else span / 2)
+
+    def pitch(self, step):
+        effects = len(self.steps[step]) - 1
+        return min(self.PITCH, self.rows * self.PITCH / effects) if effects else self.PITCH
+
+    def point_of(self, index):
+        """Where a mark is drawn: its step's dot, or its place in the open column (None for a closed column's)."""
+        step = self.step_of(index)
+        if step is None:
+            return None
+        row = self.steps[step].index(index)
+        if row and step != self._open_step:
+            return None
+        return QPointF(self.x_of_step(step), self.base_y() - row * self.pitch(step) * self._open)
+
+    def x_of(self, index):
+        step = self.step_of(index)
+        return self.x_of_step(step) if step is not None else self.MARGIN
+
+    def index_at(self, x, y=None):
+        if not self.steps:
+            return 0
+        step = min(range(len(self.steps)), key=lambda n: abs(self.x_of_step(n) - x))
+        column = self.steps[step]
+        if y is not None and step == self._open_step and len(column) > 1 and abs(self.x_of_step(step) - x) < 16:
+            row = round((self.base_y() - y) / self.pitch(step))
+            return column[max(0, min(row, len(column) - 1))]
+        return column[0]
+
+    # --- drawing ---
 
     def paintEvent(self, event):
         if not self.count:
@@ -281,41 +427,111 @@ class TimelineBar(QWidget):
         painter = QPainter(self)
         try:
             painter.setRenderHint(QPainter.Antialiasing)
-            y = self.height() / 2
-            painter.setPen(QPen(QColor("#546e7a"), 2))
-            painter.drawLine(int(self.x_of(0)), int(y), int(self.x_of(self.count - 1)), int(y))
-            grey = QColor("#9e9e9e")
-            for i in range(self.count):
-                x = self.x_of(i)
-                after = self.divergence is not None and i > self.divergence
-                if i == self.divergence:
-                    painter.setPen(Qt.NoPen)
-                    painter.setBrush(DIFFERENT)
-                    painter.drawPolygon(QPolygonF([QPointF(x, y - 9), QPointF(x + 9, y), QPointF(x, y + 9),
-                                                   QPointF(x - 9, y)]))
-                elif i == self.count - 1 and i > 0:
-                    painter.setPen(QPen(grey, 2))
-                    painter.setBrush(Qt.NoBrush if after else grey)
-                    painter.drawRect(QRectF(x - 5, y - 5, 10, 10))
+            y = self.base_y()
+            grey, amber, line = QColor("#9e9e9e"), QColor("#ffb300"), QColor("#546e7a")
+            painter.setPen(QPen(line, 2))
+            painter.drawLine(QPointF(self.x_of_step(0), y), QPointF(self.x_of_step(len(self.steps) - 1), y))
+            parted = self.step_of(self.divergence) if self.divergence is not None else None
+            for step, column in enumerate(self.steps):
+                x = self.x_of_step(step)
+                big = self.marks[column[0]]
+                effects = [self.marks[i] for i in column[1:]]
+                after = parted is not None and step > parted
+                if effects and step != self._open_step:  # (a closed column: a tick, as long as it has effects)
+                    color = DIFFERENT if step == parted else amber if any(m.for_now for m in effects) and not after \
+                        else grey
+                    painter.setPen(QPen(color, 2, Qt.SolidLine, Qt.RoundCap))
+                    painter.drawLine(QPointF(x, y - 8), QPointF(x, y - 9 - 3 * min(len(effects), 4)))
+                if step == parted:
+                    self._diamond(painter, x, y, 9)
+                    continue
+                color = amber if big.for_now and not after else grey
+                painter.setPen(QPen(color, 2))
+                painter.setBrush(Qt.NoBrush if after else color)
+                rect = QRectF(x - 5, y - 5, 10, 10)
+                if step == len(self.steps) - 1 and step > 0:
+                    painter.drawRect(rect)
                 else:
-                    painter.setPen(QPen(grey, 2))
-                    painter.setBrush(Qt.NoBrush if after else grey)
-                    painter.drawEllipse(QRectF(x - 5, y - 5, 10, 10))
-            painter.setPen(QPen(QColor(primary_color), 3))
-            painter.setBrush(Qt.NoBrush)
-            painter.drawEllipse(QRectF(self.x_of(self.current) - 9, y - 9, 18, 18))
+                    painter.drawEllipse(rect)
+            if self._open_step is not None:
+                self._draw_column(painter, self._open_step, parted)
+            point = self.point_of(self.current)
+            if point is not None:
+                big = self.marks[self.current].big
+                ring = 9 if big else 6
+                painter.setPen(QPen(QColor(primary_color), 3 if big else 2.5))
+                painter.setBrush(Qt.NoBrush)
+                painter.drawEllipse(QRectF(point.x() - ring, point.y() - ring, 2 * ring, 2 * ring))
         finally:
             painter.end()
 
+    def _diamond(self, painter, x, y, d):
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(DIFFERENT)
+        painter.drawPolygon(QPolygonF([QPointF(x, y - d), QPointF(x + d, y), QPointF(x, y + d), QPointF(x - d, y)]))
+
+    def _draw_column(self, painter, step, parted):
+        column = self.steps[step]
+        if len(column) < 2:
+            return
+        x, y = self.x_of_step(step), self.base_y()
+        top = self.point_of(column[-1]).y()
+        painter.setPen(QPen(QColor(84, 110, 122, int(255 * self._open)), 2))
+        painter.drawLine(QPointF(x, y - 6), QPointF(x, top))
+        grey, amber = QColor("#b0bec5"), QColor("#ffb300")
+        for i in column[1:]:
+            point, mark = self.point_of(i), self.marks[i]
+            after = self.divergence is not None and i > self.divergence
+            if i == self.divergence:
+                self._diamond(painter, point.x(), point.y(), 6)
+                continue
+            color = QColor(amber if mark.for_now and not after else grey)
+            color.setAlphaF(self._open)
+            painter.setPen(QPen(color, 1.5))
+            painter.setBrush(Qt.NoBrush if after else color)
+            painter.drawEllipse(QRectF(point.x() - 3.5, point.y() - 3.5, 7, 7))
+        if not self.marks[self.current].big and self.current in column and self._open > 0.6:
+            point = self.point_of(self.current)
+            text = self.marks[self.current].title.split(' · ', 1)[-1]
+            font = QFont(self.font())
+            font.setPixelSize(11)
+            painter.setFont(font)
+            width = painter.fontMetrics().horizontalAdvance(text) + 8
+            left = point.x() + 12 if point.x() + 12 + width < self.width() else point.x() - 12 - width
+            label = QRectF(left, point.y() - 9, width, 18)
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(38, 50, 56, 220))
+            painter.drawRoundedRect(label, 5, 5)
+            painter.setPen(QColor("#eceff1"))
+            painter.drawText(label, Qt.AlignCenter, text)
+
     def mousePressEvent(self, event):
-        self.step_requested.emit(self.index_at(event.position().x()))
+        self.step_requested.emit(self.index_at(event.position().x(), event.position().y()))
 
     def mouseMoveEvent(self, event):
-        index = self.index_at(event.position().x())
+        index = self.index_at(event.position().x(), event.position().y())
         if event.buttons() & Qt.LeftButton:
             self.step_requested.emit(index)
-        if 0 <= index < len(self.titles):
-            self.setToolTip(f"{index}: {self.titles[index]}")
+        if 0 <= index < self.count:
+            self.setToolTip(self.marks[index].title)
+
+
+def timeline_marks(detail: fr.DetailedReplay, positions: list, side_by_side: bool) -> list:
+    """A Mark for each of the model's positions ([(step, beat)])."""
+    marks = []
+    for step, beat in positions:
+        current = detail.beats(step)[beat]
+        own = [side for side in (current.log, current.sim) if side is not None]
+        words = (current.log if current.log is not None and current.log.beat is not None else
+                 current.sim if current.sim is not None and current.sim.beat is not None else None)
+        text = words.caption if words is not None else fr.step_title(detail, step)
+        title = f"{tr('Step')} {step}: {text}" if beat == 0 else f"{tr('Step')} {step} · {text}"
+        one_sided = side_by_side and len(own) == 2 and any(side.beat is None for side in own)
+        for_now = side_by_side and (bool(detail.for_now(step, beat)) or one_sided)
+        if one_sided:
+            title += "  (" + (tr("only in the game") if current.sim.beat is None else tr("only in the simulator")) + ")"
+        marks.append(Mark(beat == 0, title, for_now, step))
+    return marks
 
 
 def opponent_hero(fight: fr.LoggedFight) -> str:
@@ -631,12 +847,22 @@ class FightReplayWindow(QMainWindow):
         upper_layout.addWidget(self.timeline)
         controls = QHBoxLayout()
         self.first_button = QPushButton("⏮")
+        self.previous_attack_button = QPushButton("⏪")
         self.previous_button = QPushButton("◀")
         self.play_button = QPushButton(tr("▶ Play"))
         self.next_button = QPushButton("▶")
+        self.next_attack_button = QPushButton("⏩")
         self.last_button = QPushButton("⏭")
-        for button in (self.first_button, self.previous_button, self.play_button, self.next_button, self.last_button):
+        tips = {self.first_button: tr("The fight's start (Home)"),
+                self.previous_attack_button: tr("The attack before (Ctrl+Left)"),
+                self.previous_button: tr("One beat back (Left)"), self.play_button: tr("Play or pause (Space)"),
+                self.next_button: tr("One beat on (Right)"),
+                self.next_attack_button: tr("The next attack (Ctrl+Right)"),
+                self.last_button: tr("The fight's end (End)")}
+        for button in (self.first_button, self.previous_attack_button, self.previous_button, self.play_button,
+                       self.next_button, self.next_attack_button, self.last_button):
             button.setFocusPolicy(Qt.NoFocus)
+            button.setToolTip(tips[button])
             controls.addWidget(button)
         self.step_label = QLabel()
         self.speed = FitComboBox()
@@ -674,6 +900,7 @@ class FightReplayWindow(QMainWindow):
             column.addWidget(widget, 1)
             columns.addWidget(holder, 1)
             widget.setFocusPolicy(Qt.NoFocus)
+            widget.setItemDelegate(EventRows(widget))
             if widget is self.sim_events:
                 self.sim_column_widgets.append(holder)
         lower_layout.addLayout(columns, 1)
@@ -694,10 +921,12 @@ class FightReplayWindow(QMainWindow):
         self.rerun_button.clicked.connect(self.model.rerun)
         self.banner.clicked.connect(self.model.jump_to_divergence)
         self.why_button.toggled.connect(self.why_label.setVisible)
-        self.timeline.step_requested.connect(self.model.set_step)
+        self.timeline.step_requested.connect(self.model.set_position)
         self.first_button.clicked.connect(self.model.first_step)
-        self.previous_button.clicked.connect(self.model.previous_step)
-        self.next_button.clicked.connect(self.model.next_step)
+        self.previous_attack_button.clicked.connect(self.model.previous_step)
+        self.previous_button.clicked.connect(self.model.previous_beat)
+        self.next_button.clicked.connect(self.model.next_beat)
+        self.next_attack_button.clicked.connect(self.model.next_step)
         self.last_button.clicked.connect(self.model.last_step)
         self.play_button.clicked.connect(self.toggle_play)
         self.speed.currentIndexChanged.connect(self.speed_changed)
@@ -718,8 +947,10 @@ class FightReplayWindow(QMainWindow):
             shortcut = QShortcut(QKeySequence(keys), self)
             shortcut.setContext(Qt.WindowShortcut)
             shortcut.activated.connect(slot)
-        add("Left", self.model.previous_step)
-        add("Right", self.model.next_step)
+        add("Left", self.model.previous_beat)
+        add("Right", self.model.next_beat)
+        add("Ctrl+Left", self.model.previous_step)
+        add("Ctrl+Right", self.model.next_step)
         add("Home", self.model.first_step)
         add("End", self.model.last_step)
         add("Space", self.toggle_play)
@@ -894,15 +1125,16 @@ class FightReplayWindow(QMainWindow):
         self.update_page()
         if detail is None or m.fight is None:
             return
-        step, side_by_side = m.step, m.view_mode == VIEW_SIDE
+        step, beat, side_by_side = m.step, m.beat, m.view_mode == VIEW_SIDE
         animate, self._animate_next = self._animate_next and not settings.get(settings.reduce_motion), False
-        game, sim = panel_states(detail, step, side_by_side)
+        game, sim = panel_states(detail, step, side_by_side, beat)
+        duration = self.animation_time(attack=beat == 0 and step > 0)
         self.board_game.set_state(game)
-        self.board_game.play_in(animate)
+        self.board_game.play_in(animate, duration)
         self.board_sim.setVisible(side_by_side)
         if sim is not None:
             self.board_sim.set_state(sim)
-            self.board_sim.play_in(animate)
+            self.board_sim.play_in(animate, duration)
         self.real_button.setChecked(not side_by_side)
         self.side_button.setChecked(side_by_side)
         self.rerun_button.setVisible(m.shared is not None)
@@ -910,14 +1142,25 @@ class FightReplayWindow(QMainWindow):
         opponent = next((v.hero_name for v in detail.players.values() if v.label == fr.LABEL_OPPONENT), '')
         self.fight_label.setText(f"{tr('Round')} {fight.round} {tr('vs')} {opponent} · {result_text(fight)}")
         self.refresh_banner(detail, step, side_by_side)
-        divergence = m.divergence_step
-        titles = [fr.step_title(detail, i) for i in range(m.n_steps)]
-        self.timeline.set_data(m.n_steps, step, divergence, titles)
-        self.step_label.setText(f"{tr('Step')} {step} {tr('of')} {m.n_steps - 1} · {titles[step]}")
-        self.first_button.setEnabled(step > 0)
-        self.previous_button.setEnabled(step > 0)
-        self.next_button.setEnabled(step < m.n_steps - 1)
-        self.last_button.setEnabled(step < m.n_steps - 1)
+        positions = m.positions()
+        where = detail.divergence_beat()
+        divergence = next((i for i, p in enumerate(positions) if where is not None and p >= where), None)
+        self.timeline.set_data(timeline_marks(detail, positions, side_by_side), m.position, divergence)
+        text = f"{tr('Step')} {step} {tr('of')} {m.n_steps - 1} · {fr.step_title(detail, step)}"
+        if beat:
+            effects = sum(1 for s, b in positions if s == step and b)
+            current = detail.beats(step)[beat]
+            shown = current.log if current.log is not None and current.log.beat is not None else current.sim
+            text += f" · {tr('effect')} {sum(1 for s, b in positions if s == step and 0 < b <= beat)}/{effects}" \
+                    + (f": {shown.caption}" if shown is not None and shown.caption else "")
+        self.step_label.setText(text)
+        at_start, at_end = m.position == 0, m.position >= len(positions) - 1
+        self.first_button.setEnabled(not at_start)
+        self.previous_button.setEnabled(not at_start)
+        self.previous_attack_button.setEnabled(not at_start)
+        self.next_button.setEnabled(not at_end)
+        self.last_button.setEnabled(not at_end)
+        self.next_attack_button.setEnabled(step < m.n_steps - 1)
         self.refresh_events()
 
     def refresh_banner(self, detail, step, side_by_side):
@@ -959,23 +1202,35 @@ class FightReplayWindow(QMainWindow):
         side_by_side = m.view_mode == VIEW_SIDE
         for widget in self.sim_column_widgets:
             widget.setVisible(side_by_side)
-        log_rows, sim_rows = happened(detail, m.step)
+        log_rows, sim_rows = happened_beats(detail, m.step)
+        current = detail.beats(m.step)[m.beat]
+        log_beat = current.log.beat if current.log is not None else None
+        sim_beat = current.sim.beat if current.sim is not None else None
         if self.raw_box.isChecked():
-            mono = QFont("Consolas", 9)
-            for number, line in fr.raw_log_lines(m.fight, m.step):
-                item = QListWidgetItem(f"{number}: {re.sub(r'^.RECV. @\d+ ', '', line)}")
-                item.setFont(mono)
-                self.game_events.addItem(item)
+            beat_of = line_beats(detail, m.step)
+            rows = [(f"{number}: {re.sub(r'^.RECV. @\d+ ', '', line)}", False, beat_of.get(number, 0))
+                    for number, line in fr.raw_log_lines(m.fight, m.step)]
+            self.fill_events(self.game_events, rows, log_beat, QFont("Consolas", 9))
         else:
-            self.fill_events(self.game_events, log_rows)
-        self.fill_events(self.sim_events, sim_rows if side_by_side else [])
+            self.fill_events(self.game_events, log_rows, log_beat)
+        self.fill_events(self.sim_events, sim_rows if side_by_side else [], sim_beat)
 
-    def fill_events(self, widget, rows):
-        for text, differs in rows or [("—", False)]:
+    def fill_events(self, widget, rows, beat=None, font=None):
+        """The step's events; those of the beat shown stand out, the rest of the step is muted."""
+        first = None
+        for text, differs, row_beat in rows or [("—", False, beat)]:
             item = QListWidgetItem(text)
+            if font is not None:
+                item.setFont(font)
             if differs:
                 item.setBackground(QColor(255, 82, 82, 60))
+            if row_beat != beat:
+                item.setData(OTHER_BEAT, True)
+            elif first is None:
+                first = item
             widget.addItem(item)
+        if first is not None:
+            widget.scrollToItem(first, QListWidget.PositionAtTop)
 
     # --- playing ---
 
@@ -983,8 +1238,20 @@ class FightReplayWindow(QMainWindow):
         if self.playing:
             self.timer.start(self.interval())
 
+    EFFECT_TIME = 0.5  # (an effect's beat plays in half the time of an attack's)
+
+    def animation_time(self, attack: bool) -> int:
+        """How long a beat's animation runs: an attack's lunge and impact take longer than an effect, and both fit in
+        the time the speed leaves before the next beat."""
+        beat_time = 1000 / self.speed.currentData() * (1 if attack else self.EFFECT_TIME)
+        return int(min(650 if attack else 320, 0.8 * beat_time))
+
     def interval(self) -> int:
-        return int(1000 / self.speed.currentData())
+        """How long until the next beat: an attack's is the speed's whole second, an effect's half of it."""
+        positions = self.model.positions()
+        index = self.model.position + 1
+        small = index < len(positions) and positions[index][1] > 0
+        return int(1000 / self.speed.currentData() * (self.EFFECT_TIME if small else 1))
 
     def toggle_play(self):
         if self.model.detail is None:
@@ -992,7 +1259,7 @@ class FightReplayWindow(QMainWindow):
         if self.playing:
             self.stop_play()
             return
-        if self.model.step >= self.model.n_steps - 1:
+        if self.model.position >= len(self.model.positions()) - 1:
             self.model.first_step()  # (play again from the start)
         self.playing = True
         self.play_button.setText(tr("⏸ Pause"))
@@ -1005,8 +1272,10 @@ class FightReplayWindow(QMainWindow):
 
     def tick(self):
         self._animate_next = True
-        if not self.model.next_step():
+        if not self.model.next_beat():
             self.stop_play()
+        elif self.playing:
+            self.timer.start(self.interval())
 
     # --- the buttons ---
 

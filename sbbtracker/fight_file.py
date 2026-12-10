@@ -11,6 +11,8 @@ Gzipped JSON, at most MAX_BYTES, format version 1:
                     with its own simulator ("Re-run with my simulator")
     steps           what was worked out when it was shared: both sides' steps with their boards, events and
                     differences (fight_replay.DetailedReplay as plain data), so a viewer needn't run the simulator.
+                    Each step also has its "beats" (added within format 1; a file without them shows each step as
+                    one beat).
                     Left out when the file would be too big otherwise.
 
 Nothing in it names a player (the log has Me and PlayerN), holds an account id, a server address or a session ticket
@@ -66,13 +68,25 @@ def _side_from_dict(data) -> Optional[fr.SideStep]:
     return fr.SideStep(data['index'], list(data['events']),
                        {p: [fr.CharView(**c) for c in chars] for p, chars in data['board'].items()},
                        tuple(_key(k) for k in data['attack']) if data.get('attack') else None,
-                       [_key(k) for k in data.get('summons', [])], [_key(k) for k in data.get('deaths', [])])
+                       [_key(k) for k in data.get('summons', [])], [_key(k) for k in data.get('deaths', [])],
+                       data.get('caption', ''), data.get('beat'), data.get('source', ''),
+                       [(_key(k), amount) for k, amount in data.get('damage', [])], bool(data.get('ranged')))
+
+
+def _differences_to_list(differences: dict) -> list:
+    return [[list(k), aspects] for k, aspects in differences.items()]
+
+
+def _differences_from_list(data) -> dict:
+    return {_key(k): list(aspects) for k, aspects in data}
 
 
 def detail_to_dict(detail: fr.DetailedReplay) -> dict:
     return {'players': {p: asdict(v) for p, v in detail.players.items()},
             'steps': [{'index': s.index, 'log': _side_to_dict(s.log), 'sim': _side_to_dict(s.sim),
-                       'differences': [[list(k), aspects] for k, aspects in s.differences.items()]}
+                       'differences': _differences_to_list(s.differences),
+                       'beats': [{'kind': b.kind, 'log': _side_to_dict(b.log), 'sim': _side_to_dict(b.sim),
+                                  'differences': _differences_to_list(b.differences)} for b in s.beats]}
                       for s in detail.steps],
             'log_steps': detail.log_steps, 'sim_steps': detail.sim_steps, 'replay': asdict(detail.replay)}
 
@@ -81,8 +95,12 @@ def detail_from_dict(data: dict, fight: fr.LoggedFight) -> fr.DetailedReplay:
     players = {}
     for p, v in data['players'].items():
         players[p] = fr.PlayerView(**{**v, 'start': [fr.CharView(**c) for c in v['start']]})
+    # (a file from before beats has none: each step is then one beat, see DetailedReplay.beats)
     steps = [fr.DetailedStep(s['index'], _side_from_dict(s['log']), _side_from_dict(s['sim']),
-                             {_key(k): list(aspects) for k, aspects in s['differences']}) for s in data['steps']]
+                             _differences_from_list(s['differences']),
+                             [fr.DetailedBeat(b['kind'], _side_from_dict(b['log']), _side_from_dict(b['sim']),
+                                              _differences_from_list(b['differences'])) for b in s.get('beats', [])])
+             for s in data['steps']]
     replay = dict(data['replay'])
     for name in ('divergence', 'damage_note'):
         if replay.get(name):

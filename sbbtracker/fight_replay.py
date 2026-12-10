@@ -4,7 +4,10 @@ first does something different. Odds against results (tools/sim_accuracy.py) say
 says *where*: at which attack, and which cards were involved. The command line is tools/fight_replay.py.
 
 A fight is cut into **steps**: step 0 is everything before the first attack (start-of-fight triggers, spells), step N
-is the Nth attack and everything up to the next one. The log's steps come from its fight events (docs/data-sources.md),
+is the Nth attack and everything up to the next one. For watching a fight more finely each step is cut again into
+**beats** (Beat): its start (the attack itself, with its hits and the deaths they cause) and then each effect that
+changed the board (a trigger, a spell), as the log's effect lines and the simulator's abilities show them. Beats are
+only shown, never compared: the simulator may order effects within a step differently from the game. The log's steps come from its fight events (docs/data-sources.md),
 the simulator's from its fight observer (sbbbattlesim.combat.fight(observer=...)). Each step is compared, in this
 order, and the first difference is the fight's **divergence**:
 
@@ -27,6 +30,8 @@ log falls back to a seeded random choice, and the fight is replayed a few times 
 divergence is reported only if no try got past it. No Qt here, so it can be tested on its own.
 """
 import copy
+import dataclasses
+import difflib
 import random
 import re
 import sys
@@ -77,12 +82,41 @@ def card_name(content_id: str) -> str:
 # --- what the log says ------------------------------------------------------------------------------------------
 
 @dataclass
+class Beat:
+    """A part of a step: its start (the attack, or for step 0 the starting boards) or one effect after it that changed
+    the board. Characters are keys, as in Step."""
+    kind: str  # 'start', 'attack' or 'effect'
+    source: str = ''  # (an effect) the card id of what acted: a character, hero, treasure or spell
+    word: str = ''  # (an effect) what kind, when known: 'Last Breath', 'Slay' or 'Spell'
+    line: int = 0  # (the log) the line where it starts; 0 for a step's first beat (it starts where the step does)
+    summons: list = field(default_factory=list)
+    deaths: list = field(default_factory=list)
+    damage: list = field(default_factory=list)  # (target key, amount)
+    stats: dict = field(default_factory=dict)  # at the end of the beat
+    events: list = field(default_factory=list)  # (simulator only) as Step.events
+    actor: object = field(default=None, repr=False, compare=False)  # (while reading) who acts, to merge its effects
+
+
+def _changed(beat: Beat, before: dict) -> bool:
+    return bool(beat.summons or beat.deaths or beat.damage) or beat.stats != before
+
+
+def _effect_word(fx: str, source_id: str) -> str:
+    if 'LASTBREATH' in fx:
+        return 'Last Breath'
+    if 'SLAY' in fx:
+        return 'Slay'
+    return 'Spell' if '_SPELL_' in source_id else ''
+
+
+@dataclass
 class Step:
     """One step of a fight, from the log or the simulator. Characters are keys: (player id, slot 1-7, card id)."""
     index: int
     line: int = 0  # (the log's line number where the step starts; 0 for the simulator)
     attack: Optional[tuple] = None  # (attacker key, defender key)
     bonus: bool = False  # (log only) a bonus attack, out of turn: the log shows FX_GENERIC_ATTACK_EXTRA before it
+    ranged: bool = False  # the attacker shoots (no hit back): the log's "Ranged!", the simulator's ranged attacker
     summons: list = field(default_factory=list)  # keys
     deaths: list = field(default_factory=list)  # keys
     damage: list = field(default_factory=list)  # (target key, amount, source card id)
@@ -95,6 +129,7 @@ class Step:
     casts: list = field(default_factory=list)  # (caster, or None if the log doesn't say; spell; the card picked's owner)
     causes: dict = field(default_factory=dict)  # key -> card ids that targeted it with an effect (PlayFX)
     events: list = field(default_factory=list)  # (simulator only) what happened, as tuples for sim_event_text()
+    beats: list = field(default_factory=list)  # [Beat], the step cut finer (the first is the step's own start)
 
 
 @dataclass
@@ -148,7 +183,8 @@ class _FightReader:
             if heroes and player in boards:
                 name, uid = heroes[-1]
                 self.cards.setdefault(uid, _LogCard(player, 'Hero', 0, card_id(name)))
-        self.steps = [Step(0)]
+        self.steps = [Step(0, beats=[Beat('start')])]
+        self._before = self.snapshot()  # (the stats at the end of the last beat kept)
         self.extra_attacks = set()  # uids shown making a bonus attack (FX_GENERIC_ATTACK_EXTRA) since the last attack
 
     def _card(self, uid):
@@ -162,6 +198,23 @@ class _FightReader:
         card = self.cards.get(uid)
         return card.id if card else card_id(name)
 
+    def _close_beat(self):
+        """Ends the step's last beat. An effect that changed nothing (a quest counter, gold) joins the one before."""
+        beats = self.steps[-1].beats
+        beats[-1].stats = self.snapshot()
+        if beats[-1].kind == 'effect' and not _changed(beats[-1], self._before):
+            beats.pop()
+        else:
+            self._before = beats[-1].stats
+
+    def _effect(self, actor, source_id, word, line_no):
+        """An effect line: a new beat, unless the same card is still at it (a buff on each of several targets)."""
+        last = self.steps[-1].beats[-1]
+        if last.kind == 'effect' and last.actor == actor:
+            return
+        self._close_beat()
+        self.steps[-1].beats.append(Beat('effect', source_id, word, line=line_no, actor=actor))
+
     def _hint(self, key, source_id):
         if key is not None:
             self.steps[-1].hints.append((key, source_id))
@@ -173,10 +226,12 @@ class _FightReader:
             if not m:
                 return
             dst = _CARD.match(m['dst'])
+            self._close_beat()
             self.steps[-1].stats = self.snapshot()
             step = Step(len(self.steps), line=line_no,
                         attack=(self._key(m['suid']), self._key(dst['uid']) if dst else None),
-                        bonus=m['suid'] in self.extra_attacks)
+                        bonus=m['suid'] in self.extra_attacks, ranged=m['mid'].startswith('Ranged'),
+                        beats=[Beat('attack')])
             self.extra_attacks = set()
             self.steps.append(step)
         elif kind in ('ActionCreateCard', 'ActionUpdateCard'):
@@ -191,6 +246,7 @@ class _FightReader:
                 step.hint_ids.append(card.id)
                 if zone == 'Char':
                     step.summons.append(card.key())
+                    step.beats[-1].summons.append(card.key())
                     if card.id == TIME_FLIES:
                         step.from_hand.append((card.player, 'Flags:+G' in text,
                                                int(m['attack'] or 0), int(m['health'] or 0)))
@@ -212,12 +268,14 @@ class _FightReader:
                 target.health -= amount
                 if target.key() is not None and amount > 0:  # (the log has hits for 0; the simulator doesn't)
                     step.damage.append((target.key(), amount, self._id(m['src'], m['suid'])))
+                    step.beats[-1].damage.append((target.key(), amount))
         elif kind == 'ActionDeath':
             m = _CARD.match(text)
             card = self._card(m['uid']) if m else None
             if card is not None and card.zone == 'Char' and card.alive:
                 card.alive = False
                 step.deaths.append(card.key())
+                step.beats[-1].deaths.append(card.key())
         elif kind == 'ActionRemoveCard':
             m = _CARD.match(text)
             card = self._card(m['uid']) if m else None
@@ -231,6 +289,13 @@ class _FightReader:
             src = _CARD.match(src)
             if not src:
                 return
+            if fx == 'FX_UNIQUE_PIGOMORPH':  # (its source is the character the spell picked: see below)
+                self._effect('SBB_SPELL_PIGOMORPH', 'SBB_SPELL_PIGOMORPH', 'Spell', line_no)
+            elif fx != 'FX_GENERIC_ATTACK_EXTRA':  # (that one comes before a bonus attack: it belongs to that)
+                source_id = self._id(src['name'], src['uid'])
+                self._effect(src['uid'], source_id, 'Spell' if kind == 'ActionCastSpell' else
+                             _effect_word(fx, source_id), line_no)
+            step = self.steps[-1]
             if kind == 'ActionPlayFX' and fx == 'FX_UNIQUE_CAPTAINCROC_SUMMON':
                 swallowed = self._card(src['uid'])  # (the character the Croc swallowed, as it comes out)
                 if swallowed is not None:
@@ -271,6 +336,7 @@ class _FightReader:
                 if card.zone == 'Char' and card.alive}
 
     def finish(self):
+        self._close_beat()
         self.steps[-1].stats = self.snapshot()
         return self.steps
 
@@ -360,39 +426,85 @@ class _Recorder:
 
     def __init__(self, players):
         self.players = players
-        self.steps = [Step(0)]
+        self.steps = [Step(0, beats=[Beat('start')])]
+        self._before = None  # (the stats at the end of the last beat kept)
+        self._acting = []  # (actor, card id, word) of the abilities firing now, the outermost first
 
     def snapshot(self):
         return {_sim_key(char): (char.attack, char.health) for player in self.players
                 for char in player.valid_characters()}
 
+    def _close_beat(self):
+        beats = self.steps[-1].beats
+        beats[-1].stats = self.snapshot()
+        if beats[-1].kind == 'effect' and not _changed(beats[-1], self._before):
+            beats.pop()  # (most abilities that fire do nothing: they look for something that isn't there)
+        else:
+            self._before = beats[-1].stats
+
+    def _effect(self, actor, source_id, word):
+        last = self.steps[-1].beats[-1]
+        if last.kind == 'effect' and last.actor == actor:
+            return
+        self._close_beat()
+        self.steps[-1].beats.append(Beat('effect', source_id, word, actor=actor))
+
+    def _note(self, event, summons=(), deaths=(), damage=()):
+        for item in (self.steps[-1], self.steps[-1].beats[-1]):
+            item.events.append(event)
+        beat = self.steps[-1].beats[-1]
+        beat.summons += summons
+        beat.deaths += deaths
+        beat.damage += damage
+
     def __call__(self, kind, **d):
         step = self.steps[-1]
-        if kind == 'attack':
+        if kind == 'trigger':
+            source = d['source']
+            card = source.hero if hasattr(source, 'valid_characters') else source  # (a player's own: its hero's, as
+            #                                                                         the log credits those)
+            self._acting.append((id(source), sim_card_id(str(getattr(card, 'id', '') or '')),
+                                 _TRIGGER_WORDS.get(d.get('event'), '')))
+            self._effect(*self._acting[-1])
+        elif kind == 'trigger_end':
+            if self._acting:
+                self._acting.pop()
+            if self._acting:  # (what the ability that set this one off does next is its own again)
+                self._effect(*self._acting[-1])
+        elif kind == 'attack':
+            self._close_beat()
             step.stats = self.snapshot()
             attack = (_sim_key(d['attacker']), _sim_key(d['defender']))
-            self.steps.append(Step(len(self.steps), attack=attack, events=[('attack',) + attack]))
+            self.steps.append(Step(len(self.steps), attack=attack, events=[('attack',) + attack],
+                                   ranged=bool(getattr(d['attacker'], 'ranged', False)),
+                                   beats=[Beat('attack', events=[('attack',) + attack])]))
         elif kind == 'death':
             step.deaths.append(_sim_key(d['character']))
-            step.events.append(('death', step.deaths[-1]))
+            self._note(('death', step.deaths[-1]), deaths=[step.deaths[-1]])
         elif kind == 'summon':
             step.summons.append(_sim_key(d['character']))
-            step.events.append(('summon', step.summons[-1]))
+            self._note(('summon', step.summons[-1]), summons=[step.summons[-1]])
         elif kind == 'transform':
             step.summons.append(_sim_key(d['new']))
-            step.events.append(('transform', _sim_key(d['old']), step.summons[-1]))
+            self._note(('transform', _sim_key(d['old']), step.summons[-1]), summons=[step.summons[-1]])
         elif kind == 'damage':
             source = d['source']
             step.damage.append((_sim_key(d['target']), d['amount'], sim_card_id(getattr(source, 'id', '') or '')))
-            step.events.append(('damage', step.damage[-1][2], step.damage[-1][0], d['amount']))
+            self._note(('damage', step.damage[-1][2], step.damage[-1][0], d['amount']),
+                       damage=[step.damage[-1][:2]])
         elif kind == 'spell':
             target = d.get('target')
-            step.events.append(('spell', d['player'].id, sim_card_id(str(d['spell'])),
-                                _sim_key(target) if hasattr(target, 'position') else None))
+            spell = sim_card_id(str(d['spell']))
+            self._effect(('spell', d['player'].id, spell), spell, 'Spell')
+            self._note(('spell', d['player'].id, spell, _sim_key(target) if hasattr(target, 'position') else None))
 
     def finish(self):
+        self._close_beat()
         self.steps[-1].stats = self.snapshot()
         return self.steps
+
+
+_TRIGGER_WORDS = {'OnLastBreath': 'Last Breath', 'OnSlay': 'Slay', 'OnAttackAndKill': 'Slay'}
 
 
 class ScriptedRandom(random.Random):
@@ -788,6 +900,24 @@ class SideStep:
     attack: Optional[tuple] = None  # (attacker key, defender key)
     summons: list = field(default_factory=list)  # keys
     deaths: list = field(default_factory=list)  # keys
+    # (a beat's view) what the beat is, in a few words, and which of the side's own beats in the step it is: None
+    # when the side has no beat here (it shows the board as it was) and for a whole step
+    caption: str = ''
+    beat: Optional[int] = None
+    source: str = ''  # (an effect's beat) the card id of what acted
+    damage: list = field(default_factory=list)  # (key, amount) of each hit
+    ranged: bool = False  # (with an attack) the attacker shoots
+
+
+@dataclass
+class DetailedBeat:
+    """One beat of a step on both sides, the two sides' beats matched by what acted (the simulator may do a step's
+    effects in another order, or do one the game didn't). A side with no beat of its own here shows the board as it
+    was (its SideStep has beat None)."""
+    kind: str  # 'start', 'attack' or 'effect'
+    log: Optional[SideStep]  # None when that side has no such step at all
+    sim: Optional[SideStep]
+    differences: dict = field(default_factory=dict)  # character key -> aspects: the two boards differ, right here
 
 
 @dataclass
@@ -796,6 +926,7 @@ class DetailedStep:
     log: Optional[SideStep]  # None when the simulator did more steps than the log
     sim: Optional[SideStep]  # None when the simulator stopped short
     differences: dict = field(default_factory=dict)  # character key -> the ASPECTS in which it differs, this step
+    beats: list = field(default_factory=list)  # [DetailedBeat]: the step's first beat, then its effects
 
 
 @dataclass
@@ -817,6 +948,38 @@ class DetailedReplay:
     def describe_key(self, key) -> str:
         player, slot, cid = key
         return f'{self.label(player)} slot {slot} {card_name(cid)}'
+
+    def beats(self, step: int) -> list:
+        """A step's beats (a step worked out before beats existed is one beat: the whole step)."""
+        current = self.steps[step]
+        if not current.beats:
+            def whole(side):
+                return dataclasses.replace(side, beat=0) if side is not None else None
+            current.beats = [DetailedBeat('start' if step == 0 else 'attack', whole(current.log), whole(current.sim),
+                                          dict(current.differences))]
+        return current.beats
+
+    def divergence_beat(self) -> Optional[tuple]:
+        """(step, beat) where the simulator parts ways: in the step that differs, the first beat where a character
+        differs that still differs at the step's end, else the step's last beat. None if it doesn't part ways."""
+        d = self.replay.divergence
+        if d is None or not self.steps:
+            return None
+        step = min(d.step, len(self.steps) - 1)
+        beats = self.beats(step)
+        if d.aspect == 'result':
+            return step, len(beats) - 1
+        lasting = set(self.steps[step].differences)
+        return step, next((i for i, b in enumerate(beats) if lasting & set(b.differences)), len(beats) - 1)
+
+    def for_now(self, step: int, beat: int) -> set:
+        """The characters that differ at a beat only for the moment: the two sides do the step's effects in another
+        order, and agree again by its end (or, before the simulator parts ways, by any step's end)."""
+        differences = set(self.beats(step)[beat].differences)
+        d = self.replay.divergence
+        if d is None or step < d.step:
+            return differences
+        return differences - set(self.steps[step].differences)
 
 
 def _labels(fight: LoggedFight) -> dict:
@@ -906,8 +1069,125 @@ def sim_event_text(event: tuple, describe) -> str:
 
 
 def _side_steps(steps, boards, events) -> list:
-    return [SideStep(s.index, events[i], boards[i], s.attack, list(s.summons), list(s.deaths))
-            for i, s in enumerate(steps)]
+    return [SideStep(s.index, events[i], boards[i], s.attack, list(s.summons), list(s.deaths),
+                     damage=[d[:2] for d in s.damage], ranged=s.ranged) for i, s in enumerate(steps)]
+
+
+def beat_caption(step: Step, beat: Beat) -> str:
+    if beat.kind == 'start':
+        return 'Start of fight'
+    if beat.kind == 'attack':
+        names = [card_name(key[2]) if key else '?' for key in (step.attack or (None, None))]
+        return f'{names[0]} attacks {names[1]}'
+    name = card_name(beat.source) if beat.source else 'An effect'
+    return f'{beat.word}: {name}' if beat.word else name
+
+
+def beat_line_ranges(fight: LoggedFight, step: int) -> list:
+    """[(first line, the line after the last)] of each of a logged step's beats."""
+    if not fight.steps or not 0 <= step < len(fight.steps):
+        return []
+    beats = fight.steps[step].beats or [Beat('attack')]
+    start = (fight.brawl_line or fight.steps[0].line) if step == 0 else fight.steps[step].line
+    end = fight.steps[step + 1].line if step + 1 < len(fight.steps) else fight.end_line + 1
+    starts = [start] + [b.line for b in beats[1:]] + [end]
+    return [(starts[i], starts[i + 1]) for i in range(len(beats))]
+
+
+def _stat_lines(beat: Beat, before: dict, describe) -> list:
+    """'Stats: <character> → a/h' for each character whose stats a beat changed other than by its hits (the
+    simulator's buffs are no events of their own; the game's log has a line for each)."""
+    hits = Counter()
+    for key, amount in beat.damage:
+        hits[key] += amount
+    out = []
+    for key, (attack, health) in beat.stats.items():
+        old = before.get(key)
+        if old is not None and old != (attack, health) and (old[0], old[1] - hits[key]) != (attack, health):
+            out.append(f'Stats: {describe(key)} → {attack}/{health}')
+    return out
+
+
+def _beat_sides(steps, data, golden, events_of, describe=None) -> list:
+    """Each step's beats as SideSteps ([[SideStep]] by step), the boards at the end of each beat. With `describe`,
+    each beat's events end with its stat changes (_stat_lines)."""
+    beats = [(step, beat) for step in steps for beat in (step.beats or [Beat('attack', stats=step.stats)])]
+    boards = _boards_by_step([beat for _, beat in beats], data, golden)
+    out = [[] for _ in steps]
+    before = {(p, c['position'], sim_card_id(c['id'])): (c['attack'], c['health'])
+              for p, board in data.items() for c in board['characters']}
+    for (step, beat), board in zip(beats, boards):
+        mine = out[step.index]
+        events = events_of(step, len(mine))
+        if describe is not None:
+            events = events + _stat_lines(beat, before, describe)
+        before = beat.stats
+        out[step.index].append(SideStep(step.index, events, board,
+                                        step.attack if beat.kind == 'attack' else None, list(beat.summons),
+                                        list(beat.deaths), beat_caption(step, beat), len(mine), beat.source,
+                                        list(beat.damage), step.ranged and beat.kind == 'attack'))
+    return out
+
+
+def _align(log_beats: list, sim_beats: list) -> list:
+    """[(the log's beat index or None, the simulator's)]: the first beats together, then the effects matched by the
+    card that acted (difflib); unmatched ones in the same place are put together, the rest stand alone."""
+    if not log_beats or not sim_beats:
+        return [(i, None) for i in range(len(log_beats))] + [(None, j) for j in range(len(sim_beats))]
+    pairs = [(0, 0)]
+    a, b = [x.source for x in log_beats[1:]], [x.source for x in sim_beats[1:]]
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        n = min(i2 - i1, j2 - j1)
+        pairs += [(i1 + k + 1, j1 + k + 1) for k in range(n)]
+        pairs += [(i + 1, None) for i in range(i1 + n, i2)] + [(None, j + 1) for j in range(j1 + n, j2)]
+    return pairs
+
+
+def _as_was(side: SideStep) -> SideStep:
+    """A side's board as it was, where it has no beat of its own."""
+    return SideStep(side.index, [], side.board)
+
+
+def _board_differences(log: SideStep, sim: SideStep) -> dict:
+    """{key: aspects} of the characters on which two boards differ: their stats, or one side not having them."""
+    def alive(side):
+        return {c.key: c for chars in side.board.values() for c in chars if c.alive}
+
+    def present(side):
+        return {c.key for chars in side.board.values() for c in chars}
+    a, b = alive(log), alive(sim)
+    out = {}
+    for key in a.keys() | b.keys():
+        if key in a and key in b:
+            if (a[key].attack, a[key].health) != (b[key].attack, b[key].health):
+                out[key] = ['stats']
+        else:
+            other = sim if key in a else log
+            out[key] = ['deaths' if key in present(other) else 'summons']
+    return out
+
+
+def _detailed_beats(log_sides, sim_sides, step_differences, compared) -> list:
+    pairs = _align(log_sides or [], sim_sides or [])
+    out, log, sim = [], None, None
+    for n, (i, j) in enumerate(pairs):
+        if log_sides:
+            log = log_sides[i] if i is not None else _as_was(log)
+        if sim_sides:
+            sim = sim_sides[j] if j is not None else _as_was(sim)
+        kind = 'effect' if n else ('start' if (log or sim).index == 0 else 'attack')
+        differences = {}
+        if compared and log is not None and sim is not None:
+            differences = _board_differences(log, sim)
+            if n == 0 and log.attack != sim.attack:
+                for key in (log.attack or ()) + (sim.attack or ()):
+                    if key:
+                        differences.setdefault(key, []).append('attack')
+            if n == len(pairs) - 1:  # (the step's end: where the step itself is compared)
+                for key, aspects in step_differences.items():
+                    differences[key] = list(dict.fromkeys(differences.get(key, []) + aspects))
+        out.append(DetailedBeat(kind, log, sim, differences))
+    return out
 
 
 def detail_replay(fight: LoggedFight, data: dict = None, tries: int = 5) -> DetailedReplay:
@@ -926,10 +1206,20 @@ def detail_replay(fight: LoggedFight, data: dict = None, tries: int = 5) -> Deta
     def describe(key):
         return f'{labels.get(key[0], key[0].strip())} slot {key[1]} {card_name(key[2])}'
 
-    log_side = _side_steps(fight.steps, _boards_by_step(fight.steps, fight.data, golden), _log_events(fight)) \
+    log_events = _log_events(fight) if fight.steps else []
+    log_side = _side_steps(fight.steps, _boards_by_step(fight.steps, fight.data, golden), log_events) \
         if fight.steps else []
     sim_side = _side_steps(sim_steps, _boards_by_step(sim_steps, data, golden),
                            [[sim_event_text(e, describe) for e in s.events] for s in sim_steps])
+
+    def log_beat_events(step, beat):
+        ranges = beat_line_ranges(fight, step.index)
+        first, end = ranges[beat] if beat < len(ranges) else (0, 0)
+        return [log_event_text(line, labels) for line in fight.lines[first - 1:end - 1] if line.startswith('[RECV]')]
+    log_beats = _beat_sides(fight.steps, fight.data, golden, log_beat_events) if fight.steps else []
+    sim_beats = _beat_sides(sim_steps, data, golden, lambda step, beat: [
+        sim_event_text(e, describe) for e in (step.beats[beat].events if beat < len(step.beats) else step.events)],
+        describe)
     steps = []
     for i in range(max(len(log_side), len(sim_side))):
         log = log_side[i] if i < len(log_side) else None
@@ -943,7 +1233,9 @@ def detail_replay(fight: LoggedFight, data: dict = None, tries: int = 5) -> Deta
                         differences.setdefault(key, [])
                         if aspect not in differences[key]:
                             differences[key].append(aspect)
-        steps.append(DetailedStep(i, log, sim, differences))
+        beats = _detailed_beats(log_beats[i] if log is not None else None, sim_beats[i] if sim is not None else None,
+                                differences, bool(sim_steps))
+        steps.append(DetailedStep(i, log, sim, differences, beats))
     return DetailedReplay(fight, replay, players, steps, len(fight.steps), len(sim_steps))
 
 
