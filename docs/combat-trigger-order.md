@@ -251,21 +251,36 @@ Rule:        A Croc's Last Breath summons the character Croc Bait swallowed, int
              stats are frozen (shop buffs to the Croc stay the Croc's). What auras give it is not: it comes out with
              its own stats, as any summon does (the `CreateCard`), and the side's auras are lent to it again, its
              own aura included (Scion of the Storm's "+2/+2 for each spell you have cast" counts the spells cast
-             while it was inside; Crafty's treasures). A golden Croc (three combined, or one upgraded) summons all it
-             holds, in the order swallowed, from its slot in the spawn order (TO-021).
+             while it was inside; Crafty's treasures). A golden Croc (three combined, or one upgraded) holds what
+             the three held, in the order FX_TRIPLECARDS_START names them, and summons it all in that order: the
+             first into its slot, the rest in the spawn order from there (TO-021). Croc Bait cast twice (Wand of
+             Weirding, Forking Rod) swallows the character, then the Croc it made: a Croc holding a Croc, which comes
+             out as a Croc and gives back the character when it dies in turn. A plain copy of a Croc (Evil Twin)
+             holds nothing, and its Last Breath summons nothing.
 Evidence:    one played fight (2026-12-09 b, round 17: a golden Wicked Witch of the East swallowed at 208/52 came
              out 208/52 in the Croc's slot; the Croc had been buffed to 11/11 since). Summons in 385 logged fights:
              the `CreateCard` stats are the card's own, and 272 of them change in the next update (auras, buffs).
              That auras, Scion's included, are worked out again: player knowledge (Jake, 2026-12-10).
-Confidence:  likely; hypothesis for a golden Croc's order and for a Croc copied (Reduplicator, Phoenix Feather with
-             a Mimic: the copy holds the same).
+             Golden Crocs, from the game's record files (data-sources.md section 2), 2026-12-06:
+             - 23:22 round 16, yours: a triple of Crocs holding a Scion, a golden Monster Book and a golden Great
+               Pumpkin (named in that order) came out Scion, Monster Book, Pumpkin in slots 7, 4, 3 (5 and 6
+               taken). The other golden Croc, a triple of two Crocs made with Wand of Weirding (each shows as the
+               swallowed card removed, a Croc made, that Croc removed, another made) and an Evil Twin copy, gave
+               two Crocs in 6 and 5 with the rest of the board empty: the copy brought nothing. Those Crocs gave
+               the Scion and the Pumpkin. The second Evil Twin copy (Wand: two) died with nothing coming out.
+             - 22:25, an opponent's golden Croc in slot 7 gave a Croc, a Scion and a Scion in 7, 5, 4 (6 taken);
+               that Croc gave a golden Great Pumpkin.
+             Every slot matches TO-021.
+Confidence:  likely; hypothesis for a Croc copied by a card in a fight (Southern Siren, Reduplicator, Phoenix
+             Feather with a Mimic: taken to hold the same).
 Validator:   none
 Simulator:   matches (`CaptainCrocLastBreath`, `Character.own_aura_stats`; tests/interactions/test_captain_croc.py).
              A swallowed card is given with the stats the shop showed; at setup the Croc takes away what the side's
              auras give it then (standing in for those at the swallow) and its own aura at the swallow
-             (`spells_cast` then). The tracker follows your own Crocs from the cast (`log_parser.Crocs`) and learns
-             any Croc from what came out of it (`own_stats`: already its own). The log's spell count runs a few short
-             of the game's (2026-12-07: 13 shown by a Scion, 10 `CastSpell` lines), so only the spells cast since the
+             (`spells_cast` then), for what a Croc inside holds too (it arrives after setup). The tracker follows
+             your own Crocs from the cast, on the board and in the hand (`log_parser.Crocs`), and learns any Croc
+             from what came out of it (`own_stats`: already its own). The log's spell count runs a few short of the
+             game's (2026-12-07: 13 shown by a Scion, 10 `CastSpell` lines), so only the spells cast since the
              swallow are counted from it.
 
 ## 5. Buffs and auras
