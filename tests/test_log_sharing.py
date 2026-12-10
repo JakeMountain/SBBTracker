@@ -113,6 +113,18 @@ class AnonymizeTest(unittest.TestCase):
         result = [job.state for job in jobs if job.job == log_parser.JOB_FIGHTRESULT][0]
         self.assertEqual((result.winner, result.loser, result.damage, result.lost), ("Player1   ", "Me        ", 3, True))
 
+    def test_a_player_named_after_a_card_keeps_the_card(self):
+        # A player called "Geppetto" must not rename the hero Geppetto<38052887> (that lost the hero in fixtures),
+        # but their own name elsewhere still goes.
+        from sbbtracker.anonymize import Anonymizer
+        a = Anonymizer()
+        out = a.text("[RECV] @0 [ActionAddPlayer] Geppetto   <x>=='Geppetto'==" + "A" * 32 + " Level:2 Geppetto<38052887>\n"
+                     "[RECV] @0 [ActionAddPlayer] Mountain23<U>=='Mountain2360'==" + "B" * 32 + " Level:2 Geppetto<38052887>\n"
+                     "Mountain2360 left Geppetto and Geppettos\n")
+        self.assertEqual(out.count("Geppetto<38052887>"), 2)
+        self.assertNotIn("Mountain23", out)
+        self.assertIn("Me left Player1 and Geppettos", out)
+
 
 if __name__ == "__main__":
     unittest.main()

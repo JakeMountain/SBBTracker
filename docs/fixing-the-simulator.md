@@ -135,6 +135,10 @@ If you can't write the test without naming the exact board that diverged, you pr
 
 ## Check the whole simulator, not just the fight you fixed
 
+- `tests/test_replay_corpus.py` (or `tools/replay_corpus.py` for the full list) replays every fight in the corpus,
+  `tests/fixtures/logs/corpus`, in a few seconds. No fight that was clean may regress. When you improve fights,
+  run `tools/replay_corpus.py --update` and commit the new baseline. When you add a log that shows a bug, add its
+  fixture to the corpus (`tools/make_fixture_log.py`, then read it for anything identifying).
 - `tools/fight_replay.py` over every log you have, before and after. The fixed fight should now be clean, and no
   fight that was clean should now diverge. A mechanic fix often cleans up fights you weren't looking at; that
   supports your diagnosis.

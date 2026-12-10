@@ -68,12 +68,15 @@ class Anonymizer:
 
     def text(self, text: str) -> str:
         """A whole log, or part of one. Event lines are rewritten by pattern. Anywhere else, a full name already seen is
-        replaced too (names of 4 characters or more, so a short name can't eat ordinary words)."""
+        replaced too (names of 4 characters or more, so a short name can't eat ordinary words, and never inside a
+        longer word or a card reference, so a player named after a card or hero doesn't rename it)."""
         lines = [self.line(line) for line in redact(text).splitlines(keepends=True)]
         out = "".join(lines)
         for full, name in sorted(self.full_names.items(), key=lambda item: -len(item[0])):
             if len(full) >= 4:
-                out = out.replace(full, name)
+                # (not a card or hero: a player called "Geppetto" must not rename Geppetto<38052887>. Card references
+                # are a name and an 8-digit uid in angle brackets)
+                out = re.sub(r"(?<!\w)" + re.escape(full) + r"(?!\w|<[0-9A-Fa-f]{8}>)", lambda _: name, out)
         return out
 
     def player_id(self, player_id: str) -> str:

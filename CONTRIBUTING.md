@@ -61,6 +61,14 @@ Bug reports and pull requests are welcome at https://github.com/JakeMountain/SBB
   differs only in how it's dealt (a stat change instead of damage) is noted, not counted, and "left to chance" counts
   the random choices it couldn't match to the log. What's compared is described in `sbbtracker/fight_replay.py`,
   and the log events it reads in [docs/data-sources.md](docs/data-sources.md#the-fight-play-by-play).
+- **The replay corpus:** `tests/fixtures/logs/corpus` holds anonymized logs (93 real fights) with `baseline.json`,
+  what each fight did when it was last checked. `tests/test_replay_corpus.py` replays them all in a few seconds and
+  fails when a fight that replayed cleanly now diverges (or is skipped), or diverges at an earlier step; the failure
+  names the fight, step, what differs and the cards. Fights that got better pass, with a note. After a change you
+  have checked, `tools/replay_corpus.py --update` writes the new baseline (without `--update` it shows the
+  comparison; extra log paths are replayed too, not compared). When a log shows a bug, add its fixture to the
+  corpus: `tools/make_fixture_log.py <log> tests/fixtures/logs/corpus/<name>.log.gz --games 99`, read the result
+  (nothing in it may identify anyone), then `--update`.
 - **Combat order:** [docs/combat-trigger-order.md](docs/combat-trigger-order.md) says in what order a fight's
   triggers happen, with the log evidence for each rule. Read it before touching combat code, and when a fix changes
   an order, change its rule there first. `tools/trigger_order.py` checks the rules against logs (and `--discover`
