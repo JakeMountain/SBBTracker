@@ -190,6 +190,14 @@ class LogReaderTest(unittest.TestCase):
         reader.event('ActionPlayFX', 'FX_UNIQUE_PIGOMORPH Medusa<6f9af8d5> --> Pig<ca3f6ad3>', 1)
         self.assertEqual(reader.steps[0].hints, [(('Me        ', 5, 'SBB_CHARACTER_MEDUSA'), 'SBB_SPELL_PIGOMORPH')])
 
+    def test_toil_and_trouble_points_at_both_characters_it_picked(self):
+        reader = fr._FightReader({}, '')
+        reader.cards['96838bfd'] = fr._LogCard('Opponent', 'Char', 5, 'SBB_CHARACTER_ANGRYDWARF', 10, 9)
+        reader.cards['99deccd5'] = fr._LogCard('Opponent', 'Char', 2, 'SBB_CHARACTER_GOLDENGOOSE', 19, 26)
+        reader.event('ActionPlayFX',
+                     'FX_UNIQUE_TOILANDTROUBLE ToilandTrouble<298bc492> --> Fanny<96838bfd>,Greedy<99deccd5>', 1)
+        self.assertEqual([key[1] for key, _ in reader.steps[0].hints], [6, 3])
+
 
 class ScriptedRandomTest(unittest.TestCase):
     def test_unmatched_choices_fall_back_to_the_seed(self):
