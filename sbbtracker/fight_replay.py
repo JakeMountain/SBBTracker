@@ -116,6 +116,7 @@ class Step:
     line: int = 0  # (the log's line number where the step starts; 0 for the simulator)
     attack: Optional[tuple] = None  # (attacker key, defender key)
     bonus: bool = False  # (log only) a bonus attack, out of turn: the log shows FX_GENERIC_ATTACK_EXTRA before it
+    ranged: bool = False  # the attacker shoots (no hit back): the log's "Ranged!", the simulator's ranged attacker
     summons: list = field(default_factory=list)  # keys
     deaths: list = field(default_factory=list)  # keys
     damage: list = field(default_factory=list)  # (target key, amount, source card id)
@@ -229,7 +230,8 @@ class _FightReader:
             self.steps[-1].stats = self.snapshot()
             step = Step(len(self.steps), line=line_no,
                         attack=(self._key(m['suid']), self._key(dst['uid']) if dst else None),
-                        bonus=m['suid'] in self.extra_attacks, beats=[Beat('attack')])
+                        bonus=m['suid'] in self.extra_attacks, ranged=m['mid'].startswith('Ranged'),
+                        beats=[Beat('attack')])
             self.extra_attacks = set()
             self.steps.append(step)
         elif kind in ('ActionCreateCard', 'ActionUpdateCard'):
@@ -474,6 +476,7 @@ class _Recorder:
             step.stats = self.snapshot()
             attack = (_sim_key(d['attacker']), _sim_key(d['defender']))
             self.steps.append(Step(len(self.steps), attack=attack, events=[('attack',) + attack],
+                                   ranged=bool(getattr(d['attacker'], 'ranged', False)),
                                    beats=[Beat('attack', events=[('attack',) + attack])]))
         elif kind == 'death':
             step.deaths.append(_sim_key(d['character']))
@@ -902,6 +905,8 @@ class SideStep:
     caption: str = ''
     beat: Optional[int] = None
     source: str = ''  # (an effect's beat) the card id of what acted
+    damage: list = field(default_factory=list)  # (key, amount) of each hit
+    ranged: bool = False  # (with an attack) the attacker shoots
 
 
 @dataclass
@@ -1064,8 +1069,8 @@ def sim_event_text(event: tuple, describe) -> str:
 
 
 def _side_steps(steps, boards, events) -> list:
-    return [SideStep(s.index, events[i], boards[i], s.attack, list(s.summons), list(s.deaths))
-            for i, s in enumerate(steps)]
+    return [SideStep(s.index, events[i], boards[i], s.attack, list(s.summons), list(s.deaths),
+                     damage=[d[:2] for d in s.damage], ranged=s.ranged) for i, s in enumerate(steps)]
 
 
 def beat_caption(step: Step, beat: Beat) -> str:
@@ -1119,7 +1124,8 @@ def _beat_sides(steps, data, golden, events_of, describe=None) -> list:
         before = beat.stats
         out[step.index].append(SideStep(step.index, events, board,
                                         step.attack if beat.kind == 'attack' else None, list(beat.summons),
-                                        list(beat.deaths), beat_caption(step, beat), len(mine), beat.source))
+                                        list(beat.deaths), beat_caption(step, beat), len(mine), beat.source,
+                                        list(beat.damage), step.ranged and beat.kind == 'attack'))
     return out
 
 

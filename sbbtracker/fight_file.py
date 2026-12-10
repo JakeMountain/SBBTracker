@@ -69,7 +69,8 @@ def _side_from_dict(data) -> Optional[fr.SideStep]:
                        {p: [fr.CharView(**c) for c in chars] for p, chars in data['board'].items()},
                        tuple(_key(k) for k in data['attack']) if data.get('attack') else None,
                        [_key(k) for k in data.get('summons', [])], [_key(k) for k in data.get('deaths', [])],
-                       data.get('caption', ''), data.get('beat'), data.get('source', ''))
+                       data.get('caption', ''), data.get('beat'), data.get('source', ''),
+                       [(_key(k), amount) for k, amount in data.get('damage', [])], bool(data.get('ranged')))
 
 
 def _differences_to_list(differences: dict) -> list:
