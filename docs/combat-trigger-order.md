@@ -228,6 +228,11 @@ from one fight, *hypothesis*); a character summoned into the back row gets no Ba
 - **Transforms.** A transform (Polywoggle, Medusa, Pigomorph) turns that character, and only if it is still there:
   a Polywoggle that died in its trade doesn't transform what was summoned into its slot. Evidence: a played fight;
   likely. Code: `Player.transform(old, new)`, `Player.can_transform`.
+- **Phoenix Feather return.** The same character comes back with the stats it died with, at full health, not as a
+  fresh card: its own "when I'm summoned" effects don't run again (Shoulder Faeries keeps its Attack). Evidence:
+  Player.log 2026-12-09 fights 29 and 31 (a Shoulder Faeries died 77/92 and came back 77/92; one that started
+  114/87 and died 92/85 came back 92/86), and a third Faeries return in a later fight; likely. Other cards'
+  "when you summon" reactions to a return still fire: hypothesis, no log. Code: `Player.summon(returned=True)`.
 - **Random summons.** A random summon (Trojan Donkey, Pumpkin King, Wombats in Disguise) with no room picks nothing
   (`Player.summon_random`). Hypothesis: Pumpkin King fires OnSummon once per summon, not once per batch.
 

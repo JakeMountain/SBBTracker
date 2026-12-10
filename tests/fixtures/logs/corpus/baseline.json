@@ -645,12 +645,7 @@
   "file": "2026-12-09-b.log.gz",
   "index": 29,
   "round": 14,
-  "status": "diverged",
-  "step": 8,
-  "aspect": "stats",
-  "cards": [
-   "Shoulder Faeries"
-  ]
+  "status": "clean"
  },
  "2026-12-09-b.log.gz#30": {
   "file": "2026-12-09-b.log.gz",
@@ -662,12 +657,7 @@
   "file": "2026-12-09-b.log.gz",
   "index": 31,
   "round": 16,
-  "status": "diverged",
-  "step": 4,
-  "aspect": "stats",
-  "cards": [
-   "Shoulder Faeries"
-  ]
+  "status": "clean"
  },
  "2026-12-09-b.log.gz#32": {
   "file": "2026-12-09-b.log.gz",
