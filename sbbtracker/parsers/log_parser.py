@@ -926,8 +926,8 @@ class Crocs:
 
     def reset(self):
         self.cards = {}  # uid -> the latest line of each of your characters, outside fights
-        self.spells_cast = 0  # your ActionCastSpell lines this game (a few spells a game have none: only a
-        # difference between two counts is exact)
+        self.spells_cast = 0  # your ActionCastSpell lines this game: the game's own count (2026-12-10: four Scions
+        # out of Crocs counted 56, 59, 75 and 94 spells, each exactly these lines)
         self.held = {}  # uid of one of your Crocs -> the Cards it holds, in the order swallowed
         self.place = {}  # uid of one of your Crocs -> (zone, slot) on the board or in the hand, or None
         self.pending = None  # what the next Croc of yours is made with (a cast, a triple, an upgrade)
@@ -1038,12 +1038,12 @@ class Crocs:
                 if held is not None:
                     card.swallowed = self._placed(held, card)
                 self.fight[card.card_uid] = _FightCroc(playerid, card, mine, held is not None, [])
-            # The spells cast by now, for what a Croc holds that counts them since (only then: the log's count runs a
-            # few short of the game's, and the simulator otherwise works it out from the board's Scions)
-            if any(inside.spells_cast is not None for card in board for inside in card.swallowed or ()):
-                for card in board:
-                    if card.zone == 'Hero':
-                        card.spells_cast = self.spells_cast
+            # Your spells cast by now: what a Scion arriving mid-fight counts (out of a Croc, a summon), and what a
+            # Croc's contents count since the swallow. Always given: without it the simulator reads the board's
+            # Scions, an upper bound only (their stats include what they gained themselves).
+            for card in board:
+                if card.zone == 'Hero' and card.current_player:
+                    card.spells_cast = self.spells_cast
 
     def _observe_fight(self, action):
         if isinstance(action, Card) and action.task == TASK_GETROUNDGATHER:

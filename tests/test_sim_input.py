@@ -31,6 +31,8 @@ class SimInputTest(unittest.TestCase):
             for data in theirs.values():  # (theirs passed an unset quest counter on, as -1)
                 if "mihri_buff" in data:
                     data["mihri_buff"] = max(0, data["mihri_buff"])
+            for data in ours.values():  # (from_state had no spell count; yours is now always given)
+                data.pop("spells_cast", None)
             self.assertEqual(ours, theirs)
 
     def test_the_boards_are_not_changed(self):

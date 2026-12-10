@@ -279,9 +279,12 @@ Simulator:   matches (`CaptainCrocLastBreath`, `Character.own_aura_stats`; tests
              auras give it then (standing in for those at the swallow) and its own aura at the swallow
              (`spells_cast` then), for what a Croc inside holds too (it arrives after setup). The tracker follows
              your own Crocs from the cast, on the board and in the hand (`log_parser.Crocs`), and learns any Croc
-             from what came out of it (`own_stats`: already its own). The log's spell count runs a few short of the
-             game's (2026-12-07: 13 shown by a Scion, 10 `CastSpell` lines), so only the spells cast since the
-             swallow are counted from it.
+             from what came out of it (`own_stats`: already its own). Your spell count is the log's `CastSpell`
+             lines, always given (2026-12-10: four Scions out of Crocs counted 56, 59, 75 and 94, each exactly the
+             lines); the simulator uses a given count as it is. Without one (an opponent) it reads the board's
+             Scions as an upper bound: their stats include what they gained themselves, so a golden Scion with +5
+             Health of its own read one spell too many (2026-12-10 round 14). An older note had the log's count
+             running short (2026-12-07: 13 read off a Scion, 10 lines); that read was off the board too.
 
 ## 5. Buffs and auras
 
