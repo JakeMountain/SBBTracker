@@ -36,6 +36,9 @@ Bug reports and pull requests are welcome at https://github.com/JakeMountain/SBB
   Save a copy of a log from a game that shows the problem, and test by replaying it rather than waiting for live games.
 - **Logs in tests:** to add a game to `tests/fixtures/logs`, run `tools/make_fixture_log.py`, which strips and
   anonymizes it. Read the result before committing it.
+- **Fixing the simulator:** read [docs/fixing-the-simulator.md](docs/fixing-the-simulator.md) first. A wrong fight
+  means some mechanic is modelled wrongly: find and fix the mechanic, sweep the other cards that share it, and test
+  the rule rather than the one board that showed it.
 - **Simulator changes:** check them with `tools/simcheck` (see the README's Tests section). If one changes the
   odds, say so in the PR, with `tools/sim_accuracy.py`'s Brier score before and after if you have logs. Simulator
   changes go to [the simulator fork](https://github.com/JakeMountain/SBBBattleSim) first (open the PR

@@ -1,0 +1,168 @@
+# Fixing the simulator
+
+How to fix the simulator when it gets a fight wrong. It is written for Claude and other contributors. Read it
+before you start a simulator fix, along with [combat-trigger-order.md](combat-trigger-order.md), which says in what
+order a fight's triggers happen.
+
+## The principle
+
+A fight where the simulator disagrees with the game tells you that the simulator's model of some *mechanic* is
+wrong. One card on one board is just where it showed. The job is to find which mechanic is wrong and fix that.
+Getting this one board to come out right is a side effect.
+
+The failure mode this guide exists to prevent:
+
+1. A fight diverges.
+2. The cause is found in one card's file.
+3. A special case is added (a new flag, a new `ActionReason`, an `if card.id == ...`) that makes this board come
+   out right.
+4. A test is written that rebuilds exactly this board and asserts the new numbers.
+
+Every step of that looks reasonable, and the result is still bad. The special case usually means that a shared
+concept (what a "support buff" is, what "lent" stats are, when an aura recomputes) was wrong or vague. That concept
+is still wrong for every other card that uses it. The test locks in the patch, not the rule, so it can't catch the
+next card that hits the same flaw. After twenty such fixes the simulator is a pile of exceptions that nobody can
+reason about.
+
+## The questions to answer before writing code
+
+Take every card and every mechanic involved in the divergence. For an Empress Pea + support + slay divergence that
+means:
+
+1. **How does Empress Pea work?** Her card text, golden and not. What exactly does she double: a support's stats,
+   its granted abilities, both? Does "support" mean "a card with the Support keyword", or "anything a supporting
+   card gives"?
+2. **How do supports work?** Who counts as supported (positions, Banner of Command)? What happens when a supporter
+   or the supported character moves, dies or is replaced? Are a support's stats and its granted abilities two
+   different things in the game? Are they in the simulator?
+3. **How do slay and slay triggers work?** What counts as a slay? What does Cloak of the Assassin or Bad Moon add?
+   When a slay grants stats, is that a support buff, a slay reward, or something else, and does the game ever treat
+   it differently?
+4. **Apply 1-3 to this board.** Write down, before you look at the log again, what your understanding predicts the
+   game did. Then compare it with the log:
+   - **Prediction matches the game, the simulator doesn't:** the simulator implements a mechanic differently from
+     how you understand it. Find where, and check that the difference doesn't also affect other cards (below).
+   - **Prediction doesn't match the game:** your understanding of a mechanic is wrong. That is the real finding.
+     Work out which of 1-3 was wrong, correct it, write it down (below), and only then fix the code.
+
+**How that example came out** (Player.log of 2026-12-08, fight 15, round 16). An Empress Pea, supported by a
+Riverwish Mermaid and a golden Baba Yaga, with Bad Moon and Jormungand on the board, killed a Shadow Assassin:
+
+- *Card text:* Pea gets "double bonuses from Supports". Riverwish's support gives "Slay: +1/+1". Golden Baba Yaga
+  triples Slay abilities, which is two extra triggers each.
+- *Prediction:* the bonus Riverwish gives is the Slay ability, so Pea gets it twice. Golden Baba's bonus is two extra
+  triggers per Slay ability, so Pea gets four extra, five in all. Each trigger's +1/+1 is the ability's own effect,
+  not a support bonus, so it isn't doubled. That makes 2 × 5 = 10 triggers, each giving +1/+1, plus Bad Moon's
+  +1/+2 and Jormungand's +20/+20.
+- *Log:* 10 Slay effects, ten +1/+1, ten +1/+2 from Bad Moon, ten +20/+20 on Jormungand. That matches the
+  prediction, so the game has no bug here.
+- *Old simulator:* 3 triggers, each +1/+1 doubled again to +2/+2. Pea's ability wasn't doubled. Her stat-doubling
+  fired on each trigger instead, because Riverwish's slay reward was tagged `SUPPORT_BUFF`. That tag means "a
+  support's stat bonus", and it's the tag Pea's doubling reads. The fix (SBBBattleSim#16) gave the reward its own
+  tag and let `Support` give its ability more than once.
+- *The general rule:* Pea multiplies the *difference* a support makes: its stats (+3 → +6), the extra triggers it
+  gives (+2 → +4), and the abilities it grants (1 → 2). What those abilities do later is not a support bonus.
+
+Answer each question from evidence in this order: real logs (`tools/fight_replay.py`, `tools/trigger_order.py`),
+the trigger-order reference, card text, then player knowledge. Say which one each answer rests on. "Hypothesis" is a
+fine answer, but write it down as one.
+
+Then answer the same questions about the simulator: which class, event, `ActionReason` and priority implement each
+mechanic, and which other code reads them. In this codebase a mechanic is rarely in one place. `ActionReason` values
+are tags that other cards check. A card's `_tribes` and its `tribes` differ by what auras lend it. `Support`,
+`Aura` and `Buff` are recorded in `_action_history` and read back by copies, transforms and Last Breaths.
+
+## Where the flaw lives
+
+When you know what's wrong, decide what level it is at:
+
+| Level | Looks like | Fix |
+|---|---|---|
+| **Card** | One card's numbers, text or golden multiplier are wrong, and nothing else reads that card's behaviour. | Fix the card. |
+| **Mechanic** | A concept several cards share is modelled wrongly or loosely: what a support gives, what a copy takes along, which tribe a character has mid-fight, what an `ActionReason` means. | Fix the concept in the shared code, then move each card that uses it onto the fix. |
+| **Engine** | Order, timing or state across the whole fight: when auras recompute, when deaths resolve, slots freeing, the event stack. | Change the rule in [combat-trigger-order.md](combat-trigger-order.md) first, then the engine. |
+
+Most bugs that look like card bugs are mechanic bugs. Warning signs that you are about to patch a mechanic bug as if
+it were a card bug:
+
+- You're adding a new `ActionReason`, flag or property so that *one* card can be told apart from others that share
+  a tag. Ask what the tag was supposed to mean and whether the other cards using it fit that meaning. (A
+  card's own reason for its own effect, like `LANCELOT_SLAY`, is this codebase's convention and fine. The trouble is
+  a tag that other code reads for its meaning, like `SUPPORT_BUFF`, carried by something that doesn't mean that.)
+- You're writing `if ...id == 'SBB_...'` in a file that isn't that card's.
+- A card's file reaches into another card or treasure by ID (Riverwish Mermaid applying Cloak of the Assassin's
+  aura itself). The interaction between them belongs to the mechanic they share (slay), not to either card.
+- There's a `TODO` or "this probably doesn't work with X" next to the code you're changing (Empress Pea's file says
+  exactly that about Riverwish Mermaid). Someone already saw the flaw and patched around it.
+- You're copying logic from another card's file. Move it to the shared code instead, as `Character.own_stats()` was
+  for Southern Siren, Polywoggle and the Reduplicator: three cards that all needed "a character without what its board
+  lends it".
+
+A special case is sometimes right: the game has card-specific exceptions too. When it is, say in a comment what game
+behaviour it models and why the general rule doesn't cover it.
+
+## Sweep for the rest of the family
+
+Once you know which mechanic was wrong, find every other card it touches *before* you decide the fix is done:
+
+- `grep` the simulator for the class, event, `ActionReason`, property or helper you changed, and for the cards that
+  read it. Each hit is either fixed by your change, unaffected (say why), or a new bug.
+- Think about the game's other cards with the same keyword or shape. A support bug: every support, Banner of
+  Command, and every card that reacts to being supported. A slay bug: every slay, Cloak of the Assassin, Bad Moon,
+  Baba Yaga. An aura bug: every aura, and characters that arrive, leave or are copied mid-fight. A tribe bug: every
+  tribe-changing effect and every tribal check. A copy or transform bug: every copy, transform and summon of an
+  existing character.
+- Fix the family in the same change if the fix is the same. List what you checked and left alone in the PR.
+
+## Tests: the rule, not the board
+
+A test should state a rule of the game and check that the simulator follows it. A good test for a mechanic fix:
+
+- **Is named after the rule.** `test_a_copy_leaves_behind_the_auras_its_side_lent_it` says what the
+  game does. `test_siren_crown_fight_17` says where a bug was found.
+- **Is about the smallest board that shows the rule**, with filler characters where the rule doesn't care what's
+  there.
+- **Covers the family, not just the card that diverged.** Parametrize over the cards that share the mechanic
+  (several supports, several slays, golden and not) so the next card in the family is covered too.
+- **Asserts what the game shows** (attack, health, tribes, who's on the board, who died), not the simulator's
+  internals. A count of registered events or a check that an action has some `reason` breaks when the
+  implementation is cleaned up and passes when the game behaviour is wrong in a new way.
+- **Includes the real fight when you have one.** A replayed log or saved `.sbbfight`
+  (see [CONTRIBUTING](../CONTRIBUTING.md), *Watching a fight, and turning it into a test*) keeps the original case
+  checked. It's in addition to the rule tests, not instead of them.
+
+If you can't write the test without naming the exact board that diverged, you probably haven't found the rule yet.
+
+## Check the whole simulator, not just the fight you fixed
+
+- `tools/fight_replay.py` over every log you have, before and after. The fixed fight should now be clean, and no
+  fight that was clean should now diverge. A mechanic fix often cleans up fights you weren't looking at; that
+  supports your diagnosis.
+- `tools/simcheck` (`check.py` and `cmp.py`) to see which fights' results changed, and `stat_cmp.py` for the
+  odds. Every changed fight should involve the mechanic you changed. A change you can't explain is a bug.
+- `tools/sim_accuracy.py`'s Brier score before and after, if you have logs.
+- `tools/trigger_order.py` if you touched order.
+
+## Write down what you learned
+
+What you learned about how the game works is worth more than the fix. Put it where the next person will find it:
+
+- An order: a rule in [combat-trigger-order.md](combat-trigger-order.md), with its evidence. When a real fight
+  proves a rule there wrong, correct it.
+- How a mechanic works (what supports give, what a copy keeps): a docstring on the shared code that implements it,
+  saying what game behaviour it models.
+- What you checked during the sweep and left alone, and why: the PR description.
+
+## Checklist
+
+1. Reproduce the divergence (`tools/fight_replay.py --fight N`) and read the log around it.
+2. List each card and mechanic involved. For each, write down how it works in the game and how the simulator models
+   it, with sources.
+3. Predict the game's result from that understanding. Compare it with the log. If they differ, your understanding is
+   the bug: fix it first.
+4. Decide the level: card, mechanic or engine.
+5. Sweep the family of cards that share the mechanic.
+6. Fix at that level, and remove the special cases it makes unnecessary.
+7. Test the rule, across the family, with outcomes, plus the real fight if you have it.
+8. Replay all logs, run simcheck, explain every changed result.
+9. Update the trigger-order reference and the docs on the shared code.

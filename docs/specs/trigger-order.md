@@ -1,6 +1,7 @@
 # Spec: a combat trigger-order reference, checked against real logs
 
-Status: draft, 2026-12-08. Local only, not yet committed or started.
+Status: implemented (spec written 2026-12-08). The [reference](../combat-trigger-order.md) and
+`tools/trigger_order.py` are in the repo; the reference records where each rule stands today.
 
 ## Why
 
