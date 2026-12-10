@@ -181,6 +181,14 @@ from one fight, *hypothesis*); a character summoned into the back row gets no Ba
 
 ## 5. Buffs and auras
 
+- The slay Riverwish Mermaid gives plays once per copy Empress Pea holds; its stats are not doubled again as a
+  support buff.
+- Jormungand gains once for its own slay, Bad Moon on it or not ("another one of your characters").
+- Empress Pea gets a support's effects twice (three times if golden), its abilities included: with a golden Baba Yaga
+  behind her, one kill played her slays 5 times. One played fight; no validator.
+- Reduplicator copies a Tweedle Dum with the stats Tweedle Dee gave it. One played fight; no validator.
+- A Polywoggle's new character keeps only what Polywoggle itself had gained: a 4/4 under Cloak of the Assassin became
+  a 4/8 Riverwish Mermaid, without the Cloak's +3/+3 (it has no Slay). One played fight; no validator.
 - A Southern Siren's copy has none of what the slain character's side lent it (auras and supports; Crown of Atlas's
   +1/+1 and Good): an opponent's Sheep, 8/8 under the Crown, was copied as 7/7. One played fight; no validator.
 - Burn Beard reacts to gains only, not losses (SBBBattleSim#10). Played games; no validator.
