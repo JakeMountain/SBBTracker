@@ -292,6 +292,27 @@ class LogReaderTest(unittest.TestCase):
                      'FX_UNIQUE_TOILANDTROUBLE ToilandTrouble<298bc492> --> Fanny<96838bfd>,Greedy<99deccd5>', 1)
         self.assertEqual([key[1] for key, _ in reader.steps[0].hints], [6, 3])
 
+    def _three_in_a_column(self):
+        reader = fr._FightReader({}, '')
+        for uid, slot, card in (('a05439c4', 2, "SBB_CHARACTER_WIZARD'SFAMILIAR"), ('fd1f42fd', 5, 'SBB_CHARACTER_SPELLWEAVER'),
+                                ('4be4cf9e', 6, 'SBB_CHARACTER_BABYROOT')):
+            reader.cards[uid] = fr._LogCard('Me        ', 'Char', slot, card, 9, 9)
+        return reader
+
+    def test_fireball_points_at_its_pick_and_not_at_the_characters_behind_it(self):
+        """"Fireball --> Familiar,Spell Weaver,Baby Root": the random front-row pick comes first, the characters behind
+        it follow from it (every Fireball in the logs is so)."""
+        reader = self._three_in_a_column()
+        reader.event('ActionPlayFX', "FX_UNIQUE_FIREBALL Fireball<bb1fed33> --> Wizard'sFamiliar<a05439c4>,"
+                                     "SpellWeaver<fd1f42fd>,BabyRoot<4be4cf9e>", 1)
+        self.assertEqual([(key[1], source) for key, source in reader.steps[0].hints], [(3, 'SBB_SPELL_FIREBALL')])
+
+    def test_an_effect_on_several_characters_picked_none_of_them(self):
+        reader = self._three_in_a_column()
+        reader.event('ActionPlayFX', "FX_UNIQUE_EARTHQUAKE Earthquake<bb1fed33> --> Wizard'sFamiliar<a05439c4>,"
+                                     "SpellWeaver<fd1f42fd>,BabyRoot<4be4cf9e>", 1)
+        self.assertEqual(reader.steps[0].hints, [])
+
 
 class WhatTheFightShowedTest(unittest.TestCase):
     def shown(self, step, treasures=()):
