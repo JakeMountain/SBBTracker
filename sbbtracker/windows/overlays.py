@@ -217,10 +217,10 @@ class OverlayWindow(QMainWindow):
         self.place_luck_line()
 
     def place_luck_line(self):
-        """Under the odds, as wide as they are; above them when there is no room below."""
+        """Under the odds, exactly as wide as they are (on two lines when the text doesn't fit, as in the narrow
+        stacked column); above them when there is no room below."""
         odds, line = self.simulation_stats, self.luck_line
-        line.setFixedWidth(max(odds.width(), line.sizeHint().width()))
-        line.adjustSize()
+        line.fit_width(odds.width())
         parent = line.parentWidget()
         below = odds.y() + odds.height()
         y = below if parent is None or parent.height() <= 0 or below + line.height() <= parent.height() \
@@ -698,6 +698,7 @@ class LuckLine(QLabel):
         self.setObjectName("luck-line")
         self.setAlignment(Qt.AlignCenter)
         self.setTextFormat(Qt.RichText)
+        self.setWordWrap(True)  # (only ever breaks at the " · ": each half's spaces are non-breaking)
         self.px_scale = 1
         self.alpha = 1
         self.luck = None
@@ -710,9 +711,9 @@ class LuckLine(QLabel):
             self.setVisible(False)
             return
         fight, game = luck
-        self.setText(f"{tr('Luck')} <b><span style='color:{luck_module.color_for(fight)}'>{luck_module.signed(fight)}"
-                     f"</span></b> &middot; {tr('game')} <b><span style='color:{luck_module.color_for(game)}'>"
-                     f"{luck_module.signed(game)}</span></b>")
+        self.setText(f"{tr('Luck')}&nbsp;<b><span style='color:{luck_module.color_for(fight)}'>"
+                     f"{luck_module.signed(fight)}</span></b> &middot; {tr('game')}&nbsp;<b><span "
+                     f"style='color:{luck_module.color_for(game)}'>{luck_module.signed(game)}</span></b>")
         self.restyle()
         self.setVisible(True)
 
@@ -722,7 +723,16 @@ class LuckLine(QLabel):
         scale = settings.get(settings.simulator_scale) / 100 * self.px_scale
         self.setStyleSheet(f"QLabel#luck-line {{ background-color: rgba({default_bg_color_rgb}, {self.alpha}); "
                            f"font-size: {max(1, round(17 * scale))}px; padding: 2px 8px; }}")
-        self.adjustSize()
+        if self.width() > 0:
+            self.fit_width(self.width())
+
+    def fit_width(self, width: int):
+        """Exactly `width` wide (the odds' width), as tall as the text needs at that width. (Its size is always set
+        from the odds, never from its own size hint: a QLabel's hint follows a fixed width, so a line once sized to
+        the wide row of odds stayed that wide under the narrow stacked column, its text off to one side.)"""
+        self.ensurePolished()  # (the style sheet's font, before measuring)
+        self.setFixedWidth(max(1, width))
+        self.setFixedHeight(self.heightForWidth(self.width()))
 
 
 def keep_inside_parent(widget):

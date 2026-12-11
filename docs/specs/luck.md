@@ -79,7 +79,9 @@ example, "+6" means the fight went 6 health better than expected.
 
 1. **Overlay, after each fight:** under the win odds, one line: "Luck **+0.62** · game **+0.18**". The colour runs
    from red through grey to green. It stays up through the shop phase and is cleared when the next fight's board
-   arrives. The streamer overlay shows it too (through `OverlayState`).
+   arrives. The streamer overlay shows it too (through `OverlayState`). It is exactly as wide as the odds, in the
+   row or the stacked layout; when the text doesn't fit (the narrow stacked column, a long translation) it wraps at
+   the "·" onto two lines.
 2. **A Luck tab** in the main window, after Units:
    - **Three cards across the top: This game, This session, Lifetime.** Each card has:
      - the luck number, big;
