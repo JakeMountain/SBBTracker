@@ -149,8 +149,16 @@ def attach_sim_results(match_data: dict, sim_results: dict):
             combat["sim-results"] = sim_results[combat["round"]]
 
 
-def revealed_text(revealed: dict) -> str:
-    """'Time Flies x2' for {playerid: Counter({('TimeFlies', golden): 2})}."""
+def everywhere_text(bonuses: dict) -> str:
+    """'Monster +6/+0' for {playerid: {'monster': [6, 0]}} (log_parser.EverywhereBonuses)."""
+    return ", ".join(f"{tribe.capitalize()} +{attack}/+{health}" for bonus in bonuses.values()
+                     for tribe, (attack, health) in sorted(bonus.items()))
+
+
+def revealed_text(revealed: dict, kind: str = "hand") -> str:
+    """'Time Flies x2' for {playerid: Counter({('TimeFlies', golden): 2})}; for kind 'everywhere', everywhere_text."""
+    if kind == "everywhere":
+        return everywhere_text(revealed)
     counts = Counter()
     for cards in revealed.values():
         for (content_id, golden), count in cards.items():
@@ -189,7 +197,8 @@ def _held_text(inside: dict) -> str:
 
 
 # What the re-run after a fight learned, by kind (log_parser.LogState.hindsight)
-REVEALED_LABELS = {"hand": "Revealed in their hand", "croc": "Came out of a Captain Croc"}
+REVEALED_LABELS = {"hand": "Revealed in their hand", "croc": "Came out of a Captain Croc",
+                   "everywhere": "New cards come with"}
 
 
 class SimulationThread(QThread):
@@ -259,7 +268,7 @@ class SimulationThread(QThread):
                 adv_stats.update(simulation_stats.adv_stats.get(playerid) or {})
                 if revealed is not None:
                     self.hindsight_ready.emit(round_number, summary,
-                                              {kind: revealed_text(counts) for kind, counts in revealed.items()})
+                                              {kind: revealed_text(counts, kind) for kind, counts in revealed.items()})
                 elif self.comp_queue.empty():  # otherwise a newer board is waiting and these odds are stale
                     self.summary_ready.emit(round_number, summary)
                     self.end_simulation.emit(summary["win-percent"], summary["tie-percent"],
