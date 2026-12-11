@@ -754,12 +754,7 @@
   "file": "2026-12-10.log.gz",
   "index": 13,
   "round": 14,
-  "status": "diverged",
-  "step": 1,
-  "aspect": "stats",
-  "cards": [
-   "Scion of the Storm"
-  ]
+  "status": "clean"
  },
  "2026-12-10.log.gz#14": {
   "file": "2026-12-10.log.gz",
