@@ -297,6 +297,29 @@ class OverlayLuckTest(unittest.TestCase):
         self.assertEqual((window.luck_line.x(), window.luck_line.y()),
                          (30, 40 + window.simulation_stats.height()))
 
+    def test_the_line_is_as_wide_as_the_odds_in_either_layout(self):
+        # (a user's line stayed as wide as the row of odds after switching to the stacked column, its text off to
+        # the side: the label's size hint had followed its own fixed width)
+        before = settings.get(settings.simulator_layout)
+        self.addCleanup(lambda: settings.set_(settings.simulator_layout, before))
+        self.state.show_luck(-0.62, 0.0)
+        for layout in ("row", "stacked", "row", "stacked"):
+            settings.set_(settings.simulator_layout, layout)
+            for window in self.windows:
+                window.set_transparency()  # (what applying the settings does)
+                odds = window.simulation_stats
+                self.assertEqual((window.luck_line.x(), window.luck_line.width()), (odds.x(), odds.width()), layout)
+
+    def test_text_too_long_for_the_odds_wraps_at_the_dot_instead_of_spilling_out(self):
+        line = self.windows[0].luck_line
+        self.state.show_luck(-0.62, 0.0)
+        self.assertNotIn("Luck <b>", line.text())  # (each half's space is non-breaking: it can only wrap at the dot)
+        line.fit_width(600)
+        one_line = line.height()
+        line.fit_width(40)
+        self.assertEqual(line.width(), 40)
+        self.assertGreater(line.height(), one_line)
+
     def test_nothing_shows_with_the_setting_off(self):
         settings.set_(settings.luck_meter, False)
         self.state.show_luck(0.62, 0.18)
