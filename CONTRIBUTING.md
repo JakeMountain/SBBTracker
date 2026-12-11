@@ -85,7 +85,8 @@ Bug reports and pull requests are welcome at https://github.com/JakeMountain/SBB
   `sbbtracker/fight_replay.py` (`detail_replay`), the files `sbbtracker/fight_share.py` and
   `sbbtracker/fight_file.py`, the window `sbbtracker/windows/fight_replay_window.py`.
 - **Bug reports and logs:** use the [issue forms](https://github.com/JakeMountain/SBBTracker/issues/new/choose).
-  Attach `%APPDATA%\SBBTracker\sbbtracker.log` and, if relevant, the game's `Player.log`.
+  Attach the zip from Settings → Data → **Save logs for a bug report** (session ticket removed, player names replaced). By hand:
+  `%APPDATA%\SBBTracker\sbbtracker.log` and, if relevant, the game's `Player.log`.
   **Delete the `Session Ticket:` line from `Player.log` before sharing it** (it is a login token), and
   remember logs also contain player names and a server IP. Never commit logs to the repo.
 - **Pull requests:** keep them small and focused; one fix or feature each. Open an issue first for anything big.
