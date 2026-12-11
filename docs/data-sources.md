@@ -17,7 +17,7 @@ The game's server can change any of this without warning.
 | Source | Gives | Read by | Reliability |
 |---|---|---|---|
 | `Player.log` | Game start, lobby, every player's health, gold, XP and place, your shop and hand, both boards at every fight, the fight play by play, results | `parsers/log_parser.py` | Good. Only covers the current and previous game launch |
-| `record_*.txt` | A binary record of each game, kept indefinitely | `parsers/record_parser.py`, `record_import.py` | Results decoded for 0.74.16 (transport 0.16.9). No queue name, so some modes are guessed |
+| `record_*.txt` | A binary record of each game, kept indefinitely | `parsers/record_parser.py`, `record_import.py`; `parsers/record_actions.py` (card actions, not used by the tracker yet) | Results and card actions decoded for 0.74.16 (transport 0.16.9). No queue name, so some modes are guessed |
 | Window and DPI (Win32) | The game window's client rect, monitor DPI, whether it's in front | `utils/sbb_window_utils.py` | Good. Polled every 0.5 s |
 | Screen capture | The order of the hero portraits at the top of the screen | `utils/portrait_order.py` | Good when the heroes have art. It's the only source for tie order |
 | Mouse position | Which portrait is hovered | `windows/overlays.py` (`MouseDetectionPoller`) | Good. Polled every 100 ms while hovers are on |
@@ -264,15 +264,18 @@ if every field is in range, its strings are well formed and another action (or t
 | 0x02 | `ActionAddPlayer` | a player block |
 | 0x13 | `ActionEnterResultsPhase` | your player block, then int32s unknown (0), Placement, Dust, Rank (the MMR change, signed), Crowns, WinOfDay, unknown (0), then your final board (an int32 count and cards), not read |
 
-Some fight and shop actions were decoded by hand to read golden Croc fights from records (December 2026, against the
-text log of the same game). The reader doesn't use them. A text log's `Name<uid>` is the first 4 bytes of the card's
-GUID read as a little-endian number.
+The card actions below are decoded by `parsers/record_actions.py`, which the tracker doesn't use yet (it is for reading
+games, fights included, that only a record file still has; run it with `python -m sbbtracker.parsers.record_actions
+<record file> [--validate-log <Player.log>]`). It scans the same way, and accepts a GUID-only action only for a card
+created earlier in the file, by an `ActionCreateCard` or a player block: your own hero gets no `ActionCreateCard`.
+Checked in December 2026 against the text logs of 4 games: all 11,625 card actions decoded, in order, and nothing
+else. A text log's `Name<uid>` is the first 4 bytes of the card's GUID read as a little-endian number.
 
 | Id | Action | Layout |
 |---|---|---|
-| 0x0b | `ActionCreateCard` | GUID, int32 template id, 8 bytes whose last is the zone (1 Char, 2 Spell, 3 Treasure, 5 Hand, 6 Shop), int32s slot, cost, attack, health, then more, including the owner's account id string |
+| 0x0b | `ActionCreateCard` | GUID, int32 template id, 8 bytes whose last is the zone (1 Char, 2 Spell, 3 Treasure, 4 Hero, 5 Hand, 6 Shop), int32s slot, cost, attack, health, then more, including the owner's account id string. Opponents' heroes are created in zone 4 at each fight |
 | 0x0c | `ActionRemoveCard` | GUID |
-| 0x0d | `ActionMoveCard` | GUID, then the new place |
+| 0x0d | `ActionMoveCard` | GUID, then the new place (not decoded) |
 | 0x0e | `ActionCastSpell` | the spell's GUID, the target's GUID (all zeros for none) |
 | 0x17 | `ActionPlayFX` | source GUID, the fx name (string), a byte, an int32 count of targets, their GUIDs |
 | 0x1b | `ActionDeath` | GUID |
