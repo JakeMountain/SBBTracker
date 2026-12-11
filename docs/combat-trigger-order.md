@@ -279,8 +279,9 @@ from one fight, *hypothesis*); a character summoned into the back row gets no Ba
   card, not to every random summon. Trojan Donkey summoned no Quest character in 63 logged summons, where about 4.4
   were expected if Quest characters were in its pool (P ≈ 1%). Wombats summoned none in 36, about 2.3 expected
   (P ≈ 10%). Polywoggle transformed 7 times, too few to tell. Confidence: Wombats likely (Hatball Fork plus the
-  logs); Trojan Donkey *hypothesis*, though the logs point to the same exclusion. The simulator excludes Quest
-  characters for Wombats only (`SBB_CHARACTER_WOMBATSINDISGUISE`'s pool).
+  logs); Trojan Donkey *hypothesis* from the logs alone (no ruling says so). The simulator excludes Quest characters
+  in Wombats' and Trojan Donkey's own pools, not in the shared `character_registry.pool` (The Great Pumpkin,
+  Polywoggle).
 
 ### TO-035  What a Captain Croc summons
 Rule:        A Croc's Last Breath summons the character Croc Bait swallowed, into the Croc's slot. Inside, its own
