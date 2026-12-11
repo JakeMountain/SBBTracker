@@ -175,6 +175,26 @@ What you learned about how the game works is worth more than the fix. Put it whe
   saying what game behaviour it models.
 - What you checked during the sweep and left alone, and why: the PR description.
 
+## Working with agents
+
+What worked best in trials on real divergences (2026-12-10, four bugs, Haiku, Sonnet and Opus compared, cost weighted by
+model price):
+
+1. **Coordinator** (a short, fresh session per game): replay the game (`tools/fight_replay.py <log>`), group the
+   diverging fights by mechanic, make a simulator worktree and a tracker worktree per group.
+2. **Scout** (a cheap model, one per group, in parallel): writes an evidence packet following
+   [simfix/scout.md](simfix/scout.md): the exact divergence, every instance in the logs, card text, candidate causes
+   ruled in or out, a probe (replay with one input changed). It changes no code. It costs about 3% of a fixer and
+   found the root cause every time, including where a mid-size model fixing alone did not.
+3. **Fixer** (the strongest model, one per packet): follows [simfix/fixer.md](simfix/fixer.md) from the packet,
+   spot-checks it, fixes at the right level, sweeps the family, writes the tests and the docs, commits.
+4. **Coordinator**: validates (`tools/simfix/validate.sh`), adds the real fights to the corpus, opens the PRs.
+
+A separate review round-trip cost nearly as much as the fixer itself and caught nothing the strongest fixer missed,
+so it isn't part of the default. Give every fixer a tracker worktree too: three of the four bugs involved what the
+tracker sends the simulator. Hidden state an opponent carries (an "everywhere" bonus, cards in hand) is learned from
+what a fight shows, never guessed from the starting board.
+
 ## Checklist
 
 1. Reproduce the divergence (`tools/fight_replay.py --fight N`) and read the log around it.
@@ -186,5 +206,5 @@ What you learned about how the game works is worth more than the fix. Put it whe
 5. Sweep the family of cards that share the mechanic.
 6. Fix at that level, and remove the special cases it makes unnecessary.
 7. Test the rule, across the family, with outcomes, plus the real fight if you have it.
-8. Replay all logs, run simcheck, explain every changed result.
+8. Replay all logs, run simcheck, explain every changed result (`tools/simfix/validate.sh` does all of it).
 9. Update the trigger-order reference and the docs on the shared code.
