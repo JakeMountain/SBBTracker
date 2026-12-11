@@ -82,6 +82,26 @@ Simulator:   matches (`Spell.acts_in_the_shop`, SBBBattleSim#28; test_start_of_b
 
 ## 2. One attack
 
+### TO-036  Whose turn it is: the slot after the last attacker, or a newcomer in its slot
+Rule:        Each side keeps the slot of its last attacker. If that character still stands there (it survived, or it
+             was transformed: Polywoggle), the side's next attacker is the first character with Attack above 0 in
+             the slots after it, wrapping past slot 7. If it doesn't (it died), the search starts at that slot, so a
+             character that arrived in it since attacks next: a Last Breath's token, what a Captain Croc swallowed,
+             one of Three Big Pigs' Pigs, a Phoenix Feather's return. That holds however many times in a row it
+             happens: there is no cap.
+Evidence:    every logged case where a character arrived in a dead attacker's slot before its side's next turn
+             (corpus, saved logs, the Sphinx game of 2026-12-10): it attacked next, 105 times, never skipped. Twice the
+             last attacker had been transformed (Polywoggle: 2026-12-09-b fights 3 and 25) and the turn moved on.
+             The longest run of different characters from one slot in the logs is 3 (2026-12-10 fight 12: Captain
+             Croc, then Three Big Pigs, then a Big Pig, from slot 6). That fight is what disproved the simulator's
+             old cap: it gave the turn away after five calls in a row that didn't advance the slot, counting dead
+             attackers' empty slots, so it skipped the Three Big Pigs and the Queen of Hearts in slot 7 attacked.
+             The game's own guard against a slot that refills forever, if it has one, is unknown (no log); the
+             simulator relies on its fight's turn limit.
+Confidence:  confirmed
+Validator:   none (the replay corpus covers it)
+Simulator:   matches (`Player.get_attack_slot`; SBBBattleSim test_attack_order.py)
+
 ### TO-005  The attacker's damage line comes first, then the defender's; a ranged attack takes none back
 Rule:        `DealDamage` of the attacker's hit precedes the defender's; a ranged attacker has no return hit.
 Evidence:    held 1044/1044 steps; counterexamples: none (validator, 6 log(s))
