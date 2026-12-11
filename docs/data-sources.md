@@ -100,7 +100,9 @@ BravePrincess<779bfea4> BlackSoap5<x>:Char[0] 20/0(-10) Subtypes:Good,Royal,Mons
   happens in mid-fight updates, which the tracker ignores. The fight replay reads it (see below).
 - **`Cost:`** is the card's cost.
 - **`Subtypes:`** (tribes) appear **only when they differ from the card's printed tribes**, for example a unit made
-  a Monster. Otherwise the tracker takes the tribes from `CardFile.txt`.
+  a Monster. Otherwise the tracker takes the tribes from `CardFile.txt`. They are what the board makes of the card:
+  under Beauty every character shows Good and Evil (`Subtypes:Good,Dwarf,Evil`, a Statue `Subtypes:Good,Evil`). A
+  character created mid-fight gets them in the `ActionUpdateCard` that follows its `ActionCreateCard`.
 - **`Counter:`** is the quest counter.
 - **`Flags:`** is a set of letters and digits. `G` is golden. Also seen: `M`, `L`, `T`, and digits `2`/`3`.
   Their meanings aren't confirmed. They show up on shop and hand cards (`M` is on nearly every shop card), and the

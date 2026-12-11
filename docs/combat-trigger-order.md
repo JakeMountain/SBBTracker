@@ -367,6 +367,27 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
   while the character qualifies. When a character gains or loses an ability or a tribe in place, its player re-checks
   every conditional aura for it at the end of a spawn, of a character leaving the board, and of setup
   (`Player.reevaluate_auras`). Conditional supports (Angry Dwarf, Good Witch, Wicked Witch) aren't re-checked yet.
+  When a character arrives, the auras that change tribes (Beauty, Crown of Atlas, Corrupted Heartwood, The World
+  Tree) apply to it first, so every support and aura for a tribe sees what it now is (`Player.spawn`), as at setup.
+- **Good and Evil.** Beauty ("All your characters are Good. Your abilities that affect Evil characters affect Good
+  characters"): every character of Beauty's side is Good and Evil, Neutral and tribeless ones included, those that
+  arrive mid-fight too, and Beauty has the last word over Crown of Atlas and Corrupted Heartwood. So each of that
+  side's abilities for Good or Evil characters (Shoulder Faeries, Good Boy, Great Pumpkin, Queen of Hearts, Dancing
+  Sword, Fountain of Youth, the two Witches, ...) reaches all of its characters. Evidence: the logs show every
+  character of a Beauty board, at the start and when it arrives mid-fight, as Good and Evil: Dwarves
+  `Subtypes:Good,Dwarf,Evil`, Wizard's Familiar `Good,Animal,Mage,Evil`, Big Pigs, Sporko, Aon, Polywoggle, a Statue
+  `Good,Evil` (eight shared Beauty games, saved-logs 2026-12-07 and Player-prev); a Beauty board with Corrupted
+  Heartwood shows its Good Treants `Good,Treant,Evil` (shared 2c3b3ed0 -11). Under Beauty a Great Pumpkin summoned a
+  Cat where a Neutral Wizard's Familiar had died (shared 0e4ee183 fight 13: replayed with the printed tribes, that
+  fight diverged until Beauty covered Neutral characters), and a Pig that an enemy Pigomorph made of a Beauty side's
+  Juliet got Good Boy's Last Breath (shared ff48249d s7e9c84 fight 13, which diverged on it before). Without Beauty,
+  the Crown makes Animals Good and not Evil (Black Cat `Good,Animal`) and the Heartwood Animals and Treants Evil and
+  not Good (Sheep `Animal,Evil`). The opponent's
+  abilities: no card in the pool reads an enemy's Good or Evil, so whether they see Beauty's tribes can't show; the
+  simulator, like the log, gives the characters the tribes outright. Beauty's Influence (cast mid-fight by a Monster
+  Book) changes what the character is by itself, under its side's tribe auras (`Character.change_own_tribes`):
+  under Beauty it stays Evil; without, the auras for Evil leave it (hypothesis: no log). Confirmed for Beauty and
+  its Neutral characters. Code: `beauty_tribe_shift`; tests/test_good_and_evil.py.
 - Jormungand gains once for its own slay, Bad Moon on it or not, and a slay Riverwish gave it is its own
   ("another one of your characters").
 - **What a copy takes along** (`Character.own_stats`). Southern Siren's copy: the character without what its own side
