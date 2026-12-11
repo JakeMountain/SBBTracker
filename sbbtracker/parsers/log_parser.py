@@ -510,6 +510,9 @@ class Card(Event):
     # holds: that count when it was swallowed (a Scion of the Storm's bonus grows with the spells cast since).
     spells_cast: Optional[int] = None
     own_stats: bool = False  # a card a Croc holds, learned from what came out of it: its stats are its own
+    # A hero's on a fight board: what its player's "everywhere" bonuses are known to give each new card of a tribe,
+    # {tribe: [attack, health]} (EverywhereBonuses). None when nothing is known.
+    everywhere: Optional[dict] = None
 
 
 @_event
@@ -875,6 +878,92 @@ def assumed_cards(playerid, hand):
                           slot=str(slot), cardattack=attack, cardhealth=health, is_golden=golden,
                           cost='4', subtypes=['Animal'], counter=-1, assumed=True))
     return cards
+
+
+class EverywhereBonuses:
+    """
+    Each player's "everywhere" bonuses: "Give all your Monsters everywhere +1 Attack permanently" (The Chupacabra's
+    Slay), "... all your Puff Puffs everywhere +1/+1" (Puff Puff's Last Breath). The game keeps them on the player, and
+    every card of the tribe the player gets later comes with them, a Mirror Mirror copy or a token included, long after
+    the card that gave them has gone. The log never says how big they are, and a board can't tell them from what else
+    its characters gained, so the simulator takes them as an input (none when not known) and they are learned from
+    fights: a new card that came out bigger than the simulator made it, by the shape of a tribe's bonus, shows it
+    (fight_replay.everywhere_shown; a Mirror Mirror copy of a Monster came out 1/1 and then +6 Attack, Player.log
+    2026-12-10 rounds 16 and 17). What a fight's own effects add (a Chupacabra slay in it) is counted too, when its
+    replay comes out clean. A bonus only grows, so what is known is kept for the rest of the game and given to every
+    later fight's boards (on the hero card: Card.everywhere), as RevealedHands does for a hand.
+
+    This is the same for your own side: every effect that grows your bonuses plays in a fight of yours, which the log
+    shows, so a replay of each counts it (and a new card of yours shows it, like an opponent's).
+
+    Learning replays the fight in the simulator, so it needs the fight's log lines (line()) and runs only when one of
+    the fight's characters is of a tribe with a bonus.
+    """
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.known = {}  # playerid -> {tribe: [attack, health]}
+        self.lines = None  # the fight's [RECV] lines, from its ActionEnterBrawlPhase, while one is on
+        self.board_end = None  # the index in `lines` of the line that ended the fight's boards
+        self.boards = None
+        self.me = None
+
+    def line(self, line: str):
+        """A line of the log, as it is read, before its action is handled."""
+        if '[ActionEnterBrawlPhase]' in line:
+            self.lines, self.board_end, self.boards = [], None, None
+        if self.lines is not None and line.startswith('[RECV]'):
+            self.lines.append(line.rstrip('\n'))
+
+    def learned(self, playerid, bonus: dict):
+        """A player's bonuses are at least `bonus` ({tribe: [attack, health]})."""
+        known = self.known.setdefault(playerid, {})
+        for tribe, (attack, health) in bonus.items():
+            old = known.get(tribe, (0, 0))
+            known[tribe] = [max(old[0], attack), max(old[1], health)]
+
+    def start_fight(self, brawldt, me):
+        """Give each fight board's hero what its player's bonuses are known to be."""
+        self.boards, self.me = brawldt, me
+        self.board_end = len(self.lines) - 1 if self.lines else None
+        for playerid, board in brawldt.items():
+            if self.known.get(playerid):
+                for card in board:
+                    if card.zone == 'Hero':
+                        card.everywhere = {tribe: list(bonus) for tribe, bonus in self.known[playerid].items()}
+
+    def end_fight(self, result: 'FightResult'):
+        """When a fight ends: replay it and learn what it showed. Returns (boards, {playerid: {tribe: [attack,
+        health]}}) when it showed more than the boards had, for the odds to be worked out again; else None."""
+        lines, board_end, boards, self.lines, self.board_end, self.boards = (self.lines, self.board_end, self.boards,
+                                                                              None, None, None)
+        if not lines or board_end is None or boards is None or self.me not in boards:
+            return None
+        from sbbtracker import fight_replay  # (it reads logs with this module)
+        try:
+            fight = fight_replay.fight_from_lines(boards, lines, board_end, self.me, result)
+            if not fight_replay.may_show_everywhere(fight):
+                return None
+            replay = fight_replay.replay_fight(fight)
+        except Exception:
+            log_error_limited('learning a bonus from a fight', 'Could not replay a fight to learn from it')
+            return None
+        ids = {playerid.strip(): playerid for playerid in boards}
+        for playerid, bonus in {**replay.everywhere, **replay.everywhere_after}.items():
+            self.learned(ids.get(playerid, playerid), bonus)
+        if not replay.everywhere_shown:
+            return None
+        hindsight = {}
+        for playerid, cards in boards.items():
+            cards = [copy.copy(card) for card in cards]
+            bonus = replay.everywhere.get(playerid.strip())
+            for card in cards:
+                if card.zone == 'Hero' and bonus:
+                    card.everywhere = {tribe: list(stats) for tribe, stats in bonus.items()}
+            hindsight[playerid] = cards
+        return hindsight, {ids.get(p, p): bonus for p, bonus in replay.everywhere_shown.items()}
 
 
 CROC = 'CaptainCroc'  # (the log's names)
@@ -1245,6 +1334,7 @@ class LogState:
         self.hands = HandTracker()
         self.reveals = RevealedHands()
         self.crocs = Crocs()
+        self.everywhere = EverywhereBonuses()
         self.new_game()
 
     def new_game(self):
@@ -1256,12 +1346,20 @@ class LogState:
         self.hands.reset()
         self.reveals.reset()
         self.crocs.reset()
+        self.everywhere.reset()
+        self.me = None  # your player id, from the last fight's start
         self.fight_boards = None
         self.last_hero_card = {}
         self.last_player_info = {}
         self.brawldt = None
         self.brawl_levels = {}
         self.character_slots = None
+
+    def read(self, lines):
+        """The log's lines, passed on as they are read: the fight's are kept, to learn from (EverywhereBonuses)."""
+        for line in lines:
+            self.everywhere.line(line)
+            yield line
 
     def handle(self, action) -> list:
         """The Updates for one action from parse()."""
@@ -1295,7 +1393,8 @@ class LogState:
             # (and the event that ended the boards is handled as usual)
 
         self.hands.observe(action)
-        hindsight = self.hindsight(self.reveals.observe(action), self.crocs.observe(action))
+        everywhere = self.everywhere.end_fight(action) if isinstance(action, FightResult) else None
+        hindsight = self.hindsight(self.reveals.observe(action), self.crocs.observe(action), everywhere)
         if hindsight is not None:
             out.append(Update(JOB_HINDSIGHT, hindsight))
         if isinstance(action, Card) and action.zone == 'Hero':
@@ -1310,6 +1409,7 @@ class LogState:
         elif action.task == TASK_ADDPLAYER:
             out.append(Update(JOB_PLAYERINFO if self.updating_players else JOB_HEALTHUPDATE, action))
         elif action.task == TASK_GATHERIDS:
+            self.me = action.player1 if action.you[0] else action.player2 if action.you[1] else self.me
             self.inbrawl = True
             self.brawldt = {action.player1: [], action.player2: []}
             self.brawl_levels = action.levels
@@ -1330,17 +1430,24 @@ class LogState:
         if isinstance(action, FightResult):
             out.append(Update(JOB_FIGHTRESULT, action))
 
-    def hindsight(self, hand, crocs):
+    def hindsight(self, hand, crocs, everywhere=None):
         """
         The fight's boards again with what the fight showed that they lacked, when it showed something: (boards,
-        {'hand': RevealedHands' counts, 'croc': Crocs' counts}, each only when there is one). None otherwise.
+        {'hand': RevealedHands' counts, 'croc': Crocs' counts, 'everywhere': EverywhereBonuses' bonuses}, each only
+        when there is one). None otherwise.
         """
-        if hand is None and crocs is None:
+        if hand is None and crocs is None and everywhere is None:
             return None
         boards, revealed = (hand[0], {'hand': hand[1]}) if hand is not None else (self.fight_boards, {})
         if crocs is not None:
             filled, revealed['croc'] = crocs
             boards = {playerid: [filled.get(card.card_uid, card) for card in cards]
+                      for playerid, cards in boards.items()}
+        if everywhere is not None:
+            heroes, revealed['everywhere'] = everywhere
+            heroes = {playerid: next((card for card in cards if card.zone == 'Hero'), None)
+                      for playerid, cards in heroes.items()}
+            boards = {playerid: [heroes.get(playerid) or card if card.zone == 'Hero' else card for card in cards]
                       for playerid, cards in boards.items()}
         return boards, revealed
 
@@ -1364,6 +1471,7 @@ class LogState:
         self.hands.add_to(brawldt)
         self.reveals.start_fight(brawldt)
         self.crocs.start_fight(brawldt)
+        self.everywhere.start_fight(brawldt, self.me)
         self.fight_boards = brawldt
         for playerid, board in brawldt.items():
             if not any(card.zone == 'Hero' for card in board):
@@ -1397,7 +1505,7 @@ def replay(log, start: int = 0) -> list:
     state.game_ids.replay(data, start)
     lines = data[start:].replace(b'\r\n', b'\n').decode('utf-8', errors='replace').splitlines(keepends=True)
     updates = []
-    for action in parse(iter(lines)):
+    for action in parse(state.read(iter(lines))):
         updates.extend(state.handle(action))
     return updates
 
@@ -1477,7 +1585,7 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
                     ifs.offset = game_start
                 state.game_ids.replay(data, ifs.offset)
                 del data
-            for action in parse(ifs):
+            for action in parse(state.read(ifs)):
                 for update in state.handle(action):
                     queue.put(update)
             unsaved_offset = ifs.unsaved_offset

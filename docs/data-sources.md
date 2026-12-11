@@ -177,7 +177,12 @@ fight through the simulator. What it relies on, checked on 0.74.16 logs:
 - **Summons and transforms:** a character that appears during a fight is an `ActionCreateCard` with a **new uid**,
   in its player's `Char[slot]`, with its stats. A transform (Medusa, Pigomorph) is an `ActionRemoveCard` of the old
   card and an `ActionCreateCard` in the same slot; `ActionTransformCard` isn't used in fights. A spell cast during the
-  fight at random (Monster Book) is an `ActionCreateCard` of the spell.
+  fight at random (Monster Book) is an `ActionCreateCard` of the spell. The `CreateCard` stats are the card's own
+  without what the player and the board add: a Mirror Mirror copy is `1/1`, then `PlayFX
+  FX_UNIQUE_MIRRORMIRROR_SUMMON MirrorMirror --> copy`, then one `ActionUpdateCard` with everything it arrives with
+  at once, the player's "everywhere" bonus and the board's supports and auras alike (Medusa `1/1`, then `17/1`: +6
+  Chupacabra bonus, +10 Boom Hilda). Nothing in the log tells those apart: the tracker learns the bonus by comparing
+  with the simulator (combat-trigger-order.md, section 5).
 - **Stat changes:** an `ActionUpdateCard` with the new stats (see the line format above), usually after a `PlayFX`
   from the card that caused it. Damage isn't followed by an update: the replay subtracts each `ActionDealDamage`.
 - **Who did what:** `ActionPlayFX` names the card behind an effect and its target(s). A random pick (Wretched Mummy,

@@ -57,8 +57,8 @@ Confidence:  likely (Ring of Meteors with a Dragon: hypothesis)
 Validator:   none (to do: a start-of-brawl Dragon's ATTACK_EXTRA follows every other step-0 effect)
 Simulator:   matches (the `OnStartAttack` phase; test_start_of_brawl_order.py)
 
-Every other order between two bands (Heartwood Elder, Ashwood Elm, Round Table, Poison Apple, Ring of Meteors; Puff
-Puff and Storm King's snapshot first; the setup bands) is *hypothesis*: the simulator's original authors' order.
+Every other order between two bands (Heartwood Elder, Ashwood Elm, Round Table, Poison Apple, Ring of Meteors; Storm
+King's snapshot first; the setup bands) is *hypothesis*: the simulator's original authors' order.
 Several Dragons: the first player's, then the highest slot first; one fight shows Me then the opponent (hypothesis).
 
 ### TO-033  Who attacks first
@@ -351,7 +351,7 @@ Simulator:   matches. The input's `knocked_out: True` (set by sim_input.py from 
   new side's auras. An opponent's Sheep, 8/8 under Crown of Atlas, was copied as 7/7; an aura that changes no tribe
   (Trophy Hunter's) takes none away. Polywoggle: the stats it gained itself, and the new card's tribes (a 4/4 under
   Cloak of the Assassin became a 4/8 Riverwish Mermaid). Mirror Mirror: a new 1/1 of the same card with its own
-  tribes. Reduplicator and Phoenix Feather: `Character.copy()`, which keeps what the board lends (a Tweedle Dum keeps
+  tribes, and its player's "everywhere" bonus for them (below). Reduplicator and Phoenix Feather: `Character.copy()`, which keeps what the board lends (a Tweedle Dum keeps
   the stats Tweedle Dee gave it). Tweedle Dee's Dum and Romeo's Juliet: the character's current stats, lent ones
   included (corpus fights 2026-12-07 #22 and #24 diverge otherwise). Hypothesis: a tribe a character got by itself
   is copied by Mirror Mirror and not by `copy()`.
@@ -389,6 +389,29 @@ Simulator:   matches. The input's `knocked_out: True` (set by sim_input.py from 
   uses this in Fight Replay and in the after-fight re-run and later fights of the game (`RevealedHands`). What an
   opponent's Captain Croc swallowed is likewise only known from its Last Breath (yours from the Croc Bait cast:
   TO-035). Hypothesis apart from the stats, which the log shows.
+
+- **"Everywhere" bonuses are the player's.** "Give all your Monsters everywhere +1 Attack permanently" (The
+  Chupacabra's Slay, golden +2) and "... all your Puff Puffs everywhere +1/+1" (Puff Puff's and Baby Puff Puff's Last
+  Breath, golden +2/+2) give the characters on the board their share as a buff, and the game keeps the bonus on the
+  player: it stays when the card that gave it is gone, and every new card of the tribe the player gets later comes
+  with it, in the same fight and after it: a Mirror Mirror copy is the card's 1/1 plus the bonus, then the board's
+  supports and auras. The bonus is the new card's own stats, not a gain: Echowood doesn't share it (it shared Boom
+  Hilda's +10 support on the same copy). Evidence: Player.log 2026-12-10 (fixture 2026-12-10-sphinx), one opponent:
+  round 11, their Chupacabra slew once; rounds 16 and 17, no Chupacabra, and each of eight Mirror Mirror copies of
+  Monsters (Medusa, Nian, Monster Book, Shadow Assassin) came out 1/1 then +6 Attack, +10 more in the slots Boom
+  Hilda supports, while their golden Echowood gained 2 x 10. A copy of a card with no bonus came out 1/1 (corpus
+  2026-12-07 fight 11, an Ogre Princess). Likely for Monsters; hypothesis: Puff Puffs alike (card text), "Puff Puffs"
+  meaning the tribe (Baby Puff Puff's grows Puff Puff's), a golden new card getting the bonus once, and whether the
+  shop's cards show it (2026-12-07 game 3: after one slay every Monster in your shop came with +1 Attack; game 2:
+  after a golden one's slay, none did).
+  The log never says how big a bonus is, and a board can't tell it from what else its characters gained (a spell,
+  Darkwood Creeper, their own slays), so the simulator takes it as an input (`everywhere`, by tribe; none by
+  default) and the tracker learns it from a fight: a new card that came out bigger than the simulator made it, by a
+  whole number of the effect's steps (Monsters Attack only, Puff Puffs both alike), shows what the simulator lacked
+  (`fight_replay.everywhere_shown`). That fight is replayed with it (the after-fight re-run), and later fights of
+  that player start with it, grown by what the fights' own effects added (`log_parser.EverywhereBonuses`). Your own
+  bonus is knowable in full (every effect that grows it plays in one of your fights) and is followed the same way.
+  Code: `Player.everywhere_stats`, `Character.new`.
 
 ## 6. Random choices
 
