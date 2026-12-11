@@ -97,9 +97,8 @@ class RealGameTest(unittest.TestCase):
         replay = fr.replay_fight(fight)
         self.assertEqual(replay.everywhere_shown, {self.opponent.strip(): {'monster': [5, 0]}})
         self.assertEqual(replay.everywhere, {self.opponent.strip(): {'monster': [6, 0]}})
-        # The re-run with it goes past that step (the next difference, at step 8, is a Scion of the Storm of yours)
-        self.assertNotEqual(replay.divergence.step, 2)
-        self.assertNotIn('SBB_CHARACTER_MEDUSA', replay.divergence.cards)
+        # The re-run with it replays the whole fight cleanly
+        self.assertEqual(replay.status, 'clean')
 
     def test_round_17_starts_with_what_round_16_showed_and_replays_cleanly(self):
         self.assertEqual(self.bonus_going_in(16), {'monster': [6, 0]})

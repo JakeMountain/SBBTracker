@@ -759,22 +759,12 @@
   "file": "2026-12-10.log.gz",
   "index": 15,
   "round": 16,
-  "status": "diverged",
-  "step": 2,
-  "aspect": "stats",
-  "cards": [
-   "Medusa"
-  ]
+  "status": "clean"
  },
  "2026-12-10.log.gz#16": {
   "file": "2026-12-10.log.gz",
   "index": 16,
   "round": 17,
-  "status": "diverged",
-  "step": 1,
-  "aspect": "stats",
-  "cards": [
-   "Nian, Sea Terror"
-  ]
+  "status": "clean"
  }
 }
