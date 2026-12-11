@@ -63,7 +63,7 @@ Several Dragons: the first player's, then the highest slot first; one fight show
 
 ### TO-033  Who attacks first
 Rule:        Each "you attack first" source is worth 1: hero Sad Dracula, spell Hermes' Magic Beans, treasure
-             Hermes' Boots (a treasure counts `times()`, so a Mimic and The Collector add 1 each). The player with
+             Hermes' Boots (a treasure counts `times()`, so a Mimic and Celestial Tiger add 1 each). The player with
              more goes first; a tie is a coin flip.
 Evidence:    card text; played games. Two copies of the same card count once: *hypothesis* (no log).
 Confidence:  likely
@@ -306,6 +306,29 @@ Simulator:   matches (`CaptainCrocLastBreath`, `Character.own_aura_stats`; tests
              Health of its own read one spell too many (2026-12-10 round 14). An older note had the log's count
              running short (2026-12-07: 13 read off a Scion, 10 lines); that read was off the board too.
 
+### TO-036  A knocked-out player's ghost fights without its hero's ability
+Rule:        A player knocked out of the game (health 0 or less) still fights, as a ghost: its last board and its
+             treasures, but not its hero's ability. A ghost Celestial Tiger doubles none of its treasures; they each
+             act once. Its treasures are otherwise unchanged (they all still act; a Mimic still doubles the others:
+             hypothesis, no ghost with a Mimic seen). The log shows a ghost by its hero's health at the start of
+             the brawl (`CreateCard <Hero> ...:Hero[0] 0/-6`).
+Evidence:    Sphinx game of 2026-12-10, one opponent with Celestial Tiger (corpus 2026-12-10):
+             - fight 7 (round 8), alive at 8 health, Monster Manual: a Wretched Mummy that attacked for 9 died and
+               its Last Breath dealt 13, i.e. +4 Attack (the Tiger doubles Monster Manual's +2).
+             - fight 14 (round 15), knocked out at -6 since round 11, Monster Manual, Eye of Ares, Merlin's Hat:
+               a Mummy that attacked for 17 dealt 19 (+2), a golden one at 48 dealt 100 (2 x 50, +2); Eye of Ares
+               gave +5 Attack, not +10, to both sides: the Medusa's Statue went 0/6 -> 5/6, and the ghost's own
+               Rotten Appletree (0/18) and Queen of Hearts (1/1) started 5/18 and 6/1.
+             Celestial Tiger alive on your own side doubles (corpus 2026-12-07 #19-21, 2026-12-09-b #19-22 diverge
+             without it: Power Orb, Noble Steed, Spinning Wheel, Fountain of Youth). The only ghost fight in every
+             log at hand is fight 14, so the rule for other heroes (Mihri's aura, Sad Dracula attacking first,
+             Gandalf's supports, ...) is an extension of it: *hypothesis*.
+Confidence:  confirmed for Celestial Tiger; hypothesis for every other hero
+Validator:   none (fight_replay: 2026-12-10 fight 14 is clean only with it)
+Simulator:   matches. The input's `knocked_out: True` (set by sim_input.py from the hero's health) gives the player
+             the plain hero (`Player.knocked_out`): no aura, no doubling, no "attack first", no Gandalf. The hero
+             id stays in the input and the match file. tests/test_knocked_out.py, test_attack_first.py.
+
 ## 5. Buffs and auras
 
 - **What a support gives.** A support's bonus is the difference the supporter makes: its stats, the extra triggers it
@@ -342,10 +365,13 @@ Simulator:   matches (`CaptainCrocLastBreath`, `Character.own_aura_stats`; tests
   Player.log 2026-12-09 fight 28.
 - Burn Beard and Echowood react to gains only (`OnBuff.gains`). Dubly doubles losses too: hypothesis, no log (that is
   also what takes its doubled stats back when an aura ends).
-- **Mimic and The Collector.** A Mimic doubles every other treasure; The Collector doubles those of level 3 or less. A
-  treasure does its effect 1 + (Mimic) + (Collector) times, in one place: `Treasure.times()`. Hypothesis: the
-  doublings add (both give 3); no log has had both. Summoning Portal with a Mimic gives +3 per count in the simulator
-  where the card text suggests +4: hypothesis, no log.
+- **Mimic and Celestial Tiger.** A Mimic doubles every other treasure; Celestial Tiger (`SBB_HERO_THECOLLECTOR`)
+  doubles its player's level 2 and 3 treasures ("Double the abilities of your level 2 and 3 treasures"; no treasure is
+  level 1), everything each does: Monster Manual's +2 is +4 (2026-12-10 fight 7). Not on a ghost (TO-036). A
+  treasure does its effect 1 + (Mimic) + (Tiger) times, in one place: `Treasure.times()`. Hypothesis: the doublings
+  add (both give 3); no log has had both. Hypothesis: a doubled Eye of Ares ("BOTH player's characters have +5
+  Attack") gives +10 to the other side too, as the simulator does; no log has had it with a living Tiger. Summoning
+  Portal with a Mimic gives +3 per count in the simulator where the card text suggests +4: hypothesis, no log.
 - The simulator separates permanent from this-fight buffs (`temp` actions); the log shows only the new stats.
 
 - **Abilities from the board.** A character's player-level ability (Bearstine, Hungry Hippocampus, Aon, Wizard's
