@@ -35,7 +35,7 @@ body:
     attributes:
       label: Which fight, and what went wrong?
       description: Game number and round, hero vs opponent hero, what the sim predicted versus what happened, and the card or ability you suspect. Leave blank if you are just sharing a log.
-      placeholder: "Round 10, Gandalf vs Collector. Sim said 80% win, I lost. The Collector's ... did not trigger."
+      placeholder: "Round 10, Pup the Magic Dragon vs Collector. Sim said 80% win, I lost. The Collector's ... did not trigger."
   - type: textarea
     id: log
     attributes:

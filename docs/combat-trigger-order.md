@@ -338,7 +338,7 @@ Simulator:   matches. The input's `knocked_out: True` (set by sim_input.py from 
   Yaga: one kill played 10 slay triggers (2 Riverwish copies x 5), each +1/+1. Code: `Character.support_multiplier`,
   `Support`.
 - Heartwood Elder ("Treant Support: +2/+2 permanently") is a support by its keyword: back row only, and Banner of
-  Command, Evil Eye, Empress Pea and Gandalf act on it. It's given once as the brawl starts and kept when the
+  Command, Evil Eye, Empress Pea and Pup the Magic Dragon act on it. It's given once as the brawl starts and kept when the
   supporter leaves (`Support(permanent=True)`). Hypothesis: card text only, no log.
 - **Conditional auras.** An aura that depends on the character (Slay: Cloak of the Assassin; a tribe) applies exactly
   while the character qualifies. When a character gains or loses an ability or a tribe in place, its player re-checks
