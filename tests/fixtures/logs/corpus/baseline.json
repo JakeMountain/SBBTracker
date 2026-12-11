@@ -741,14 +741,7 @@
   "file": "2026-12-10.log.gz",
   "index": 12,
   "round": 13,
-  "status": "diverged",
-  "step": 14,
-  "aspect": "attack",
-  "cards": [
-   "Three Big Pigs",
-   "Scion of the Storm",
-   "Queen of Hearts"
-  ]
+  "status": "clean"
  },
  "2026-12-10.log.gz#13": {
   "file": "2026-12-10.log.gz",
