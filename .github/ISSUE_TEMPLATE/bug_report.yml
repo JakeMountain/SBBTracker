@@ -63,11 +63,13 @@ body:
         - **Tracker log** (safe to share): `%APPDATA%\SBBTracker\sbbtracker.log`
         - **Game log** (only if relevant to parsing or the overlay): `%USERPROFILE%\AppData\LocalLow\Good Luck Games\Storybook Brawl\Player.log`, and `Player-prev.log` if the problem was in the previous session.
 
-        **Remove the `Session Ticket:` line from Player.log first.** Open it in Notepad, find "Session Ticket", delete that line, save. A future tracker version may add a "Save logs for a bug report" button that does this for you.
+        **Easiest:** in the tracker, open Settings → Data → **Save logs for a bug report**, right after the game in question. It writes `SBBTracker-logs.zip` to your Desktop with all three logs, the session ticket removed and player names replaced. Attach that zip.
+
+        Attaching `Player.log` by hand instead? **Remove the `Session Ticket:` line first.** Open it in Notepad, find "Session Ticket", delete that line, save.
   - type: checkboxes
     id: redacted
     attributes:
       label: Log check
       options:
-        - label: I removed the `Session Ticket:` line from any Player.log I attached (or I attached no game log).
+        - label: I attached the zip from "Save logs for a bug report", or removed the `Session Ticket:` line from any Player.log I attached (or I attached no game log).
           required: true

@@ -54,6 +54,16 @@ _CARD_LINE = re.compile(r'(?P<name>\S+?)<(?P<uid>[0-9a-fA-F]{8})> (?P<player>.{1
                         r'(?: (?P<attack>-?\d+)/(?P<health>-?\d+)(?:\((?P<damage>-?\d+)\))?)?')
 _ARROW = re.compile(r'(?P<src>\S+?)<(?P<suid>[0-9a-fA-F]{8})> --> (?P<mid>\S+) --> (?P<dst>\S+)')
 
+# Which of the characters an effect line (ActionPlayFX) names were random picks, for steering the replay's choices.
+# An effect that names one character picked it; one that names several did something to all of them (an Earthquake,
+# a Falling Stars), except where the game's effect for a card says otherwise. Here: how many of the characters named
+# first were picked.
+_PICKS_NAMED_FIRST = {
+    'FX_LIGHTNINGBOLT_BACKGROUND': 0,  # a Lightning Bolt shows as two effects on its pick: the other one counts
+    'FX_UNIQUE_TOILANDTROUBLE': 2,  # its one effect names both of the characters it picked
+    'FX_UNIQUE_FIREBALL': 1,  # its pick, then the characters behind it (5 casts in the logs, every one so)
+}
+
 
 def card_id(name: str) -> str:
     """The simulator's id for a card name as the log writes it, or 'name:<Name>' if the card file doesn't know it."""
@@ -320,12 +330,11 @@ class _FightReader:
             if fx.startswith('FX_UNIQUE_') and '_SPELL_' in source_id and caster is not None:
                 step.casts.append((caster.player, source_id, None))  # one such line per cast
             targets = _CARD.findall(dst)
-            for name, uid in targets:
+            picks = _PICKS_NAMED_FIRST.get(fx, 1 if len(targets) == 1 else 0)
+            for i, (name, uid) in enumerate(targets):
                 key = self._key(uid)
                 if key is not None and uid != src['uid']:
-                    # (a random pick shows as an effect on one character; a Lightning Bolt shows as two effects.
-                    # Toil and Trouble's one effect names both of the characters it picked)
-                    if fx == 'FX_UNIQUE_TOILANDTROUBLE' or (len(targets) == 1 and fx != 'FX_LIGHTNINGBOLT_BACKGROUND'):
+                    if i < picks:
                         self._hint(key, source_id)
                     step.causes.setdefault(key, [])
                     if source_id not in step.causes[key]:
@@ -373,6 +382,7 @@ def read_fights_text(text: str, name: str = '') -> list:
         recv = _RECV.match(line) if line.startswith('[RECV]') else None
         if recv and recv.group(1) == log_parser.EVENT_ENTERBRAWLPHASE:
             start_line, brawl_line = recv.group(2), line_no
+        state.everywhere.line(line)
         for action in log_parser.parse([line + '\n']):
             for update in state.handle(action):
                 if update.job == log_parser.JOB_PLAYERINFO and update.state.current_player:
@@ -413,6 +423,36 @@ def read_fights_text(text: str, name: str = '') -> list:
         fights[-1].steps, fights[-1].owners = reader.finish(), reader.owners()
         fights[-1].end_line = len(lines)
     return fights
+
+
+def _result(action) -> Optional[str]:
+    return 'tie' if action.draw else 'win' if action.won else 'loss' if action.lost else None
+
+
+def fight_from_lines(boards: dict, lines: list, board_end: int, me: str, result) -> LoggedFight:
+    """A fight as the tracker follows it (log_parser.EverywhereBonuses): its boards as the parser gave them, its log
+    lines from its ActionEnterBrawlPhase (`board_end`: the one that ended the boards) up to its ActionBrawlComplete,
+    and that line's FightResult. Read as read_fights_text reads a fight."""
+    start = _RECV.match(lines[0])
+    reader = _FightReader(boards, start.group(2) if start else '')
+    for line_no, line in enumerate(lines[board_end:], board_end + 1):
+        recv = _RECV.match(line)
+        if recv is None:
+            continue
+        if recv.group(1) == log_parser.EVENT_BRAWLCOMPLETE:
+            break
+        reader.event(recv.group(1), recv.group(2), line_no)
+    fight = LoggedFight('', 0, 0, me, sim_input.to_sim_input(boards), reader.finish(), winner=None if result.draw
+                        else result.winner, damage=result.damage, result=_result(result), lines=lines)
+    fight.owners = reader.owners()
+    return fight
+
+
+def may_show_everywhere(fight: LoggedFight) -> bool:
+    """Whether a fight can show or grow a player's "everywhere" bonus: a character of a tribe that has one is in it."""
+    cards = {char['id'] for board in fight.data.values() for char in board.get('characters', ())}
+    cards |= {key[2] for step in fight.steps for key in step.summons}
+    return any(everywhere_tribes(card) for card in cards)
 
 
 # --- the simulator's side -----------------------------------------------------------------------------------------
@@ -646,6 +686,12 @@ class Replay:
     unsteered_at: dict = field(default_factory=dict)  # where those were: 'module.function' -> count
     seed: int = 0  # the seed of the replay reported (the one that got furthest)
     heroes: dict = field(default_factory=dict)  # player id -> hero id
+    # Each player's "everywhere" bonuses ({tribe: [attack, health]}, see everywhere_shown): what the replay reported
+    # started with (the input, and what this fight showed), what this fight showed beyond the input, and what they had
+    # at its end (the fight's own effects grown in), when the replay came out clean
+    everywhere: dict = field(default_factory=dict)
+    everywhere_shown: dict = field(default_factory=dict)
+    everywhere_after: dict = field(default_factory=dict)
 
     def to_dict(self):
         return asdict(self)
@@ -775,6 +821,72 @@ def with_what_the_fight_showed(fight: LoggedFight, data: dict) -> dict:
     return data
 
 
+def _everywhere_steps() -> dict:
+    """The simulator's tribes with an "everywhere" effect: {tribe name: what one step gives, (attack, health)}."""
+    from sbbbattlesim.player import Player
+    return {tribe.value: step for tribe, step in Player.EVERYWHERE_STEPS.items()}
+
+
+def _card_tribes(content_id: str) -> set:
+    from sbbbattlesim.characters import registry
+    try:
+        return {tribe.value for tribe in registry[content_id]._tribes}
+    except Exception:
+        return set()
+
+
+def everywhere_tribes(content_id: str) -> set:
+    """The tribes of a card that an "everywhere" bonus can be kept for (Monster, Puff Puff)."""
+    return _card_tribes(content_id) & set(_everywhere_steps())
+
+
+def everywhere_shown(fight: LoggedFight, divergence: Optional['Divergence'], sim_steps: list) -> dict:
+    """
+    What a replay's divergence shows of the players' "everywhere" bonuses ("Give all your Monsters everywhere +1
+    Attack permanently": The Chupacabra; Puff Puff's Last Breath for Puff Puffs). The game keeps them on the player and
+    gives them to every card of the tribe the player gets later, a Mirror Mirror copy or a token included; the log
+    never says how big they are, and a board can't tell them from what else its characters gained. A new card shows
+    one: when the first difference is in the stats, only of characters that arrived in that step, each more than the
+    simulator made it by a whole number of the effect's steps (Monsters: Attack only; Puff Puffs: both alike), alike for
+    a player's tribe, that is the bonus the simulator lacked (a Mirror Mirror copy of a Monster came out 1/1 and then
+    +6 Attack, Player.log 2026-12-10 rounds 16 and 17). {player: {tribe: (attack, health)}}, or {} when it shows none.
+    """
+    if divergence is None or divergence.aspect != 'stats' or divergence.step >= len(sim_steps):
+        return {}
+    log_step, sim_step = fight.steps[divergence.step], sim_steps[divergence.step]
+    steps = _everywhere_steps()
+    shown = {}
+    for key in set(log_step.stats) | set(sim_step.stats):
+        logged, simulated = log_step.stats.get(key), sim_step.stats.get(key)
+        if logged == simulated:
+            continue
+        if logged is None or simulated is None or key not in log_step.summons or key not in sim_step.summons:
+            return {}
+        tribes = everywhere_tribes(key[2])
+        if len(tribes) != 1:
+            return {}
+        tribe, = tribes
+        surplus = (logged[0] - simulated[0], logged[1] - simulated[1])
+        step_attack, step_health = steps[tribe]
+        count = surplus[0] // step_attack if step_attack else surplus[1] // step_health
+        if count <= 0 or surplus != (count * step_attack, count * step_health):
+            return {}
+        if shown.setdefault(key[0], {}).setdefault(tribe, surplus) != surplus:
+            return {}
+    return shown
+
+
+def _with_everywhere(data: dict, shown: dict) -> dict:
+    """`data` (the simulator's input) with the bonuses `shown` (everywhere_shown) added. `data` isn't changed."""
+    data = copy.deepcopy(data)
+    for player, tribes in shown.items():
+        bonus = data.setdefault(player, {}).setdefault('everywhere', {})
+        for tribe, (attack, health) in tribes.items():
+            old = bonus.get(tribe, (0, 0))
+            bonus[tribe] = [old[0] + attack, old[1] + health]
+    return data
+
+
 def skip_reason(fight: LoggedFight) -> str:
     data = fight.data
     if fight.result is None:
@@ -802,28 +914,43 @@ def replay_with_steps(fight: LoggedFight, data: dict = None, tries: int = 5):
     if replay.reason:
         return replay, []
     data = with_what_the_fight_showed(fight, data if data is not None else fight.data)
-    best = None
-    for seed in range(tries):
-        try:
-            players = [Player(id=player, **copy.deepcopy(board)) for player, board in data.items()]
-            recorder = _Recorder(players)
-            rng = ScriptedRandom(fight.steps, recorder, seed)
-            result = sim_fight(*players, rng=rng, observer=recorder)
-        except Exception as e:  # (a simulator crash is a finding too, but not a divergence)
-            replay.reason = f'simulator error: {type(e).__name__}: {str(e)[:80]}'
-            return replay, []
-        sim_steps = recorder.finish()
-        divergence, damage_note = compare(fight, sim_steps, result.win_id, result.damage)
-        rank = (divergence is None, divergence.step if divergence else 0,
-                ASPECTS.index(divergence.aspect) if divergence and divergence.aspect in ASPECTS else len(ASPECTS))
-        if best is None or rank > best[0]:
-            best = (rank, divergence, damage_note, len(sim_steps), rng.steered, rng.unsteered,
-                    dict(rng.unsteered_at), seed, sim_steps)
-        if divergence is None or not rng.unsteered:
-            break  # (clean, or nothing left to chance: another seed would do the same)
+    revealed = {}  # what the fight showed of the players' "everywhere" bonuses, beyond `data`
+    for attempt in range(4):  # (again with what the fight showed of the players' "everywhere" bonuses: below)
+        best = None
+        for seed in range(tries):
+            try:
+                players = [Player(id=player, **copy.deepcopy(board)) for player, board in data.items()]
+                recorder = _Recorder(players)
+                rng = ScriptedRandom(fight.steps, recorder, seed)
+                result = sim_fight(*players, rng=rng, observer=recorder)
+            except Exception as e:  # (a simulator crash is a finding too, but not a divergence)
+                replay.reason = f'simulator error: {type(e).__name__}: {str(e)[:80]}'
+                return replay, []
+            sim_steps = recorder.finish()
+            divergence, damage_note = compare(fight, sim_steps, result.win_id, result.damage)
+            rank = (divergence is None, divergence.step if divergence else 0,
+                    ASPECTS.index(divergence.aspect) if divergence and divergence.aspect in ASPECTS else len(ASPECTS))
+            if best is None or rank > best[0]:
+                best = (rank, divergence, damage_note, len(sim_steps), rng.steered, rng.unsteered,
+                        dict(rng.unsteered_at), seed, sim_steps, players)
+            if divergence is None or not rng.unsteered:
+                break  # (clean, or nothing left to chance: another seed would do the same)
+        # The players' "everywhere" bonuses are hidden until a new card shows one: then the fight is replayed with
+        # it, as the after-fight re-run does (the tracker remembers it for later fights: log_parser.EverywhereBonuses)
+        shown = everywhere_shown(fight, best[1], best[8])
+        if not shown or attempt == 3:
+            break
+        data, revealed = _with_everywhere(data, shown), _with_everywhere(revealed, shown)
     (replay.divergence, replay.damage_note, replay.sim_steps, replay.steered, replay.unsteered,
-     replay.unsteered_at, replay.seed, sim_steps) = best[1:]
+     replay.unsteered_at, replay.seed, sim_steps, players) = best[1:]
     replay.status = 'clean' if replay.divergence is None else 'diverged'
+    replay.everywhere = {player.strip(): board['everywhere'] for player, board in data.items()
+                         if board.get('everywhere')}
+    replay.everywhere_shown = {player.strip(): board['everywhere'] for player, board in revealed.items()}
+    if replay.status == 'clean':
+        replay.everywhere_after = {player.id.strip(): {tribe.value: list(bonus) for tribe, bonus in
+                                                       player.everywhere.items()}
+                                   for player in players if player.everywhere}
     return replay, sim_steps
 
 

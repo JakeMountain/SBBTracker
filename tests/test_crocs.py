@@ -108,6 +108,17 @@ class YourCrocTest(unittest.TestCase):
         data = sim_input.to_sim_input(boards(updates)[0])[ME]
         self.assertEqual((data['characters'][0]['swallowed'][0]['spells_cast'], data['spells_cast']), (1, 4))
 
+    def test_your_spell_count_is_always_given_and_an_opponents_never(self):
+        # A Scion of the Storm arriving mid-fight counts your spells this game. The log's CastSpell lines are that
+        # count (2026-12-10: four Scions out of Crocs, each exact); without it the simulator reads the board's
+        # Scions, which over-count by what they gained themselves.
+        spell = '[RECV] @0 [ActionCastSpell] {}<0000d00{}> --> NONE<00000000>'
+        updates = run([SHOP, spell.format('FreeRoll', 1), spell.format('ForGlory!', 2),
+                       *fight([create('Cat', 'f0000001', 'Char', 3, '7/7')])])
+        data = sim_input.to_sim_input(boards(updates)[0])
+        self.assertEqual(data[ME]['spells_cast'], 2)
+        self.assertEqual([d.get('spells_cast') for who, d in data.items() if who != ME], [None])
+
     def test_a_croc_is_found_on_the_fight_board_by_its_slot(self):
         updates = run([SHOP, MY_WITCH, *cast_croc_bait(WITCH, '0000c001', 3),
                        "[RECV] @0 [ActionMoveCard] CaptainCroc<0000c001> --> Char[5]",
@@ -192,7 +203,7 @@ class YourCrocTest(unittest.TestCase):
         # (what came out had its own stats: the simulator takes no aura off them)
         inside = sim_input.to_sim_input(after)[ME]['characters'][0]['swallowed'][0]
         self.assertTrue(inside['own_stats'])
-        self.assertNotIn('spells_cast', sim_input.to_sim_input(after)[ME])
+        self.assertEqual(sim_input.to_sim_input(after)[ME]['spells_cast'], 0)  # (yours is always given)
         # (and that fight's odds are worked out again with it)
         hindsight, revealed = boards(updates, log_parser.JOB_HINDSIGHT)[0]
         self.assertEqual(revealed, {'croc': {ME: Counter({('Cat', False): 1})}})

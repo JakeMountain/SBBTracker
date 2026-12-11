@@ -142,6 +142,10 @@ boards. In the 87 fights of the 0.74.16 logs checked, the cards always came as: 
 `ShopkeeperText`, then the rest. The first event after them was `Attack` (48 fights), `PlayFX` (37) or
 `BrawlComplete` (2, both boards empty). Nothing else ever came between the cards.
 
+The opponent's hero card shows their health as its stats (`CelestialTiger<..> Name<x>:Hero[0] 0/8`). An opponent
+already knocked out of the game, a ghost, shows 0 or less (`0/-6`): the simulator's input then says
+`knocked_out: True`, and the ghost fights without its hero's ability (combat-trigger-order.md TO-037).
+
 Since 4.22 the rule is an allowlist (`log_parser.BOARD_END_EVENTS`):
 - The boards end at the first event of the fight (`FIGHT_EVENTS`: `PlayFX`, `Attack`, `DealDamage`, `Death`,
   `CastSpell`, `UpdateCard`, `BrawlComplete` …).
@@ -173,7 +177,12 @@ fight through the simulator. What it relies on, checked on 0.74.16 logs:
 - **Summons and transforms:** a character that appears during a fight is an `ActionCreateCard` with a **new uid**,
   in its player's `Char[slot]`, with its stats. A transform (Medusa, Pigomorph) is an `ActionRemoveCard` of the old
   card and an `ActionCreateCard` in the same slot; `ActionTransformCard` isn't used in fights. A spell cast during the
-  fight at random (Monster Book) is an `ActionCreateCard` of the spell.
+  fight at random (Monster Book) is an `ActionCreateCard` of the spell. The `CreateCard` stats are the card's own
+  without what the player and the board add: a Mirror Mirror copy is `1/1`, then `PlayFX
+  FX_UNIQUE_MIRRORMIRROR_SUMMON MirrorMirror --> copy`, then one `ActionUpdateCard` with everything it arrives with
+  at once, the player's "everywhere" bonus and the board's supports and auras alike (Medusa `1/1`, then `17/1`: +6
+  Chupacabra bonus, +10 Boom Hilda). Nothing in the log tells those apart: the tracker learns the bonus by comparing
+  with the simulator (combat-trigger-order.md, section 5).
 - **Stat changes:** an `ActionUpdateCard` with the new stats (see the line format above), usually after a `PlayFX`
   from the card that caused it. Damage isn't followed by an update: the replay subtracts each `ActionDealDamage`.
 - **Who did what:** `ActionPlayFX` names the card behind an effect and its target(s). A random pick (Wretched Mummy,

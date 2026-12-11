@@ -57,13 +57,13 @@ Confidence:  likely (Ring of Meteors with a Dragon: hypothesis)
 Validator:   none (to do: a start-of-brawl Dragon's ATTACK_EXTRA follows every other step-0 effect)
 Simulator:   matches (the `OnStartAttack` phase; test_start_of_brawl_order.py)
 
-Every other order between two bands (Heartwood Elder, Ashwood Elm, Round Table, Poison Apple, Ring of Meteors; Puff
-Puff and Storm King's snapshot first; the setup bands) is *hypothesis*: the simulator's original authors' order.
+Every other order between two bands (Heartwood Elder, Ashwood Elm, Round Table, Poison Apple, Ring of Meteors; Storm
+King's snapshot first; the setup bands) is *hypothesis*: the simulator's original authors' order.
 Several Dragons: the first player's, then the highest slot first; one fight shows Me then the opponent (hypothesis).
 
 ### TO-033  Who attacks first
 Rule:        Each "you attack first" source is worth 1: hero Sad Dracula, spell Hermes' Magic Beans, treasure
-             Hermes' Boots (a treasure counts `times()`, so a Mimic and The Collector add 1 each). The player with
+             Hermes' Boots (a treasure counts `times()`, so a Mimic and Celestial Tiger add 1 each). The player with
              more goes first; a tie is a coin flip.
 Evidence:    card text; played games. Two copies of the same card count once: *hypothesis* (no log).
 Confidence:  likely
@@ -81,6 +81,26 @@ Validator:   none (the replay corpus covers the fight)
 Simulator:   matches (`Spell.acts_in_the_shop`, SBBBattleSim#28; test_start_of_brawl_order.py)
 
 ## 2. One attack
+
+### TO-036  Whose turn it is: the slot after the last attacker, or a newcomer in its slot
+Rule:        Each side keeps the slot of its last attacker. If that character still stands there (it survived, or it
+             was transformed: Polywoggle), the side's next attacker is the first character with Attack above 0 in
+             the slots after it, wrapping past slot 7. If it doesn't (it died), the search starts at that slot, so a
+             character that arrived in it since attacks next: a Last Breath's token, what a Captain Croc swallowed,
+             one of Three Big Pigs' Pigs, a Phoenix Feather's return. That holds however many times in a row it
+             happens: there is no cap.
+Evidence:    every logged case where a character arrived in a dead attacker's slot before its side's next turn
+             (corpus, saved logs, the Sphinx game of 2026-12-10): it attacked next, 105 times, never skipped. Twice the
+             last attacker had been transformed (Polywoggle: 2026-12-09-b fights 3 and 25) and the turn moved on.
+             The longest run of different characters from one slot in the logs is 3 (2026-12-10 fight 12: Captain
+             Croc, then Three Big Pigs, then a Big Pig, from slot 6). That fight is what disproved the simulator's
+             old cap: it gave the turn away after five calls in a row that didn't advance the slot, counting dead
+             attackers' empty slots, so it skipped the Three Big Pigs and the Queen of Hearts in slot 7 attacked.
+             The game's own guard against a slot that refills forever, if it has one, is unknown (no log); the
+             simulator relies on its fight's turn limit.
+Confidence:  confirmed
+Validator:   none (the replay corpus covers it)
+Simulator:   matches (`Player.get_attack_slot`; SBBBattleSim test_attack_order.py)
 
 ### TO-005  The attacker's damage line comes first, then the defender's; a ranged attack takes none back
 Rule:        `DealDamage` of the attacker's hit precedes the defender's; a ranged attacker has no return hit.
@@ -279,9 +299,35 @@ Simulator:   matches (`CaptainCrocLastBreath`, `Character.own_aura_stats`; tests
              auras give it then (standing in for those at the swallow) and its own aura at the swallow
              (`spells_cast` then), for what a Croc inside holds too (it arrives after setup). The tracker follows
              your own Crocs from the cast, on the board and in the hand (`log_parser.Crocs`), and learns any Croc
-             from what came out of it (`own_stats`: already its own). The log's spell count runs a few short of the
-             game's (2026-12-07: 13 shown by a Scion, 10 `CastSpell` lines), so only the spells cast since the
-             swallow are counted from it.
+             from what came out of it (`own_stats`: already its own). Your spell count is the log's `CastSpell`
+             lines, always given (2026-12-10: four Scions out of Crocs counted 56, 59, 75 and 94, each exactly the
+             lines); the simulator uses a given count as it is. Without one (an opponent) it reads the board's
+             Scions as an upper bound: their stats include what they gained themselves, so a golden Scion with +5
+             Health of its own read one spell too many (2026-12-10 round 14). An older note had the log's count
+             running short (2026-12-07: 13 read off a Scion, 10 lines); that read was off the board too.
+
+### TO-037  A knocked-out player's ghost fights without its hero's ability
+Rule:        A player knocked out of the game (health 0 or less) still fights, as a ghost: its last board and its
+             treasures, but not its hero's ability. A ghost Celestial Tiger doubles none of its treasures; they each
+             act once. Its treasures are otherwise unchanged (they all still act; a Mimic still doubles the others:
+             hypothesis, no ghost with a Mimic seen). The log shows a ghost by its hero's health at the start of
+             the brawl (`CreateCard <Hero> ...:Hero[0] 0/-6`).
+Evidence:    Sphinx game of 2026-12-10, one opponent with Celestial Tiger (corpus 2026-12-10):
+             - fight 7 (round 8), alive at 8 health, Monster Manual: a Wretched Mummy that attacked for 9 died and
+               its Last Breath dealt 13, i.e. +4 Attack (the Tiger doubles Monster Manual's +2).
+             - fight 14 (round 15), knocked out at -6 since round 11, Monster Manual, Eye of Ares, Merlin's Hat:
+               a Mummy that attacked for 17 dealt 19 (+2), a golden one at 48 dealt 100 (2 x 50, +2); Eye of Ares
+               gave +5 Attack, not +10, to both sides: the Medusa's Statue went 0/6 -> 5/6, and the ghost's own
+               Rotten Appletree (0/18) and Queen of Hearts (1/1) started 5/18 and 6/1.
+             Celestial Tiger alive on your own side doubles (corpus 2026-12-07 #19-21, 2026-12-09-b #19-22 diverge
+             without it: Power Orb, Noble Steed, Spinning Wheel, Fountain of Youth). The only ghost fight in every
+             log at hand is fight 14, so the rule for other heroes (Mihri's aura, Sad Dracula attacking first,
+             Gandalf's supports, ...) is an extension of it: *hypothesis*.
+Confidence:  confirmed for Celestial Tiger; hypothesis for every other hero
+Validator:   none (fight_replay: 2026-12-10 fight 14 is clean only with it)
+Simulator:   matches. The input's `knocked_out: True` (set by sim_input.py from the hero's health) gives the player
+             the plain hero (`Player.knocked_out`): no aura, no doubling, no "attack first", no Gandalf. The hero
+             id stays in the input and the match file. tests/test_knocked_out.py, test_attack_first.py.
 
 ## 5. Buffs and auras
 
@@ -305,7 +351,7 @@ Simulator:   matches (`CaptainCrocLastBreath`, `Character.own_aura_stats`; tests
   new side's auras. An opponent's Sheep, 8/8 under Crown of Atlas, was copied as 7/7; an aura that changes no tribe
   (Trophy Hunter's) takes none away. Polywoggle: the stats it gained itself, and the new card's tribes (a 4/4 under
   Cloak of the Assassin became a 4/8 Riverwish Mermaid). Mirror Mirror: a new 1/1 of the same card with its own
-  tribes. Reduplicator and Phoenix Feather: `Character.copy()`, which keeps what the board lends (a Tweedle Dum keeps
+  tribes, and its player's "everywhere" bonus for them (below). Reduplicator and Phoenix Feather: `Character.copy()`, which keeps what the board lends (a Tweedle Dum keeps
   the stats Tweedle Dee gave it). Tweedle Dee's Dum and Romeo's Juliet: the character's current stats, lent ones
   included (corpus fights 2026-12-07 #22 and #24 diverge otherwise). Hypothesis: a tribe a character got by itself
   is copied by Mirror Mirror and not by `copy()`.
@@ -319,10 +365,13 @@ Simulator:   matches (`CaptainCrocLastBreath`, `Character.own_aura_stats`; tests
   Player.log 2026-12-09 fight 28.
 - Burn Beard and Echowood react to gains only (`OnBuff.gains`). Dubly doubles losses too: hypothesis, no log (that is
   also what takes its doubled stats back when an aura ends).
-- **Mimic and The Collector.** A Mimic doubles every other treasure; The Collector doubles those of level 3 or less. A
-  treasure does its effect 1 + (Mimic) + (Collector) times, in one place: `Treasure.times()`. Hypothesis: the
-  doublings add (both give 3); no log has had both. Summoning Portal with a Mimic gives +3 per count in the simulator
-  where the card text suggests +4: hypothesis, no log.
+- **Mimic and Celestial Tiger.** A Mimic doubles every other treasure; Celestial Tiger (`SBB_HERO_THECOLLECTOR`)
+  doubles its player's level 2 and 3 treasures ("Double the abilities of your level 2 and 3 treasures"; no treasure is
+  level 1), everything each does: Monster Manual's +2 is +4 (2026-12-10 fight 7). Not on a ghost (TO-037). A
+  treasure does its effect 1 + (Mimic) + (Tiger) times, in one place: `Treasure.times()`. Hypothesis: the doublings
+  add (both give 3); no log has had both. Hypothesis: a doubled Eye of Ares ("BOTH player's characters have +5
+  Attack") gives +10 to the other side too, as the simulator does; no log has had it with a living Tiger. Summoning
+  Portal with a Mimic gives +3 per count in the simulator where the card text suggests +4: hypothesis, no log.
 - The simulator separates permanent from this-fight buffs (`temp` actions); the log shows only the new stats.
 
 - **Abilities from the board.** A character's player-level ability (Bearstine, Hungry Hippocampus, Aon, Wizard's
@@ -341,6 +390,29 @@ Simulator:   matches (`CaptainCrocLastBreath`, `Character.own_aura_stats`; tests
   opponent's Captain Croc swallowed is likewise only known from its Last Breath (yours from the Croc Bait cast:
   TO-035). Hypothesis apart from the stats, which the log shows.
 
+- **"Everywhere" bonuses are the player's.** "Give all your Monsters everywhere +1 Attack permanently" (The
+  Chupacabra's Slay, golden +2) and "... all your Puff Puffs everywhere +1/+1" (Puff Puff's and Baby Puff Puff's Last
+  Breath, golden +2/+2) give the characters on the board their share as a buff, and the game keeps the bonus on the
+  player: it stays when the card that gave it is gone, and every new card of the tribe the player gets later comes
+  with it, in the same fight and after it: a Mirror Mirror copy is the card's 1/1 plus the bonus, then the board's
+  supports and auras. The bonus is the new card's own stats, not a gain: Echowood doesn't share it (it shared Boom
+  Hilda's +10 support on the same copy). Evidence: Player.log 2026-12-10 (fixture 2026-12-10-sphinx), one opponent:
+  round 11, their Chupacabra slew once; rounds 16 and 17, no Chupacabra, and each of eight Mirror Mirror copies of
+  Monsters (Medusa, Nian, Monster Book, Shadow Assassin) came out 1/1 then +6 Attack, +10 more in the slots Boom
+  Hilda supports, while their golden Echowood gained 2 x 10. A copy of a card with no bonus came out 1/1 (corpus
+  2026-12-07 fight 11, an Ogre Princess). Likely for Monsters; hypothesis: Puff Puffs alike (card text), "Puff Puffs"
+  meaning the tribe (Baby Puff Puff's grows Puff Puff's), a golden new card getting the bonus once, and whether the
+  shop's cards show it (2026-12-07 game 3: after one slay every Monster in your shop came with +1 Attack; game 2:
+  after a golden one's slay, none did).
+  The log never says how big a bonus is, and a board can't tell it from what else its characters gained (a spell,
+  Darkwood Creeper, their own slays), so the simulator takes it as an input (`everywhere`, by tribe; none by
+  default) and the tracker learns it from a fight: a new card that came out bigger than the simulator made it, by a
+  whole number of the effect's steps (Monsters Attack only, Puff Puffs both alike), shows what the simulator lacked
+  (`fight_replay.everywhere_shown`). That fight is replayed with it (the after-fight re-run), and later fights of
+  that player start with it, grown by what the fights' own effects added (`log_parser.EverywhereBonuses`). Your own
+  bonus is knowable in full (every effect that grows it plays in one of your fights) and is followed the same way.
+  Code: `Player.everywhere_stats`, `Character.new`.
+
 ## 6. Random choices
 
 ### TO-032  "Your weakest / strongest character": lowest / highest Attack, then cheapest / dearest
@@ -357,6 +429,12 @@ Simulator:   matches
   line, which is how the replay steers it.
 - Toil and Trouble's two targets: random. The log names both on its one `FX_UNIQUE_TOILANDTROUBLE` line, which is how
   the replay steers them.
+- Fireball's front-row pick: random. The `FX_UNIQUE_FIREBALL` line names the pick first, then the characters behind it
+  (5 of 5 casts in the logs). Only the pick is steered in a replay (`fight_replay._PICKS_NAMED_FIRST`).
+- "Reduce a stat to 1" (Poison Apple and Rotten Appletree for Health, Fog for Attack): the stat as it is *now* becomes 1,
+  damage already taken and buffs included (2026-12-10 log: Scion of the Storm 238/213, hit for 10, Poison Apple leaves
+  it 238/1). The simulator lowers max Health by current Health less 1 and keeps the damage. Hypothesis: the game stores
+  it the same way; a later heal or a lost support/aura bonus (`_lose_max_health`) would tell, and no log shows one yet.
 - The Great Pumpkin's picks: see section 4.
 - Everything else the replay can't match to the log is listed per fight as "left to chance".
 
