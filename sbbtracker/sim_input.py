@@ -10,7 +10,9 @@ nothing about the parser. No Qt, so it can be tested on its own.
                  (a Captain Croc's character also has "swallowed": [<characters, as above>], when it is known,
                   each with "spells_cast" then, or "own_stats": True when its stats are its own)
                  "spells_cast": n   (yours: the spells you have cast this game, as the log shows them)
-                 "mihri_buff": n   (King Lion only)}}
+                 "mihri_buff": n   (King Lion only)
+                 "knocked_out": True   (only when the hero's health is 0 or less: the player is out of the game and
+                                        this board is its ghost, which fights without its hero's ability, TO-036)}}
 
 Ids are always the card database's SBB_ ids, never the log's card names. matches/*.json saves this, with
 "board-format": 2 on the match (older matches saved log names, level 0 and no tribes).
@@ -62,6 +64,8 @@ def from_boards(boards: dict) -> dict:
             elif card.zone == 'Hero':
                 player_data['hero'] = card.content_id
                 hero_counter = card.counter
+                if card.cardhealth is not None and int(card.cardhealth) <= 0:  # (the hero's health is the player's)
+                    player_data['knocked_out'] = True
                 player_data['level'] = int(card.level) if getattr(card, 'level', None) else 0
                 if getattr(card, 'spells_cast', None) is not None:  # (yours: log_parser.Crocs)
                     player_data['spells_cast'] = card.spells_cast
