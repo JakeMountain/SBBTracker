@@ -263,8 +263,25 @@ from one fight, *hypothesis*); a character summoned into the back row gets no Ba
   Player.log 2026-12-09 fights 29 and 31 (a Shoulder Faeries died 77/92 and came back 77/92; one that started
   114/87 and died 92/85 came back 92/86), and a third Faeries return in a later fight; likely. Other cards'
   "when you summon" reactions to a return still fire: hypothesis, no log. Code: `Player.summon(returned=True)`.
+- **Phoenix Feather claim.** The Feather is used up by the first death of the character with the highest Attack at
+  the moment it dies (the dying character counted with the living ones), whether or not that character can come
+  back: a Humpty Dumpty that is the highest when it dies uses it up, nothing is summoned, and a later highest-Attack
+  death isn't returned. Evidence: 26 Feather boards in the logs (Player.log and saved logs, the corpus, shared
+  games; duplicates counted once), 22 of them with a highest-Attack death. In every one the first highest-Attack
+  death came back and no later death did, and deaths of lower-Attack characters before it didn't use it up. With
+  Mimic and a full board only one copy arrives (one free slot). No log has a Feather owner's highest-Attack death
+  that can't come back: the Humpty case is Hatball Fork's ruling, likely. Code: `PhoenixFeatherOnDeath` claims
+  before it looks in the graveyard (Humpty leaves it at priority 1001, before the Feather at 1000).
 - **Random summons.** A random summon (Trojan Donkey, Pumpkin King, Wombats in Disguise) with no room picks nothing
   (`Player.summon_random`). Hypothesis: Pumpkin King fires OnSummon once per summon, not once per batch.
+- **Quest characters in random summons.** Wombats in Disguise never summons a Quest character (or another Wombats).
+  The Great Pumpkin can: it summoned Princess Wight 7 times in 237 logged summons. So the exclusion belongs to the
+  card, not to every random summon. Trojan Donkey summoned no Quest character in 63 logged summons, where about 4.4
+  were expected if Quest characters were in its pool (P ≈ 1%). Wombats summoned none in 36, about 2.3 expected
+  (P ≈ 10%). Polywoggle transformed 7 times, too few to tell. Confidence: Wombats likely (Hatball Fork plus the
+  logs); Trojan Donkey *hypothesis* from the logs alone (no ruling says so). The simulator excludes Quest characters
+  in Wombats' and Trojan Donkey's own pools, not in the shared `character_registry.pool` (The Great Pumpkin,
+  Polywoggle).
 
 ### TO-035  What a Captain Croc summons
 Rule:        A Croc's Last Breath summons the character Croc Bait swallowed, into the Croc's slot. Inside, its own
