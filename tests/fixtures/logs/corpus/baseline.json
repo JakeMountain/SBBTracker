@@ -767,6 +767,101 @@
   "round": 17,
   "status": "clean"
  },
+ "2026-12-11-b.log.gz#0": {
+  "file": "2026-12-11-b.log.gz",
+  "index": 0,
+  "round": 1,
+  "status": "clean"
+ },
+ "2026-12-11-b.log.gz#1": {
+  "file": "2026-12-11-b.log.gz",
+  "index": 1,
+  "round": 2,
+  "status": "clean"
+ },
+ "2026-12-11-b.log.gz#2": {
+  "file": "2026-12-11-b.log.gz",
+  "index": 2,
+  "round": 3,
+  "status": "clean"
+ },
+ "2026-12-11-b.log.gz#3": {
+  "file": "2026-12-11-b.log.gz",
+  "index": 3,
+  "round": 4,
+  "status": "clean"
+ },
+ "2026-12-11-b.log.gz#4": {
+  "file": "2026-12-11-b.log.gz",
+  "index": 4,
+  "round": 5,
+  "status": "clean"
+ },
+ "2026-12-11-b.log.gz#5": {
+  "file": "2026-12-11-b.log.gz",
+  "index": 5,
+  "round": 6,
+  "status": "clean"
+ },
+ "2026-12-11-b.log.gz#6": {
+  "file": "2026-12-11-b.log.gz",
+  "index": 6,
+  "round": 7,
+  "status": "clean"
+ },
+ "2026-12-11-b.log.gz#7": {
+  "file": "2026-12-11-b.log.gz",
+  "index": 7,
+  "round": 8,
+  "status": "clean"
+ },
+ "2026-12-11-b.log.gz#8": {
+  "file": "2026-12-11-b.log.gz",
+  "index": 8,
+  "round": 9,
+  "status": "clean"
+ },
+ "2026-12-11-b.log.gz#9": {
+  "file": "2026-12-11-b.log.gz",
+  "index": 9,
+  "round": 10,
+  "status": "clean"
+ },
+ "2026-12-11-b.log.gz#10": {
+  "file": "2026-12-11-b.log.gz",
+  "index": 10,
+  "round": 11,
+  "status": "clean"
+ },
+ "2026-12-11-b.log.gz#11": {
+  "file": "2026-12-11-b.log.gz",
+  "index": 11,
+  "round": 12,
+  "status": "clean"
+ },
+ "2026-12-11-b.log.gz#12": {
+  "file": "2026-12-11-b.log.gz",
+  "index": 12,
+  "round": 13,
+  "status": "clean"
+ },
+ "2026-12-11-b.log.gz#13": {
+  "file": "2026-12-11-b.log.gz",
+  "index": 13,
+  "round": 14,
+  "status": "clean"
+ },
+ "2026-12-11-b.log.gz#14": {
+  "file": "2026-12-11-b.log.gz",
+  "index": 14,
+  "round": 15,
+  "status": "diverged",
+  "step": 5,
+  "aspect": "stats",
+  "cards": [
+   "Tweedle Dum"
+  ]
+ },
  "2026-12-11.log.gz#0": {
   "file": "2026-12-11.log.gz",
   "index": 0,
@@ -987,6 +1082,132 @@
   "file": "shared-beauty.log.gz",
   "index": 15,
   "round": 16,
+  "status": "clean"
+ },
+ "shared-burn-beard.log.gz#0": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 0,
+  "round": 1,
+  "status": "clean"
+ },
+ "shared-burn-beard.log.gz#1": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 1,
+  "round": 2,
+  "status": "clean"
+ },
+ "shared-burn-beard.log.gz#2": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 2,
+  "round": 3,
+  "status": "clean"
+ },
+ "shared-burn-beard.log.gz#3": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 3,
+  "round": 4,
+  "status": "clean"
+ },
+ "shared-burn-beard.log.gz#4": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 4,
+  "round": 5,
+  "status": "clean"
+ },
+ "shared-burn-beard.log.gz#5": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 5,
+  "round": 6,
+  "status": "clean"
+ },
+ "shared-burn-beard.log.gz#6": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 6,
+  "round": 7,
+  "status": "clean"
+ },
+ "shared-burn-beard.log.gz#7": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 7,
+  "round": 8,
+  "status": "clean"
+ },
+ "shared-burn-beard.log.gz#8": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 8,
+  "round": 9,
+  "status": "clean"
+ },
+ "shared-burn-beard.log.gz#9": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 9,
+  "round": 10,
+  "status": "clean"
+ },
+ "shared-burn-beard.log.gz#10": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 10,
+  "round": 11,
+  "status": "clean"
+ },
+ "shared-burn-beard.log.gz#11": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 11,
+  "round": 12,
+  "status": "clean"
+ },
+ "shared-burn-beard.log.gz#12": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 12,
+  "round": 13,
+  "status": "clean"
+ },
+ "shared-burn-beard.log.gz#13": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 13,
+  "round": 14,
+  "status": "diverged",
+  "step": 3,
+  "aspect": "stats",
+  "cards": [
+   "Three Big Pigs"
+  ]
+ },
+ "shared-burn-beard.log.gz#14": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 14,
+  "round": 15,
+  "status": "clean"
+ },
+ "shared-burn-beard.log.gz#15": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 15,
+  "round": 16,
+  "status": "clean"
+ },
+ "shared-burn-beard.log.gz#16": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 16,
+  "round": 17,
+  "status": "skipped",
+  "reason": "simulator error: SBBBSCrocException: "
+ },
+ "shared-burn-beard.log.gz#17": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 17,
+  "round": 18,
+  "status": "clean"
+ },
+ "shared-burn-beard.log.gz#18": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 18,
+  "round": 19,
+  "status": "clean"
+ },
+ "shared-burn-beard.log.gz#19": {
+  "file": "shared-burn-beard.log.gz",
+  "index": 19,
+  "round": 20,
   "status": "clean"
  },
  "shared-golden-pea.log.gz#0": {
