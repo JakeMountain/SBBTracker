@@ -62,7 +62,8 @@ Pull everything else only when a question needs it:
   lines in docs/data-sources.md. Correct any doc or code comment your evidence disproves. Real fights that should join
   the replay corpus (log + fight indices): list them in your report; the coordinator adds them.
 - $PY = the main checkout's venv/Scripts/python (worktrees have no venv).
-- Never run `cd X && ...`. Use absolute paths, `git -C <dir>`, separate calls.
+- Never put `cd` in a command, chained with `&&` or `;` or alone: each one makes the user approve a prompt. Use absolute
+  paths, `git -C <dir>`, PYTHONPATH and separate calls.
 - Scratch: <your scratch folder>/<your-branch>/
 
 ## Validation (one command; before you start and when done)
