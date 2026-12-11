@@ -182,8 +182,14 @@ def to_003(events, index):
     return (True, '') if seen else None
 
 
-# Cards whose effect plays after the bonus attack is queued (card-specific exceptions to TO-004)
-_AFTER_BONUS = {'RottenAppletree'}
+# What plays after the bonus attack is queued without breaking TO-004: the bonus attack's own before-the-blows effects
+# (TO-039) on the bonus attacker, which come before its Attack line and so fall in this step: Rotten Appletree lowering
+# it to 1 Health, Oni Tyrant's buff.
+_BEFORE_BLOWS_CARDS = {'RottenAppletree', 'OniTyrant'}
+
+
+def _bonus_attacks_own(e, bonus):
+    return e.card in _BEFORE_BLOWS_CARDS and any(t[1] == bonus.uid for t in e.targets)
 
 
 @rule('TO-004', 'A bonus attack (Attack Extra) is queued after everything else its attack set off, as the last effect of the step')
@@ -193,10 +199,42 @@ def to_004(events, index):
         return None
     for x in extra:
         later = [e for e in events if e.line > x.line and e.kind in ('death', 'create', 'damage', 'fx')
-                 and not e.is_fx('ATTACK_EXTRA') and e.card not in _AFTER_BONUS]
+                 and not e.is_fx('ATTACK_EXTRA') and not _bonus_attacks_own(e, x)]
         if later:
             return False, f'{later[0].kind} {later[0].card} (line {later[0].line}) after the bonus attack of {x.card}'
     return True, ''
+
+
+# Before the blows (TO-039), the visible effects on or by the character about to attack, in the order they play
+_BEFORE_BLOWS = (
+    ('the attacker side\'s "when it attacks" buff (Oni Tyrant)',
+     lambda e, uid: e.is_fx('BUFF_PROJECTILE') and e.card == 'OniTyrant' and any(t[1] == uid for t in e.targets)),
+    ("the defender's \"when I'm attacked\" (Rotten Appletree)",
+     lambda e, uid: e.is_fx('DEBUFF_PROJECTILE') and e.card == 'RottenAppletree' and any(t[1] == uid for t in e.targets)),
+    ("Medusa's transform of the defender",
+     lambda e, uid: e.is_fx('MEDUSA') and e.uid == uid),
+)
+
+
+@rule('TO-039', "Before the blows: the attacker's side's \"when it attacks\" buffs, then the defender's \"when I'm attacked\", "
+                "then Medusa's transform")
+def to_039(events, index):
+    # The effects come just before the Attack line of the attack they belong to, so a step holds the next attack's.
+    # Grouped by the character they are about (the attacker); applicable when two kinds show for one attacker.
+    attackers = {t[1] for e in events if e.kind == 'fx' for t in e.targets} | {e.uid for e in events if e.is_fx('MEDUSA')}
+    applicable = False
+    for uid in attackers:
+        firsts = [next((e.line for e in events if e.kind == 'fx' and matches(e, uid)), None)
+                  for _, matches in _BEFORE_BLOWS]
+        seen = [(line, i) for i, line in enumerate(firsts) if line is not None]
+        if len(seen) < 2:
+            continue
+        applicable = True
+        ordered = sorted(seen)
+        if [i for _, i in ordered] != sorted(i for _, i in seen):
+            (line_a, a), (line_b, b) = next((x, y) for x, y in zip(ordered, ordered[1:]) if x[1] > y[1])
+            return False, f'{_BEFORE_BLOWS[b][0]} (line {line_b}) after {_BEFORE_BLOWS[a][0]} (line {line_a})'
+    return (True, '') if applicable else None
 
 
 @rule('TO-005', "The attacker's damage line comes before the defender's (melee), and a ranged attack has no return damage")
