@@ -239,6 +239,10 @@ class FightTable(QTableWidget):
         self.setHorizontalHeaderLabels([tr(heading).upper() for heading in self.HEADINGS])
         self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
+        # (the Replay buttons are cell widgets, which ResizeToContents doesn't measure: the column is sized to fit one)
+        self.horizontalHeader().setSectionResizeMode(self.REPLAY, QHeaderView.Fixed)
+        self.setColumnWidth(self.REPLAY, max(self.horizontalHeader().sectionSizeHint(self.REPLAY),
+                                             QPushButton(tr("▶ Replay")).sizeHint().width()) + 12)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.cellDoubleClicked.connect(self._double_clicked)
         self.rows = []

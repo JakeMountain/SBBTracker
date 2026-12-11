@@ -208,7 +208,9 @@ class LuckTabTest(unittest.TestCase):
         self.kept(tab, {kept})
         opened = []
         tab.fight_activated.connect(lambda session_id, fight_no: opened.append((session_id, fight_no)))
-        tab.worst_table.cellWidget(0, FightTable.REPLAY).click()
+        button = tab.worst_table.cellWidget(0, FightTable.REPLAY)
+        self.assertGreaterEqual(tab.worst_table.columnWidth(FightTable.REPLAY), button.sizeHint().width())  # not cut off
+        button.click()
         self.assertEqual(opened, [(kept, worst[0]["fight_no"])])
         lost = [number for number, row in enumerate(worst) if row["session_id"] != kept]
         self.assertTrue(lost)
