@@ -450,8 +450,17 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
 - Bearstine doubles a summoned Animal's stats with the board's auras already on it: a golden Time Flies (4/4 in the
   hand) came out 18/12 under Three of Swords (+3 Attack) and Bearstine's own +2/+2: (4+3+2) x 2 / (4+2) x 2.
   Player.log 2026-12-09 fight 28.
-- Burn Beard and Echowood react to gains only (`OnBuff.gains`). Dubly doubles losses too: hypothesis, no log (that is
-  also what takes its doubled stats back when an aura ends).
+- **What a bonus is** (`OnBuff.bonuses`), for Dubly ("Double bonuses to my Attack and Health", Triply: triple), Burn
+  Beard ("Bonuses to my Attack also add to my Health", golden: double) and Echowood. A gain is a bonus, whatever its
+  duration (Support, aura, "this brawl", permanent: Angry's this-brawl +2/+2 made a Triply +6/+6). A bonus ending
+  (`takes_back`) takes back what it gave, the multiplied share too: a Triply lost 48 = 3 x 16 when Pigomorph took
+  the Fanny supporting it (Player.log 2026-12-09 fight 32); a Burn Beard went 32/50 -> 28/46 when the Sporko (+4
+  Attack Support) behind it died, and a damaged one 110/111 (max 126) -> 106/111 (two shared games' logs, rounds 13
+  and 14). A debuff is not a bonus, nor its end: Shrivel took a Burn Beard 27/63 -> 15/51; a Dubly 62/62 attacking a
+  Rotten Appletree was 62/1, not killed (Player.log 2026-12-09 fight 28; the game deals Appletree's reduction as
+  damage, `ActionDealDamage 61`). Confirmed for Supports, auras, Burn Beard and Appletree; a stat debuff on Dubly
+  (Robin Wood, Shrivel, Poison Apple) rests on Hatball's ruling ("Dubly doesn't double debuffs, such as the -7
+  Attack from an enemy Robin Wood"): no log has one. Echowood copies only bonuses gained and never gives them back.
 - **Mimic and Celestial Tiger.** A Mimic doubles every other treasure; Celestial Tiger (`SBB_HERO_THECOLLECTOR`)
   doubles its player's level 2 and 3 treasures ("Double the abilities of your level 2 and 3 treasures"; no treasure is
   level 1), everything each does: Monster Manual's +2 is +4 (2026-12-10 fight 7). Not on a ghost (TO-037). A
@@ -459,7 +468,15 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
   add (both give 3); no log has had both. Hypothesis: a doubled Eye of Ares ("BOTH player's characters have +5
   Attack") gives +10 to the other side too, as the simulator does; no log has had it with a living Tiger. Summoning
   Portal with a Mimic gives +3 per count in the simulator where the card text suggests +4: hypothesis, no log.
-- The simulator separates permanent from this-fight buffs (`temp` actions); the log shows only the new stats.
+- **"This brawl" is kept within the brawl.** A "this brawl" bonus (Good Boy, Jack's Jumping Beans, Jormungand, Oni
+  Tyrant, Spear of Achilles, Shrivel, ...) behaves like a permanent one for the rest of the fight, through a Phoenix
+  Feather return too: a Nian died 36/25 with Good Boy's this-brawl bonus and came back 36/25; a Hercules with Jack's
+  Jumping Beans' and Good Boy's came back 61/88 (a shared game's log, rounds 12 and 13: both diverge if those bonuses
+  are taken off on the return). Hatball: Southern Siren's copy keeps this-brawl bonuses. The two differ only after
+  the brawl (Kidnap copies permanent bonuses only; the shop), outside the simulator. So the simulator's `temp`
+  (`Action.temp`) is not "this brawl": it means lent by the board (auras, Supports), taken off when the character
+  comes onto a board again (`Player.spawn`) and lent again there. "This brawl" effects use `temp=False`. The log
+  shows only the new stats.
 
 - **Abilities from the board.** A character's player-level ability (Bearstine, Hungry Hippocampus, Aon, Wizard's
   Familiar, Spell Weaver, Scion of the Storm, Robin Wood, ...) works only while the character is on the board: not
