@@ -144,7 +144,7 @@ boards. In the 87 fights of the 0.74.16 logs checked, the cards always came as: 
 
 The opponent's hero card shows their health as its stats (`CelestialTiger<..> Name<x>:Hero[0] 0/8`). An opponent
 already knocked out of the game, a ghost, shows 0 or less (`0/-6`): the simulator's input then says
-`knocked_out: True`, and the ghost fights without its hero's ability (combat-trigger-order.md TO-036).
+`knocked_out: True`, and the ghost fights without its hero's ability (combat-trigger-order.md TO-037).
 
 Since 4.22 the rule is an allowlist (`log_parser.BOARD_END_EVENTS`):
 - The boards end at the first event of the fight (`FIGHT_EVENTS`: `PlayFX`, `Attack`, `DealDamage`, `Death`,

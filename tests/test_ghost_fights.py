@@ -1,6 +1,6 @@
 """
 A player knocked out of the game fights on as a ghost, without its hero's ability (docs/combat-trigger-order.md
-TO-036). The tracker reads it from the hero's health at the start of the fight and tells the simulator
+TO-037). The tracker reads it from the hero's health at the start of the fight and tells the simulator
 (`knocked_out` in sim_input.py).
 
 The real fights: the corpus game of 2026-12-10, where one opponent had Celestial Tiger ("Double the abilities of your

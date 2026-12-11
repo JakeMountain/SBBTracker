@@ -306,7 +306,7 @@ Simulator:   matches (`CaptainCrocLastBreath`, `Character.own_aura_stats`; tests
              Health of its own read one spell too many (2026-12-10 round 14). An older note had the log's count
              running short (2026-12-07: 13 read off a Scion, 10 lines); that read was off the board too.
 
-### TO-036  A knocked-out player's ghost fights without its hero's ability
+### TO-037  A knocked-out player's ghost fights without its hero's ability
 Rule:        A player knocked out of the game (health 0 or less) still fights, as a ghost: its last board and its
              treasures, but not its hero's ability. A ghost Celestial Tiger doubles none of its treasures; they each
              act once. Its treasures are otherwise unchanged (they all still act; a Mimic still doubles the others:
@@ -367,7 +367,7 @@ Simulator:   matches. The input's `knocked_out: True` (set by sim_input.py from 
   also what takes its doubled stats back when an aura ends).
 - **Mimic and Celestial Tiger.** A Mimic doubles every other treasure; Celestial Tiger (`SBB_HERO_THECOLLECTOR`)
   doubles its player's level 2 and 3 treasures ("Double the abilities of your level 2 and 3 treasures"; no treasure is
-  level 1), everything each does: Monster Manual's +2 is +4 (2026-12-10 fight 7). Not on a ghost (TO-036). A
+  level 1), everything each does: Monster Manual's +2 is +4 (2026-12-10 fight 7). Not on a ghost (TO-037). A
   treasure does its effect 1 + (Mimic) + (Tiger) times, in one place: `Treasure.times()`. Hypothesis: the doublings
   add (both give 3); no log has had both. Hypothesis: a doubled Eye of Ares ("BOTH player's characters have +5
   Attack") gives +10 to the other side too, as the simulator does; no log has had it with a living Tiger. Summoning
