@@ -17,7 +17,7 @@ app = QApplication.instance() or QApplication([])
 from sbbtracker import game, luck, settings, stats  # noqa: E402
 from sbbtracker.history_index import HistoryIndex  # noqa: E402
 from sbbtracker.windows import main_windows as mw, overlays  # noqa: E402
-from sbbtracker.windows.luck_tab import LuckTab  # noqa: E402
+from sbbtracker.windows.luck_tab import FightTable, LuckTab  # noqa: E402
 from sbbtracker.windows.overlay_state import OverlayState  # noqa: E402
 from sbbtracker.windows.unit_stats_tab import StatsFilters  # noqa: E402
 from tests import luck_history  # noqa: E402
@@ -133,7 +133,19 @@ class LuckTabTest(unittest.TestCase):
         self.assertIsNotNone(tab.bar_canvas)
         self.assertIsNotNone(tab.hist_canvas)
         self.assertEqual(len(tab.bar_ax.patches), len({row["session_id"] for row in tab.loaded.lifetime}))
-        self.assertEqual(len(tab.hist_ax.patches), 10)
+        self.assertEqual(len(tab.hist_ax.patches), 11)  # ten slices and the exact-0 bar
+
+    def test_fights_of_exactly_zero_luck_get_the_middle_bar(self):
+        tab = self.make()
+        rows = [{"luck": 0.0}] * 6 + [{"luck": 0.05}] * 3 + [{"luck": -0.05}, {"luck": 1.0}]
+        tab._draw_histogram(rows)
+        heights = {round(bar.get_x() + bar.get_width() / 2): bar.get_height() for bar in tab.hist_ax.patches}
+        self.assertEqual(heights[5], 6)  # the 0.00 bar, in the middle
+        self.assertEqual((heights[4], heights[6], heights[10]), (1, 3, 1))  # just below 0, just above, +1
+        labels = [tick.get_text() for tick in tab.hist_ax.get_xticklabels()]
+        self.assertEqual((labels[0], labels[5], labels[-1]), ("-1.00", "0.00", "1.00"))
+        fair = tab.hist_ax.collections[0].get_segments()[0][0][1]
+        self.assertEqual(fair, 0.5)  # the 5 other fights over 10 slices: the exact-0 ones aren't spread out
 
     def test_practice_games_are_left_out_of_the_default_mode(self):
         tab = self.make()
@@ -174,13 +186,39 @@ class LuckTabTest(unittest.TestCase):
         self.assertEqual(settings.get(settings.mode_filter), "Practice")
         self.assertEqual(self.window.changed, [tab])
 
+    def kept(self, tab, session_ids):
+        """Make the tab's tables see only these games' logs as kept."""
+        for table in (tab.best_table, tab.worst_table):
+            table.replayable = lambda session_id: session_id in session_ids
+            table.show_rows(table.rows)
+
     def test_double_clicking_a_fight_opens_it(self):
         tab = self.make()
+        self.kept(tab, {row["session_id"] for row in tab.best_table.rows})
         opened = []
         tab.fight_activated.connect(lambda session_id, fight_no: opened.append((session_id, fight_no)))
         tab.best_table.cellDoubleClicked.emit(1, 0)
         row = tab.best_table.rows[1]
         self.assertEqual(opened, [(row["session_id"], row["fight_no"])])
+
+    def test_each_fight_has_a_replay_button_when_its_game_log_was_kept(self):
+        tab = self.make()
+        worst = tab.worst_table.rows
+        kept = worst[0]["session_id"]
+        self.kept(tab, {kept})
+        opened = []
+        tab.fight_activated.connect(lambda session_id, fight_no: opened.append((session_id, fight_no)))
+        button = tab.worst_table.cellWidget(0, FightTable.REPLAY)
+        self.assertGreaterEqual(tab.worst_table.columnWidth(FightTable.REPLAY), button.sizeHint().width())  # not cut off
+        button.click()
+        self.assertEqual(opened, [(kept, worst[0]["fight_no"])])
+        lost = [number for number, row in enumerate(worst) if row["session_id"] != kept]
+        self.assertTrue(lost)
+        button = tab.worst_table.cellWidget(lost[0], FightTable.REPLAY)
+        self.assertFalse(button.isEnabled())  # (a game from before logs were kept: nothing to replay)
+        self.assertIn("wasn't kept", button.toolTip())
+        tab.worst_table.cellDoubleClicked.emit(lost[0], 0)
+        self.assertEqual(len(opened), 1)
 
     def test_a_failed_load_is_shown_not_raised(self):
         def broken():

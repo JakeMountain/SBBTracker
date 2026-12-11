@@ -228,3 +228,11 @@ def histogram(lucks: Iterable[float], bins: int = 10) -> list:
     for luck in lucks:
         counts[min(bins - 1, max(0, int((luck + 1) / 2 * bins)))] += 1
     return counts
+
+
+def histogram_with_even(lucks: Iterable[float], bins: int = 10):
+    """(counts, even): `histogram` of the fights whose luck isn't exactly 0, and how many are. Exactly 0 is common and
+    says nothing about luck: mostly fights the simulator was sure of (a 100% draw that drew), which a fair simulator
+    doesn't spread evenly, so they get a bar of their own instead of swelling the slice just above 0."""
+    lucks = list(lucks)
+    return histogram((luck for luck in lucks if luck != 0), bins), sum(luck == 0 for luck in lucks)
