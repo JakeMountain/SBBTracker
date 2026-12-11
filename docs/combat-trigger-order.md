@@ -102,6 +102,29 @@ Confidence:  confirmed
 Validator:   none (the replay corpus covers it)
 Simulator:   matches (`Player.get_attack_slot`; SBBBattleSim test_attack_order.py)
 
+### TO-039  Before the blows: the attacker's side's triggers, then the defender's, then Medusa's transform
+Rule:        Once the target is chosen, and before any damage, three things play in this order:
+             1. the attacker's side's "when it attacks" triggers: Oni Tyrant's +13/+13 on an attacking Monster, Spear
+                of Achilles' +7/+7, The White Stag's buff behind it, Cupid marking its target;
+             2. the defender's "when I'm attacked": Rotten Appletree lowers the attacker's Health to 1 (melee or ranged
+                attacker alike);
+             3. Medusa's "first transform it into a Statue", last, just before the blows.
+             Both Medusa and the Appletree say "first", so the card text doesn't decide between them; the log does. An
+             Appletree that Medusa attacks still leaves her at 1 Health, and an Oni Tyrant's bonus on an attacker
+             that hits an Appletree is lost to the Appletree (the attacker ends at 1, not 14).
+Evidence:    held 56/56 steps; counterexamples: none (validator, every local log and the shared ones). By pair (the
+             logs overlap a little): Oni Tyrant's buff before the Appletree's, 5 of 5 (melee and ranged
+             attackers, e.g. a Wretched Mummy 198/197 lowered to 198/1); the Appletree's before Medusa's transform,
+             5 of 5 (two shared games: Medusa 10/10 -> 10/1, then the Statue); Oni Tyrant's buff before Medusa's
+             transform, 42 of 42. Ranged attackers on an Appletree are lowered too (36 attacks). Hatball Fork's
+             rulings agree on both pairs. Spear of Achilles and The White Stag with an Appletree: no log; they are in
+             step 1 because their text is the same kind as Oni Tyrant's (hypothesis).
+Confidence:  confirmed
+Validator:   TO-039
+Simulator:   matches (`combat.attack`: OnPreAttack, OnPreDefend, then OnPreStrike, Medusa's event; SBBBattleSim
+             test_before_the_blows.py). Before, Medusa transformed at OnPreAttack, so the Appletree's OnPreDefend
+             found a Statue and Medusa kept her Health (shared logs: 5 of 5 diverged).
+
 ### TO-005  The attacker's damage line comes first, then the defender's; a ranged attack takes none back
 Rule:        `DealDamage` of the attacker's hit precedes the defender's; a ranged attacker has no return hit.
 Evidence:    held 1044/1044 steps; counterexamples: none (validator, 6 log(s))
@@ -111,7 +134,8 @@ Simulator:   matches
 
 ### TO-004  A bonus attack (Court Wizard, Lightning Dragon) is the last effect of the step
 Rule:        `FX_GENERIC_ATTACK_EXTRA` plays after everything the attack set off; the bonus attack is the next step.
-Applies to:  every bonus attack. Exception: Rotten Appletree's effect still plays after it (card-specific).
+Applies to:  every bonus attack. What the bonus attack itself sets off before its blows (TO-039: Rotten Appletree
+             lowering the bonus attacker, Oni Tyrant's buff on it) plays after it, before its Attack line.
 Evidence:    held 101/101 steps; counterexamples: none (validator, 5 log(s))
 Confidence:  confirmed
 Validator:   TO-004
@@ -257,7 +281,9 @@ from one fight, *hypothesis*); a character summoned into the back row gets no Ba
 
 - **Transforms.** A transform (Polywoggle, Medusa, Pigomorph) turns that character, and only if it is still there:
   a Polywoggle that died in its trade doesn't transform what was summoned into its slot. Evidence: a played fight;
-  likely. Code: `Player.transform(old, new)`, `Player.can_transform`.
+  likely. Code: `Player.transform(old, new)`, `Player.can_transform`. Medusa's comes last before the blows, after the
+  defender's own reaction (TO-039). Her Statue is a character of the defender's side, so that side's auras reach it
+  (a Sword of Fire and Ice's +6 Health in the front row: 0/3 -> 0/9 in a shared game; the simulator matches).
 - **Phoenix Feather return.** The same character comes back with the stats it died with, at full health, not as a
   fresh card: its own "when I'm summoned" effects don't run again (Shoulder Faeries keeps its Attack). Evidence:
   Player.log 2026-12-09 fights 29 and 31 (a Shoulder Faeries died 77/92 and came back 77/92; one that started
@@ -495,7 +521,11 @@ Simulator:   matches
 - "Reduce a stat to 1" (Poison Apple and Rotten Appletree for Health, Fog for Attack): the stat as it is *now* becomes 1,
   damage already taken and buffs included (2026-12-10 log: Scion of the Storm 238/213, hit for 10, Poison Apple leaves
   it 238/1). The simulator lowers max Health by current Health less 1 and keeps the damage. Hypothesis: the game stores
-  it the same way; a later heal or a lost support/aura bonus (`_lose_max_health`) would tell, and no log shows one yet.
+  it the same way; a later heal or a lost support/aura bonus (`_lose_max_health`) would tell. One log hints at it: a
+  Southern Siren's copy of a golden Medusa that an Appletree had left 25/1, with +3 Health lent by her side's Easter
+  Egg, came out 19/1 and then 19/4 under its new side's Sword of Fire and Ice (+6 Health): its own Health was 1 - 3 =
+  -2, shown as 1 until the Sword's +6. The simulator floors the copy at 1 before the new side's auras and gives 19/7
+  (Southern Siren's slay, `max(health, 1)`): open, one case (shared game, round 16).
 - The Great Pumpkin's picks: see section 4.
 - Everything else the replay can't match to the log is listed per fight as "left to chance".
 
@@ -508,7 +538,6 @@ a game has a result line too (`ActionBrawlComplete`, checked 2026-12-08).
 
 | Card | Rule it bends | Detail |
 |---|---|---|
-| Rotten Appletree | TO-004 | its effect plays after the bonus attack is queued (2 steps) |
 | Princess Peep (and any Trophy Hunter slay Last Breath) | TO-008, TO-009 | Last Breath before the watchers: TO-010 |
 
 ## Finding more rules
