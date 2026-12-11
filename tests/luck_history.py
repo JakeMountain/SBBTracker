@@ -65,7 +65,7 @@ def write_history(folder, games=100, seed=1, bias=0.0, fights=10, old_share=0.0,
         data = {"tracker-version": "4.21.0", "player-id": "Me", "match-id": session_id, "combat-info": combat,
                 "placement": str(placement), "players": [], "game-mode": mode, "board-format": 2}
         (folder / "matches" / f"{session_id}.json").write_text(json.dumps(data))
-        hero = rng.choice(["Geppetto", "Gandalf", "Krampus", "Big Bad Wolf"])
+        hero = rng.choice(["Geppetto", "Pup the Magic Dragon", "Krampus", "Big Bad Wolf"])
         rows.append(f"{hero},{hero},{placement},{day},{(5 - placement) * 10},{session_id},{mode}\n")
     (folder / "stats.csv").write_text(STATS_HEADER + "".join(rows))
 
