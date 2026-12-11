@@ -36,6 +36,29 @@ class TriggerOrderRules(unittest.TestCase):
                     return
         self.fail('no step with a death and a Last Breath')
 
+    def test_before_the_blows_order_is_checked(self):
+        # TO-039: Oni Tyrant's buff on the attacker, then the Appletree lowering it, then Medusa's transform
+        rule = next(r for r in to.RULES if r.id == 'TO-039')
+        oni = to.Event(1, 'fx', 'OniTyrant', 'o1', [('Medusa', 'm1')], 'BUFF_PROJECTILE')
+        tree = to.Event(2, 'fx', 'RottenAppletree', 't1', [('Medusa', 'm1')], 'DEBUFF_PROJECTILE')
+        medusa = to.Event(3, 'fx', 'Medusa', 'm1', [('RottenAppletree', 't1')], 'MEDUSA')
+        self.assertEqual((True, ''), rule.check([oni, tree, medusa], 1))
+        self.assertIsNone(rule.check([medusa], 1))
+        tree.line = 4  # Medusa's transform before the Appletree's cut: the simulator's old order
+        held, why = rule.check([oni, tree, medusa], 1)
+        self.assertFalse(held)
+        self.assertIn('Appletree', why)
+
+    def test_a_bonus_attacks_own_before_the_blows_effects_may_follow_it(self):
+        # TO-004 / TO-039: the bonus attacker is buffed or lowered for its bonus attack after the Attack Extra line
+        rule = next(r for r in to.RULES if r.id == 'TO-004')
+        extra = to.Event(1, 'fx', 'CourtWizard', 'w1', [('CourtWizard', 'w1')], 'ATTACK_EXTRA')
+        oni_on_it = to.Event(2, 'fx', 'OniTyrant', 'o1', [('CourtWizard', 'w1')], 'BUFF_PROJECTILE')
+        tree_on_it = to.Event(3, 'damage', 'RottenAppletree', 't1', [('CourtWizard', 'w1')], amount=8)
+        self.assertEqual((True, ''), rule.check([extra, oni_on_it, tree_on_it], 1))
+        oni_on_other = to.Event(2, 'fx', 'OniTyrant', 'o1', [('Medusa', 'm1')], 'BUFF_PROJECTILE')
+        self.assertFalse(rule.check([extra, oni_on_other], 1)[0])
+
     def test_update_doc_refreshes_evidence(self):
         text = '### TO-001  x\nRule: y\nEvidence:    old\nConfidence:  z\n'
         out = to.update_doc(text, self.results)

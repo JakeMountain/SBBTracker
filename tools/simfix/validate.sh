@@ -24,7 +24,7 @@ sim=$(winpath "$(cd "$1" && pwd)")
 tracker=$(winpath "${TRACKER:-$repo}")
 main=$(winpath "$repo")
 # The venv lives in the main checkout (worktrees have none); PY overrides.
-home=$(cd "$(git -C "$repo" rev-parse --git-common-dir)/.." && pwd)
+home=$(cd "$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)
 py=${PY:-$(winpath "$home")/venv/Scripts/python}; [ -x "$py" ] || py=$(winpath "$home")/venv/bin/python
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) sep=';' ;; *) sep=':' ;; esac
 out=$(winpath "${SIMFIX_OUT:-${TMPDIR:-/tmp}/simfix}")

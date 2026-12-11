@@ -60,8 +60,15 @@ Riverwish Mermaid and a golden Baba Yaga, with Bad Moon and Jormungand on the bo
   fired on each trigger instead, because Riverwish's slay reward was tagged `SUPPORT_BUFF`. That tag means "a
   support's stat bonus", and it's the tag Pea's doubling reads. The fix (SBBBattleSim#16) gave the reward its own
   tag and let `Support` give its ability more than once.
-- *The general rule:* Pea multiplies the *difference* a support makes: its stats (+3 → +6), the extra triggers it
-  gives (+2 → +4), and the abilities it grants (1 → 2). What those abilities do later is not a support bonus.
+- *The general rule:* a Support *applies* to a character some number of times, and each application gives the whole
+  difference the support makes: its stats (+3), the extra triggers it gives (+2), and the abilities it grants (1).
+  Pea adds one application (golden: two), so here she got two: +6, +4, 2 copies. What those abilities do later is not
+  a support bonus.
+- *Later* (2026-12-11): the same rule, taken further. Evil Eye also adds an application, and the extras add rather
+  than multiply: regular Pea with Evil Eye gets 3, golden 4. The simulator had multiplied them (4 and 6), and four
+  fights where a supporter of Pea died or she slayed diverged until it counted one number of applications for
+  stats, granted abilities and Baba Yaga's triggers alike ([TO-038](combat-trigger-order.md)). This fight still
+  comes out at 10 triggers: 2 copies × (1 + 2 × 2).
 
 Answer each question from evidence in this order: real logs (`tools/fight_replay.py`, `tools/trigger_order.py`),
 the trigger-order reference, card text, then player knowledge. Say which one each answer rests on. "Hypothesis" is a

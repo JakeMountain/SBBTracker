@@ -102,6 +102,29 @@ Confidence:  confirmed
 Validator:   none (the replay corpus covers it)
 Simulator:   matches (`Player.get_attack_slot`; SBBBattleSim test_attack_order.py)
 
+### TO-039  Before the blows: the attacker's side's triggers, then the defender's, then Medusa's transform
+Rule:        Once the target is chosen, and before any damage, three things play in this order:
+             1. the attacker's side's "when it attacks" triggers: Oni Tyrant's +13/+13 on an attacking Monster, Spear
+                of Achilles' +7/+7, The White Stag's buff behind it, Cupid marking its target;
+             2. the defender's "when I'm attacked": Rotten Appletree lowers the attacker's Health to 1 (melee or ranged
+                attacker alike);
+             3. Medusa's "first transform it into a Statue", last, just before the blows.
+             Both Medusa and the Appletree say "first", so the card text doesn't decide between them; the log does. An
+             Appletree that Medusa attacks still leaves her at 1 Health, and an Oni Tyrant's bonus on an attacker
+             that hits an Appletree is lost to the Appletree (the attacker ends at 1, not 14).
+Evidence:    held 56/56 steps; counterexamples: none (validator, every local log and the shared ones). By pair (the
+             logs overlap a little): Oni Tyrant's buff before the Appletree's, 5 of 5 (melee and ranged
+             attackers, e.g. a Wretched Mummy 198/197 lowered to 198/1); the Appletree's before Medusa's transform,
+             5 of 5 (two shared games: Medusa 10/10 -> 10/1, then the Statue); Oni Tyrant's buff before Medusa's
+             transform, 42 of 42. Ranged attackers on an Appletree are lowered too (36 attacks). Hatball Fork's
+             rulings agree on both pairs. Spear of Achilles and The White Stag with an Appletree: no log; they are in
+             step 1 because their text is the same kind as Oni Tyrant's (hypothesis).
+Confidence:  confirmed
+Validator:   TO-039
+Simulator:   matches (`combat.attack`: OnPreAttack, OnPreDefend, then OnPreStrike, Medusa's event; SBBBattleSim
+             test_before_the_blows.py). Before, Medusa transformed at OnPreAttack, so the Appletree's OnPreDefend
+             found a Statue and Medusa kept her Health (shared logs: 5 of 5 diverged).
+
 ### TO-005  The attacker's damage line comes first, then the defender's; a ranged attack takes none back
 Rule:        `DealDamage` of the attacker's hit precedes the defender's; a ranged attacker has no return hit.
 Evidence:    held 1044/1044 steps; counterexamples: none (validator, 6 log(s))
@@ -111,7 +134,8 @@ Simulator:   matches
 
 ### TO-004  A bonus attack (Court Wizard, Lightning Dragon) is the last effect of the step
 Rule:        `FX_GENERIC_ATTACK_EXTRA` plays after everything the attack set off; the bonus attack is the next step.
-Applies to:  every bonus attack. Exception: Rotten Appletree's effect still plays after it (card-specific).
+Applies to:  every bonus attack. What the bonus attack itself sets off before its blows (TO-039: Rotten Appletree
+             lowering the bonus attacker, Oni Tyrant's buff on it) plays after it, before its Attack line.
 Evidence:    held 101/101 steps; counterexamples: none (validator, 5 log(s))
 Confidence:  confirmed
 Validator:   TO-004
@@ -257,14 +281,33 @@ from one fight, *hypothesis*); a character summoned into the back row gets no Ba
 
 - **Transforms.** A transform (Polywoggle, Medusa, Pigomorph) turns that character, and only if it is still there:
   a Polywoggle that died in its trade doesn't transform what was summoned into its slot. Evidence: a played fight;
-  likely. Code: `Player.transform(old, new)`, `Player.can_transform`.
+  likely. Code: `Player.transform(old, new)`, `Player.can_transform`. Medusa's comes last before the blows, after the
+  defender's own reaction (TO-039). Her Statue is a character of the defender's side, so that side's auras reach it
+  (a Sword of Fire and Ice's +6 Health in the front row: 0/3 -> 0/9 in a shared game; the simulator matches).
 - **Phoenix Feather return.** The same character comes back with the stats it died with, at full health, not as a
   fresh card: its own "when I'm summoned" effects don't run again (Shoulder Faeries keeps its Attack). Evidence:
   Player.log 2026-12-09 fights 29 and 31 (a Shoulder Faeries died 77/92 and came back 77/92; one that started
   114/87 and died 92/85 came back 92/86), and a third Faeries return in a later fight; likely. Other cards'
   "when you summon" reactions to a return still fire: hypothesis, no log. Code: `Player.summon(returned=True)`.
+- **Phoenix Feather claim.** The Feather is used up by the first death of the character with the highest Attack at
+  the moment it dies (the dying character counted with the living ones), whether or not that character can come
+  back: a Humpty Dumpty that is the highest when it dies uses it up, nothing is summoned, and a later highest-Attack
+  death isn't returned. Evidence: 26 Feather boards in the logs (Player.log and saved logs, the corpus, shared
+  games; duplicates counted once), 22 of them with a highest-Attack death. In every one the first highest-Attack
+  death came back and no later death did, and deaths of lower-Attack characters before it didn't use it up. With
+  Mimic and a full board only one copy arrives (one free slot). No log has a Feather owner's highest-Attack death
+  that can't come back: the Humpty case is Hatball Fork's ruling, likely. Code: `PhoenixFeatherOnDeath` claims
+  before it looks in the graveyard (Humpty leaves it at priority 1001, before the Feather at 1000).
 - **Random summons.** A random summon (Trojan Donkey, Pumpkin King, Wombats in Disguise) with no room picks nothing
   (`Player.summon_random`). Hypothesis: Pumpkin King fires OnSummon once per summon, not once per batch.
+- **Quest characters in random summons.** Wombats in Disguise never summons a Quest character (or another Wombats).
+  The Great Pumpkin can: it summoned Princess Wight 7 times in 237 logged summons. So the exclusion belongs to the
+  card, not to every random summon. Trojan Donkey summoned no Quest character in 63 logged summons, where about 4.4
+  were expected if Quest characters were in its pool (P ≈ 1%). Wombats summoned none in 36, about 2.3 expected
+  (P ≈ 10%). Polywoggle transformed 7 times, too few to tell. Confidence: Wombats likely (Hatball Fork plus the
+  logs); Trojan Donkey *hypothesis* from the logs alone (no ruling says so). The simulator excludes Quest characters
+  in Wombats' and Trojan Donkey's own pools, not in the shared `character_registry.pool` (The Great Pumpkin,
+  Polywoggle).
 
 ### TO-035  What a Captain Croc summons
 Rule:        A Croc's Last Breath summons the character Croc Bait swallowed, into the Croc's slot. Inside, its own
@@ -331,12 +374,35 @@ Simulator:   matches. The input's `knocked_out: True` (set by sim_input.py from 
 
 ## 5. Buffs and auras
 
-- **What a support gives.** A support's bonus is the difference the supporter makes: its stats, the extra triggers it
-  gives (Baba Yaga), and the abilities it grants (Riverwish Mermaid's Slay). Evil Eye adds one copy per bonus (with a
-  Mimic, another: hypothesis). Empress Pea multiplies the whole bonus by 2 (golden 3). What a granted ability does
-  later is not a support bonus. Evidence: Player.log 2026-12-08 fight 15, Pea with a Riverwish and a golden Baba
-  Yaga: one kill played 10 slay triggers (2 Riverwish copies x 5), each +1/+1. Code: `Character.support_multiplier`,
-  `Support`.
+### TO-038  How many times a Support applies: once, plus each source's extras, added
+Rule:        A support's bonus is the difference the supporter makes: its stats (with Pup the Magic Dragon's +2/+1),
+             the abilities it grants (Riverwish Mermaid's Slay) and the extra triggers it gives (Baba Yaga). It
+             applies to a character 1 + (Evil Eye: 1; with a Mimic, 2) + (Empress Pea: 1; golden, 2) times. The
+             extras add, they don't multiply. Each application gives the stats once, one copy of each granted
+             ability, and its extra triggers: a golden Baba gives 2 extra triggers per application to every Slay
+             ability. What a granted ability does later (Riverwish's +1/+1) is not a support bonus. When the
+             supporter leaves, every application comes off.
+Applies to:  every Support (stat supports, Heartwood Elder, Riverwish Mermaid, Baba Yaga), Evil Eye, Mimic, Empress
+             Pea, Pup the Magic Dragon
+Evidence:    Pea alone, 2: Player.log 2026-12-08 fight 15 (2 Riverwish copies x (1 + 2 x 2) = 10 slay triggers).
+             Plain character with Evil Eye, 2; regular Pea with Evil Eye, 3: Player.log 2026-12-11 fight 16 (a
+             golden Baba died: Lancelot lost 12, Pea 18). Regular Pea + Evil Eye, slays: shared log
+             ff48249d/s49742a6d3a3879163ae0069b-1 fight 12 (3 golden Riverwish copies x (1 + 3 x 2 + 3 x 1) = 30
+             triggers, +60/+60). Golden Pea + Evil Eye, 4: the same log, fight 13 (4 copies x (1 + 4 x 2 + 4 x 2) =
+             68 triggers, +136/+136) and fight 14 (a golden Baba under Pup died: Pea lost 32/4 = 4 x 8/1, her
+             neighbours 16/2). Mimic: Hatball Fork ("With Mimic, your Supports apply two extra times"; "Pea's ability
+             works like an Evil Eye that only affects her"), no log. Empress Pea's ability needs no Horn of Olympus
+             (both 2026-12-08 fight 15 and 2026-12-11 fight 16 had none); Hatball's "If you have Horn of Olympus,
+             Empress Pea gets double bonuses" is taken as a wording error (decision, 2026-12-11).
+Confidence:  confirmed for Evil Eye, Pea and golden Pea, and Pup's +2/+1 per application; hypothesis for Mimic (Evil
+             Eye with a Mimic 3; Pea, Evil Eye and a Mimic 4, golden 5)
+Validator:   none (fight_replay: the four fights above are clean only with it)
+Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_applications` (the treasures'
+             `Treasure.extra_support_applications`: Evil Eye `times(1)`) + `Character.extra_support_applications`
+             (Pea). One count for stats (`Support.stats_on`), granted abilities and the triggers they give
+             (`Support._event_count`). tests/test_supports_and_slay.py.
+
+- **What a support gives:** TO-038.
 - Heartwood Elder ("Treant Support: +2/+2 permanently") is a support by its keyword: back row only, and Banner of
   Command, Evil Eye, Empress Pea and Pup the Magic Dragon act on it. It's given once as the brawl starts and kept when the
   supporter leaves (`Support(permanent=True)`). Hypothesis: card text only, no log.
@@ -344,6 +410,27 @@ Simulator:   matches. The input's `knocked_out: True` (set by sim_input.py from 
   while the character qualifies. When a character gains or loses an ability or a tribe in place, its player re-checks
   every conditional aura for it at the end of a spawn, of a character leaving the board, and of setup
   (`Player.reevaluate_auras`). Conditional supports (Angry Dwarf, Good Witch, Wicked Witch) aren't re-checked yet.
+  When a character arrives, the auras that change tribes (Beauty, Crown of Atlas, Corrupted Heartwood, The World
+  Tree) apply to it first, so every support and aura for a tribe sees what it now is (`Player.spawn`), as at setup.
+- **Good and Evil.** Beauty ("All your characters are Good. Your abilities that affect Evil characters affect Good
+  characters"): every character of Beauty's side is Good and Evil, Neutral and tribeless ones included, those that
+  arrive mid-fight too, and Beauty has the last word over Crown of Atlas and Corrupted Heartwood. So each of that
+  side's abilities for Good or Evil characters (Shoulder Faeries, Good Boy, Great Pumpkin, Queen of Hearts, Dancing
+  Sword, Fountain of Youth, the two Witches, ...) reaches all of its characters. Evidence: the logs show every
+  character of a Beauty board, at the start and when it arrives mid-fight, as Good and Evil: Dwarves
+  `Subtypes:Good,Dwarf,Evil`, Wizard's Familiar `Good,Animal,Mage,Evil`, Big Pigs, Sporko, Aon, Polywoggle, a Statue
+  `Good,Evil` (eight shared Beauty games, saved-logs 2026-12-07 and Player-prev); a Beauty board with Corrupted
+  Heartwood shows its Good Treants `Good,Treant,Evil` (shared 2c3b3ed0 -11). Under Beauty a Great Pumpkin summoned a
+  Cat where a Neutral Wizard's Familiar had died (shared 0e4ee183 fight 13: replayed with the printed tribes, that
+  fight diverged until Beauty covered Neutral characters), and a Pig that an enemy Pigomorph made of a Beauty side's
+  Juliet got Good Boy's Last Breath (shared ff48249d s7e9c84 fight 13, which diverged on it before). Without Beauty,
+  the Crown makes Animals Good and not Evil (Black Cat `Good,Animal`) and the Heartwood Animals and Treants Evil and
+  not Good (Sheep `Animal,Evil`). The opponent's
+  abilities: no card in the pool reads an enemy's Good or Evil, so whether they see Beauty's tribes can't show; the
+  simulator, like the log, gives the characters the tribes outright. Beauty's Influence (cast mid-fight by a Monster
+  Book) changes what the character is by itself, under its side's tribe auras (`Character.change_own_tribes`):
+  under Beauty it stays Evil; without, the auras for Evil leave it (hypothesis: no log). Confirmed for Beauty and
+  its Neutral characters. Code: `beauty_tribe_shift`; tests/test_good_and_evil.py.
 - Jormungand gains once for its own slay, Bad Moon on it or not, and a slay Riverwish gave it is its own
   ("another one of your characters").
 - **What a copy takes along** (`Character.own_stats`). Southern Siren's copy: the character without what its own side
@@ -363,8 +450,17 @@ Simulator:   matches. The input's `knocked_out: True` (set by sim_input.py from 
 - Bearstine doubles a summoned Animal's stats with the board's auras already on it: a golden Time Flies (4/4 in the
   hand) came out 18/12 under Three of Swords (+3 Attack) and Bearstine's own +2/+2: (4+3+2) x 2 / (4+2) x 2.
   Player.log 2026-12-09 fight 28.
-- Burn Beard and Echowood react to gains only (`OnBuff.gains`). Dubly doubles losses too: hypothesis, no log (that is
-  also what takes its doubled stats back when an aura ends).
+- **What a bonus is** (`OnBuff.bonuses`), for Dubly ("Double bonuses to my Attack and Health", Triply: triple), Burn
+  Beard ("Bonuses to my Attack also add to my Health", golden: double) and Echowood. A gain is a bonus, whatever its
+  duration (Support, aura, "this brawl", permanent: Angry's this-brawl +2/+2 made a Triply +6/+6). A bonus ending
+  (`takes_back`) takes back what it gave, the multiplied share too: a Triply lost 48 = 3 x 16 when Pigomorph took
+  the Fanny supporting it (Player.log 2026-12-09 fight 32); a Burn Beard went 32/50 -> 28/46 when the Sporko (+4
+  Attack Support) behind it died, and a damaged one 110/111 (max 126) -> 106/111 (two shared games' logs, rounds 13
+  and 14). A debuff is not a bonus, nor its end: Shrivel took a Burn Beard 27/63 -> 15/51; a Dubly 62/62 attacking a
+  Rotten Appletree was 62/1, not killed (Player.log 2026-12-09 fight 28; the game deals Appletree's reduction as
+  damage, `ActionDealDamage 61`). Confirmed for Supports, auras, Burn Beard and Appletree; a stat debuff on Dubly
+  (Robin Wood, Shrivel, Poison Apple) rests on Hatball's ruling ("Dubly doesn't double debuffs, such as the -7
+  Attack from an enemy Robin Wood"): no log has one. Echowood copies only bonuses gained and never gives them back.
 - **Mimic and Celestial Tiger.** A Mimic doubles every other treasure; Celestial Tiger (`SBB_HERO_THECOLLECTOR`)
   doubles its player's level 2 and 3 treasures ("Double the abilities of your level 2 and 3 treasures"; no treasure is
   level 1), everything each does: Monster Manual's +2 is +4 (2026-12-10 fight 7). Not on a ghost (TO-037). A
@@ -372,7 +468,15 @@ Simulator:   matches. The input's `knocked_out: True` (set by sim_input.py from 
   add (both give 3); no log has had both. Hypothesis: a doubled Eye of Ares ("BOTH player's characters have +5
   Attack") gives +10 to the other side too, as the simulator does; no log has had it with a living Tiger. Summoning
   Portal with a Mimic gives +3 per count in the simulator where the card text suggests +4: hypothesis, no log.
-- The simulator separates permanent from this-fight buffs (`temp` actions); the log shows only the new stats.
+- **"This brawl" is kept within the brawl.** A "this brawl" bonus (Good Boy, Jack's Jumping Beans, Jormungand, Oni
+  Tyrant, Spear of Achilles, Shrivel, ...) behaves like a permanent one for the rest of the fight, through a Phoenix
+  Feather return too: a Nian died 36/25 with Good Boy's this-brawl bonus and came back 36/25; a Hercules with Jack's
+  Jumping Beans' and Good Boy's came back 61/88 (a shared game's log, rounds 12 and 13: both diverge if those bonuses
+  are taken off on the return). Hatball: Southern Siren's copy keeps this-brawl bonuses. The two differ only after
+  the brawl (Kidnap copies permanent bonuses only; the shop), outside the simulator. So the simulator's `temp`
+  (`Action.temp`) is not "this brawl": it means lent by the board (auras, Supports), taken off when the character
+  comes onto a board again (`Player.spawn`) and lent again there. "This brawl" effects use `temp=False`. The log
+  shows only the new stats.
 
 - **Abilities from the board.** A character's player-level ability (Bearstine, Hungry Hippocampus, Aon, Wizard's
   Familiar, Spell Weaver, Scion of the Storm, Robin Wood, ...) works only while the character is on the board: not
@@ -434,7 +538,11 @@ Simulator:   matches
 - "Reduce a stat to 1" (Poison Apple and Rotten Appletree for Health, Fog for Attack): the stat as it is *now* becomes 1,
   damage already taken and buffs included (2026-12-10 log: Scion of the Storm 238/213, hit for 10, Poison Apple leaves
   it 238/1). The simulator lowers max Health by current Health less 1 and keeps the damage. Hypothesis: the game stores
-  it the same way; a later heal or a lost support/aura bonus (`_lose_max_health`) would tell, and no log shows one yet.
+  it the same way; a later heal or a lost support/aura bonus (`_lose_max_health`) would tell. One log hints at it: a
+  Southern Siren's copy of a golden Medusa that an Appletree had left 25/1, with +3 Health lent by her side's Easter
+  Egg, came out 19/1 and then 19/4 under its new side's Sword of Fire and Ice (+6 Health): its own Health was 1 - 3 =
+  -2, shown as 1 until the Sword's +6. The simulator floors the copy at 1 before the new side's auras and gives 19/7
+  (Southern Siren's slay, `max(health, 1)`): open, one case (shared game, round 16).
 - The Great Pumpkin's picks: see section 4.
 - Everything else the replay can't match to the log is listed per fight as "left to chance".
 
@@ -447,7 +555,6 @@ a game has a result line too (`ActionBrawlComplete`, checked 2026-12-08).
 
 | Card | Rule it bends | Detail |
 |---|---|---|
-| Rotten Appletree | TO-004 | its effect plays after the bonus attack is queued (2 steps) |
 | Princess Peep (and any Trophy Hunter slay Last Breath) | TO-008, TO-009 | Last Breath before the watchers: TO-010 |
 
 ## Finding more rules
