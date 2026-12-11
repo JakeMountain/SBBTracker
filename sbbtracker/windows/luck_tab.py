@@ -12,10 +12,10 @@ from typing import Callable, Optional
 
 from PySide6.QtCore import QPoint, QThread, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen, QPolygon
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QScrollArea,
-                               QSizePolicy, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QPushButton,
+                               QScrollArea, QSizePolicy, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
-from sbbtracker import history_index, luck, plotting, settings, stats
+from sbbtracker import game_logs, history_index, luck, plotting, settings, stats
 from sbbtracker.languages import tr
 from sbbtracker.utils.qt_utils import FitComboBox
 from sbbtracker.windows.unit_stats_tab import StatsFilters
@@ -215,13 +215,22 @@ def hero_name(hero) -> str:
     return name
 
 
+def has_saved_log(session_id) -> bool:
+    """Whether a game's log was kept (game_logs), so its fights can be replayed: every game since the tracker began
+    keeping them, for as long as the match is in the history."""
+    return game_logs.log_path(session_id).exists()
+
+
 class FightTable(QTableWidget):
-    """Five fights: date, round, your hero against theirs, the odds, the result, luck and health luck."""
-    HEADINGS = ["Date", "Round", "Fight", "Win / Tie / Loss %", "Result", "Luck", "Health"]
+    """Five fights: date, round, your hero against theirs, the odds, the result, luck and health luck, and a button
+    that replays the fight (double-clicking a row does too)."""
+    HEADINGS = ["Date", "Round", "Fight", "Win / Tie / Loss %", "Result", "Luck", "Health", "Replay"]
+    REPLAY = 7
     fight_activated = Signal(str, int)  # game id, fight number
 
-    def __init__(self):
+    def __init__(self, replayable: Callable[[str], bool] = has_saved_log):
         super().__init__(0, len(self.HEADINGS))
+        self.replayable = replayable
         self.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.setSelectionMode(QAbstractItemView.NoSelection)
         self.setFocusPolicy(Qt.NoFocus)
@@ -252,10 +261,23 @@ class FightTable(QTableWidget):
                 if row["result_source"] == "inferred":
                     item.setToolTip(tr("This result was worked out from the health changes"))
                 self.setItem(number, column, item)
+            self.setCellWidget(number, self.REPLAY, self._replay_button(number))
         self.setFixedHeight(self.horizontalHeader().height() + 2 + max(1, len(rows)) * self.verticalHeader().defaultSectionSize())
 
+    def _replay_button(self, number: int) -> QPushButton:
+        button = QPushButton(tr("▶ Replay"))
+        button.setFlat(True)
+        if self.replayable(self.rows[number]["session_id"]):
+            button.setToolTip(tr("Watch this fight again, step by step"))
+            button.clicked.connect(lambda _=False, number=number: self._double_clicked(number, self.REPLAY))
+        else:
+            button.setEnabled(False)
+            button.setToolTip(tr("This game's log wasn't kept, so its fights can't be replayed (it was played before "
+                                 "the tracker started keeping game logs)"))
+        return button
+
     def _double_clicked(self, row, _column):
-        if 0 <= row < len(self.rows):
+        if 0 <= row < len(self.rows) and self.replayable(self.rows[row]["session_id"]):
             self.fight_activated.emit(self.rows[row]["session_id"], self.rows[row]["fight_no"])
 
 
@@ -540,18 +562,27 @@ class LuckTab(QWidget):
             self.hist_canvas.setMinimumHeight(200)
         ax = self.hist_ax
         ax.cla()
-        counts = luck.histogram((row["luck"] for row in rows), HISTOGRAM_BINS)
-        width = 2 / HISTOGRAM_BINS
+        counts, even = luck.histogram_with_even((row["luck"] for row in rows), HISTOGRAM_BINS)
+        # One slot per bar: the negative slices, then a bar for exactly 0, then the positive slices. Ticks go on the
+        # slice edges (and the 0 bar), so the axis still reads -1 ... +1.
+        half, width = HISTOGRAM_BINS // 2, 2 / HISTOGRAM_BINS
+        slots = list(range(half)) + list(range(half + 1, HISTOGRAM_BINS + 1))
         centers = [-1 + width * (number + 0.5) for number in range(HISTOGRAM_BINS)]
-        ax.bar(centers, counts, width=width * 0.9, color=[luck.color_for(center) for center in centers],
-               linewidth=0)
+        ax.bar(slots + [half], counts + [even], width=0.9,
+               color=[luck.color_for(center) for center in centers] + [luck.color_for(0)], linewidth=0)
         if rows:
-            ax.axhline(len(rows) / HISTOGRAM_BINS, color="white", linestyle="--", linewidth=1.2,
-                       label=tr("A fair simulator"))
+            fair = (len(rows) - even) / HISTOGRAM_BINS  # the exact-0 fights aren't spread over the slices
+            ax.hlines(fair, -0.5, half - 0.5, color="white", linestyle="--", linewidth=1.2,
+                      label=tr("A fair simulator"))
+            ax.hlines(fair, half + 0.5, HISTOGRAM_BINS + 0.5, color="white", linestyle="--", linewidth=1.2)
             ax.legend(loc="upper center", fontsize=8)
-        ax.set_xlim(-1, 1)
+        edges = [(slot - 0.5, -1 + width * slot) for slot in range(half)] + [(half, 0.0)] + \
+            [(slot + 0.5, -1 + width * slot) for slot in range(half + 1, HISTOGRAM_BINS + 1)]
+        ax.set_xticks([x for x, _ in edges], [f"{value:.2f}" for _, value in edges])
+        ax.set_xlim(-0.5, HISTOGRAM_BINS + 0.5)
         ax.set_xlabel(tr("Luck of a fight"))
         ax.set_ylabel(tr("Fights"))
         self.hist_canvas.draw()
         self.fair_note.setText(tr("If the simulator is right about you, the bars are as high as the dashed line. A "
-                                  "lump at one end means luck, or a simulator that's off."))
+                                  "lump at one end means luck, or a simulator that's off. The middle bar is fights "
+                                  "with luck of exactly 0, mostly ones the simulator was sure of, like a certain draw."))

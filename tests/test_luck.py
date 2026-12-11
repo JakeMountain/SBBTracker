@@ -158,6 +158,13 @@ class AggregateTest(unittest.TestCase):
     def test_the_histogram_covers_minus_one_to_plus_one(self):
         self.assertEqual(luck.histogram([-1, -0.99, 0, 0.99, 1], 4), [2, 0, 1, 2])
 
+    def test_exactly_zero_luck_is_counted_apart(self):
+        self.assertEqual(luck.histogram_with_even([-1, -0.01, 0, 0.0, 0.01, 1], 4), ([1, 1, 1, 1], 2))
+
+    def test_a_certain_fight_that_goes_as_expected_is_exactly_zero(self):
+        self.assertEqual(luck.fight_luck({"margins": {"0": 1000}}, "draw", 0).luck, 0)
+        self.assertEqual(luck.fight_luck({"margins": {"3": 1000}}, "win", 3).luck, 0)
+
 
 class SummaryMarginsTest(unittest.TestCase):
     class Run:

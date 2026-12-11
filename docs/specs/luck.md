@@ -92,10 +92,13 @@ example, "+6" means the fight went 6 health better than expected.
    - **Luck over time:** one bar per game, from red to green, with a rolling 20-game average line. It uses the
      tracker's existing matplotlib setup (`plotting.py`), as the Stats Graphs tab does.
    - **Luckiest and unluckiest fights:** two short tables of 5 fights each, showing date, round, your hero vs theirs,
-     the odds before the fight, the result, luck and health luck. Once the Fight Replay window exists,
-     double-clicking a row opens that fight.
+     the odds before the fight, the result, luck and health luck, and a **▶ Replay** button that opens the fight in
+     the Fight Replay (so does double-clicking the row). Every game's log is kept with its match (`game_logs`), so any
+     fight, however old, stays replayable; a game played before logs were kept has its button greyed out, saying so.
    - **"Is the simulator fair to you?":** a small histogram of all your fights' luck against the flat line a fair
-     simulator would give. A lump at one end means either luck or a simulator that's off.
+     simulator would give. A lump at one end means either luck or a simulator that's off. Fights of exactly 0 luck
+     get their own bar in the middle, outside the ten slices and the fair line: they are common (mostly fights the
+     simulator was sure of, like a certain draw) and would otherwise swell the slice just above 0.
    - **Filters:** mode and date, shared with Hero Stats.
    - **Help text** (below the cards): what 0, +1 and −1 mean, and the caveat below.
 3. **Match History:** a **Luck** column per game, coloured like the overlay line.
