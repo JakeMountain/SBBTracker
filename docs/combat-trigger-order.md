@@ -331,12 +331,35 @@ Simulator:   matches. The input's `knocked_out: True` (set by sim_input.py from 
 
 ## 5. Buffs and auras
 
-- **What a support gives.** A support's bonus is the difference the supporter makes: its stats, the extra triggers it
-  gives (Baba Yaga), and the abilities it grants (Riverwish Mermaid's Slay). Evil Eye adds one copy per bonus (with a
-  Mimic, another: hypothesis). Empress Pea multiplies the whole bonus by 2 (golden 3). What a granted ability does
-  later is not a support bonus. Evidence: Player.log 2026-12-08 fight 15, Pea with a Riverwish and a golden Baba
-  Yaga: one kill played 10 slay triggers (2 Riverwish copies x 5), each +1/+1. Code: `Character.support_multiplier`,
-  `Support`.
+### TO-038  How many times a Support applies: once, plus each source's extras, added
+Rule:        A support's bonus is the difference the supporter makes: its stats (with Pup the Magic Dragon's +2/+1),
+             the abilities it grants (Riverwish Mermaid's Slay) and the extra triggers it gives (Baba Yaga). It
+             applies to a character 1 + (Evil Eye: 1; with a Mimic, 2) + (Empress Pea: 1; golden, 2) times. The
+             extras add, they don't multiply. Each application gives the stats once, one copy of each granted
+             ability, and its extra triggers: a golden Baba gives 2 extra triggers per application to every Slay
+             ability. What a granted ability does later (Riverwish's +1/+1) is not a support bonus. When the
+             supporter leaves, every application comes off.
+Applies to:  every Support (stat supports, Heartwood Elder, Riverwish Mermaid, Baba Yaga), Evil Eye, Mimic, Empress
+             Pea, Pup the Magic Dragon
+Evidence:    Pea alone, 2: Player.log 2026-12-08 fight 15 (2 Riverwish copies x (1 + 2 x 2) = 10 slay triggers).
+             Plain character with Evil Eye, 2; regular Pea with Evil Eye, 3: Player.log 2026-12-11 fight 16 (a
+             golden Baba died: Lancelot lost 12, Pea 18). Regular Pea + Evil Eye, slays: shared log
+             ff48249d/s49742a6d3a3879163ae0069b-1 fight 12 (3 golden Riverwish copies x (1 + 3 x 2 + 3 x 1) = 30
+             triggers, +60/+60). Golden Pea + Evil Eye, 4: the same log, fight 13 (4 copies x (1 + 4 x 2 + 4 x 2) =
+             68 triggers, +136/+136) and fight 14 (a golden Baba under Pup died: Pea lost 32/4 = 4 x 8/1, her
+             neighbours 16/2). Mimic: Hatball Fork ("With Mimic, your Supports apply two extra times"; "Pea's ability
+             works like an Evil Eye that only affects her"), no log. Empress Pea's ability needs no Horn of Olympus
+             (both 2026-12-08 fight 15 and 2026-12-11 fight 16 had none); Hatball's "If you have Horn of Olympus,
+             Empress Pea gets double bonuses" is taken as a wording error (decision, 2026-12-11).
+Confidence:  confirmed for Evil Eye, Pea and golden Pea, and Pup's +2/+1 per application; hypothesis for Mimic (Evil
+             Eye with a Mimic 3; Pea, Evil Eye and a Mimic 4, golden 5)
+Validator:   none (fight_replay: the four fights above are clean only with it)
+Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_applications` (the treasures'
+             `Treasure.extra_support_applications`: Evil Eye `times(1)`) + `Character.extra_support_applications`
+             (Pea). One count for stats (`Support.stats_on`), granted abilities and the triggers they give
+             (`Support._event_count`). tests/test_supports_and_slay.py.
+
+- **What a support gives:** TO-038.
 - Heartwood Elder ("Treant Support: +2/+2 permanently") is a support by its keyword: back row only, and Banner of
   Command, Evil Eye, Empress Pea and Pup the Magic Dragon act on it. It's given once as the brawl starts and kept when the
   supporter leaves (`Support(permanent=True)`). Hypothesis: card text only, no log.
