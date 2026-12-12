@@ -89,6 +89,9 @@ taken from the data (so it carries findings 3 and 4 without a formula; the weigh
 1 − (1 − p)^k. `luck` adds these up over a game's plain refreshes: the expected number of shops the card was in,
 and how likely it was to see it that rarely or that often.
 
+The tracker's **Shop** tab shows these odds as a chart (`sbbtracker/shop_odds.py` is the model: tier sizes read from
+CardFile.txt, level 6 characters weighted 2/3). Its shop-luck panel is a placeholder for now.
+
 A write-up of the rules, checked against the wiki and community sources, is at
 https://claude.ai/artifact/RZnqNVnw6ryHTk1RSRCytt.
 

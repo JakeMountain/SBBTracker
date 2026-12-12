@@ -29,6 +29,7 @@ from sbbtracker.windows.patch_notes_dialog import PatchNotesDialog
 from sbbtracker.windows.settings_window import ImportThread, SettingsWindow
 from sbbtracker.windows.shop_display import ShopDisplay
 from sbbtracker.windows.luck_tab import LuckTab
+from sbbtracker.windows.shop_tab import ShopTab
 from sbbtracker.windows.unit_stats_tab import StatsFilters, UnitStatsTab
 
 from PySide6.QtCore import QByteArray, QEvent, QSize, QThread, QTimer, Qt, Signal
@@ -420,6 +421,7 @@ class SBBTracker(QMainWindow):
             self, StatsFilters(default_dates, mode_filters, all_modes, get_date_range, get_mode_filter),
             lambda: stats.session_games, self.last_game_id, lambda: list(self.game_luck.values()))
         self.luck_tab.fight_activated.connect(self.open_replay_fight)
+        self.shop_tab = ShopTab()
         self.hero_selection = HeroSelection(self)
         self.around_the_world = AroundTheWorld(self, self.player_stats)
 
@@ -430,6 +432,7 @@ class SBBTracker(QMainWindow):
         main_tabs.addTab(self.match_history, tr("Match History"))
         main_tabs.addTab(self.unit_stats_tab, tr("Units"))
         main_tabs.addTab(self.luck_tab, tr("Luck"))
+        main_tabs.addTab(self.shop_tab, tr("Shop"))
         main_tabs.addTab(self.stats_graph, tr("Stats Graphs"))
         main_tabs.addTab(self.around_the_world, tr("All Hero Challenge"))
 
