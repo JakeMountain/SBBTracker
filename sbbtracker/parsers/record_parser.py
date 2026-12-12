@@ -67,6 +67,7 @@ class PlayerBlock:
     place: int
     level: int
     hero: int  # card template id
+    hero_guid: bytes  # the hero card's GUID, which the card actions name it by
     end: int  # offset just past the block
 
 
@@ -165,7 +166,8 @@ class _Reader:
         hero = self.int32(offset + 1 + 16)
         if not 0 < hero < 1_000_000:
             return None
-        return PlayerBlock(player_id, name, health, place, level, hero, offset + 1 + 16 + 4)
+        return PlayerBlock(player_id, name, health, place, level, hero, self.data[offset + 1:offset + 1 + 16],
+                           offset + 1 + 16 + 4)
 
     def add_player(self, offset) -> Optional[PlayerBlock]:
         block = self.player_block(offset + ACTION_HEADER)
@@ -214,12 +216,16 @@ def read_preamble(data: bytes):
         match.group(3).decode("ascii", "replace"), end + 1
 
 
-def _body(data: bytes) -> bytes:
-    """The binary part, after checking the preamble's version."""
+def body_start(data: bytes) -> int:
+    """Where the binary part starts, after checking the preamble's version. Raises RecordFileError."""
     client_version, transport_version, _, start = read_preamble(data)
     if transport_version not in SUPPORTED_TRANSPORT_VERSIONS:
         raise UnsupportedVersion(f"client {client_version}, transport {transport_version}")
-    return data[start:]
+    return start
+
+
+def _body(data: bytes) -> bytes:
+    return data[body_start(data):]
 
 
 HEAD_SIZE = 4096  # enough for the preamble and the connection info
