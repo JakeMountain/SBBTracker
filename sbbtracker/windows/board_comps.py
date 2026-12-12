@@ -47,6 +47,32 @@ def cached_metrics(size: int, weight) -> QFontMetrics:
     return QFontMetrics(cached_font(size, weight))
 
 
+XP_PER_LEVEL = 3
+MAX_LEVEL = 6
+
+
+def xp_orb_pixmap(lit: int) -> QPixmap:
+    """
+    The XP orb with its first `lit` ring segments green and the rest dark, like the game's: ready-made from
+    xp_orb.png by tools/make_xp_orbs.py. A missing file gives an empty pixmap, which draws nothing.
+    """
+    return cached_pixmap(asset_utils.get_asset(f"xp_orb_{lit}.png"))
+
+
+def xp_orb_state(xp) -> tuple:
+    """
+    "level.experience" (e.g. "2.1") -> (the number to show, how many ring segments to light): the orb shows the
+    level and lights a segment per point of experience, like the game's (all of them at the top level, which has
+    no more to earn).
+    """
+    level, _, experience = str(xp).partition('.')
+    try:
+        lit = XP_PER_LEVEL if int(level) >= MAX_LEVEL else min(max(int(experience), 0), XP_PER_LEVEL)
+    except ValueError:
+        lit = 0
+    return level, lit
+
+
 def draw_text(painter, location, text, font):
     path = QPainterPath()
     path.addText(QPoint(*location), font, text)
@@ -73,7 +99,6 @@ class BoardComp(QWidget):
         self.good_border = cached_pixmap(asset_utils.get_asset("good_border.png"))
         self.evil_border = cached_pixmap(asset_utils.get_asset("evil_border.png"))
         self.heart_pixmap = cached_pixmap(asset_utils.get_asset("hero_health.png"))
-        self.xp_orb_pixmap = cached_pixmap(asset_utils.get_asset("xp_orb.png"))
         self.quest_pixmap = cached_pixmap(asset_utils.get_asset("quest_scroll.png"))
         self.attack_orb_pixmap = cached_pixmap(asset_utils.get_asset("attack_orb.png"))
         self.health_orb_pixmap = cached_pixmap(asset_utils.get_asset("health_orb.png"))
@@ -169,15 +194,17 @@ class BoardComp(QWidget):
     def draw_xp(self, painter: QPainter, location=None, xp=None):
         if xp is None:
             xp = f"{self.player.level}.{self.player.experience}"
+        level, lit = xp_orb_state(xp)
+        orb = xp_orb_pixmap(lit)
         card_loc = self.get_image_location(11)
         xp_center = location if location is not None else tuple(map(operator.add, xp_loc, card_loc))
         xp_font = cached_font(35, QFont.ExtraBold)
         metrics = cached_metrics(35, QFont.ExtraBold)
         xp_text_center = tuple(map(operator.sub, xp_center,
-                                   (metrics.horizontalAdvance(xp) / 2 - self.xp_orb_pixmap.width() / 2,
-                                    -metrics.boundingRect(xp).height() / 3 - self.xp_orb_pixmap.height() / 2)))
-        painter.drawPixmap(QPoint(*xp_center), self.xp_orb_pixmap)
-        draw_text(painter, xp_text_center, str(xp), xp_font)
+                                   (metrics.horizontalAdvance(level) / 2 - orb.width() / 2,
+                                    -metrics.boundingRect(level).height() / 3 - orb.height() / 2)))
+        painter.drawPixmap(QPoint(*xp_center), orb)
+        draw_text(painter, xp_text_center, level, xp_font)
 
     def draw_health(self, painter: QPainter, location=None, health=None):
         if health is None:
