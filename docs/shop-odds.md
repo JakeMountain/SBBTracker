@@ -24,7 +24,9 @@ cards kept by a freeze (sent again at the start of a turn, with no effect) and c
 (Lonely Prince's Frog Prince). Only your own shop is in a log: opponents' shops are never sent.
 
 **A refresh** is one batch of draws. Its `trigger` is `turn` (the start of a turn), `roll` (a paid roll) or
-`spell:<Name>` (a refill after a cast, or a spell's own shop, such as Drink Me Potion's or Masquerade Ball's).
+`spell:<Name>` (a refill after a cast, or a spell's own shop, such as Drink Me Potion's or Masquerade Ball's). Crystal
+Ball makes 412 of the 414 refills after a cast. Drink Me Potion's cast is followed by an ordinary `ActionRoll`; that
+roll is the spell's, not a paid one (`SPELL_ROLLS`).
 
 **Modifiers**: these heroes, treasures and spells change which cards can be offered, or how many. Each refresh lists
 the ones in play (`modifiers`), and `normal` / `normal_spells` mark the plain refreshes: trigger `turn` or `roll`,
@@ -36,6 +38,7 @@ and no modifier for that kind of card. Use only those for odds.
 | Pan's Shadow (hero), from level 4 | no level 2 or 3 characters | characters |
 | Goldilocks (hero) | the next whole shop after a level up is all characters of your level. A turn with a frozen card isn't whole, so it waits for the next roll (8 of 8 such shops in the data) | characters |
 | Pied Piper (hero) | an extra Animal | characters |
+| The Fates (hero) | a turn's first shop includes the destined character (one card reappears up to 6 times a game) | characters |
 | Fool's Gold (treasure) | no spells | spells |
 | Big Book of Spells (treasure), Potion Master (hero) | an extra spell | spells |
 | The Sphinx (hero), at 20 Health or less | an extra spell | spells |
@@ -68,20 +71,26 @@ These are the rules `shop_odds.py` works from. Check them again as the data grow
 3. **Every tier up to your level can be drawn; no higher tier can.** Per card, tiers 2-5 come up equally often at
    levels 2-5, so a tier's share is its number of cards over the pool's (level 5: 25.5/25.2/31.5/17.9% against
    25.3/25.3/31.6/17.7%).
-4. **Except tier 6, which is drawn about 0.7 times as often per card** (level 6: 11.6% of character slots against
-   16.0% if it were equal; chi-square 63 on 4,100 draws). This holds across early and late rounds (10-13% throughout),
-   so it looks like a fixed weight rather than a shared pool running out. Level 4 also shows tier 4 a little high
-   (41.1% against 38.5%, p ~ 0.03); that one may be noise.
-5. **Shops with tiers taken out keep the rest's odds.** Staff of the Old Toad and Pan's Shadow shops at level 6 are
+4. **Each character weighs 15 if tier 2-5 and 10 if tier 6**: the copy counts of the old shared pool (15 and 10,
+   per players in 2021), kept as weights. Level 6 measures 21.8/23.7/27.2/15.7/11.6% against 22.5/22.5/28.1/15.7/11.2%
+   from the weights (chi-square 5.8, 4 df). Level 4 shows tier 4 a little high (40.7% against 38.5%, p ~ 0.05).
+5. **There is no pool any more.** Cards you already hold 1-6 copies of appear at 0.92-1.09 times the expected rate,
+   where a 15-copy pool would give 0.6-0.8, and the tier-6 share doesn't fall over a game.
+6. **Shop size follows the round, not your level**: 3 characters in rounds 1-2, 4 in rounds 3-6, 5 from round 7, plus
+   a spell (2,204 of 2,206 whole shops; the wiki's Shop page says the same).
+7. **Shops with tiers taken out keep the rest's odds.** Staff of the Old Toad and Pan's Shadow shops at level 6 are
    54/27/19% tiers 4/5/6, against 50/29/21% from plain shops with tiers 2-3 removed.
 
 From these: **a card's chance in one slot = its tier's share of the slots at your level ÷ the cards in its tier**,
-taken from the data (so it carries findings 3 and 4 without a formula). For a refresh with k slots, it is
+taken from the data (so it carries findings 3 and 4 without a formula; the weights give the same within about 1.5 points). For a refresh with k slots, it is
 1 − (1 − p)^k. `luck` adds these up over a game's plain refreshes: the expected number of shops the card was in,
 and how likely it was to see it that rarely or that often.
 
-**Open questions**: is the pool shared between players (do cards on others' boards show up less)? Do pool sizes
-change with the lobby's tribes? Do spells follow the same rules (`tiers --spells`)?
+A write-up of the rules, checked against the wiki and community sources, is at
+https://claude.ai/artifact/RZnqNVnw6ryHTk1RSRCytt.
+
+**Open questions**: why level 4 runs tier 4 high; what made 2 shops of 9 characters; whether spells are weighted
+exactly equally (`tiers --spells`).
 
 ## Example queries
 
