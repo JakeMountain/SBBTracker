@@ -59,17 +59,27 @@ XP_ORB_SEGMENT_ENDS = (116, 243, 360)
 def xp_orb_pixmap(lit: int) -> QPixmap:
     """xp_orb.png with its first `lit` ring segments green and the rest darkened, like the game's XP orb."""
     image = QImage(asset_utils.get_asset("xp_orb.png")).convertToFormat(QImage.Format_ARGB32)
+    # Find the ring from its clearly green pixels: it isn't exactly centred in the image
     green = [(x, y) for y in range(image.height()) for x in range(image.width())
-             if (c := image.pixelColor(x, y)).alpha() > 0 and c.green() > c.red() + 5 and c.green() > c.blue() + 10]
-    # the ring isn't exactly centred in the image, so measure its centre from the green pixels
+             if (c := image.pixelColor(x, y)).alpha() > 0 and c.green() > c.red() + 30 and c.green() > c.blue() + 80]
     cx = sum(x for x, _ in green) / len(green)
     cy = sum(y for _, y in green) / len(green)
-    for x, y in green:
-        angle = math.degrees(math.atan2(x - cx, cy - y)) % 360
-        segment = next(i for i, end in enumerate(XP_ORB_SEGMENT_ENDS) if angle < end)
-        if segment >= lit:
+    radii = [math.hypot(x - cx, y - cy) for x, y in green]
+    inner, outer = min(radii) - 1.5, max(radii) + 2.5  # with the segments' dark olive outline
+    for y in range(image.height()):
+        for x in range(image.width()):
+            if not inner <= math.hypot(x - cx, y - cy) <= outer:
+                continue  # the silver centre and the frame stay as they are
+            angle = math.degrees(math.atan2(x - cx, cy - y)) % 360
+            if next(i for i, end in enumerate(XP_ORB_SEGMENT_ENDS) if angle < end) < lit:
+                continue
             c = image.pixelColor(x, y)
-            v = int((c.red() + c.green() + c.blue()) / 3 * 0.35)
+            if c.alpha() == 0 or c.green() < c.red() - 12:
+                continue  # the brown frame showing between the ring's edges
+            # Take the tint out in proportion to how green the pixel is, so bright green, its soft edges and the
+            # dark olive outline all end up the same neutral dark grey with no fringe
+            greenness = min(max((c.green() - c.blue() - 10) / 60, 0), 1)
+            v = int((c.red() + c.green() + c.blue()) / 3 * (1 - 0.65 * greenness))
             image.setPixelColor(x, y, QColor(v, v, v, c.alpha()))
     return QPixmap.fromImage(image)
 

@@ -55,6 +55,19 @@ class XpOrbTest(unittest.TestCase):
                 else:
                     self.assertEqual(count, 0, f"segment {segment} should be dark with {lit} lit: {counts}")
 
+    def test_no_green_fringe_left_on_dark_segments(self):
+        # the segments' soft edges and dark olive outline must go grey too, not just their bright green middle
+        full = green_pixels(board_comps.xp_orb_pixmap(board_comps.XP_PER_LEVEL))
+        cx = sum(x for x, _ in full) / len(full)
+        cy = sum(y for _, y in full) / len(full)
+        radii = [math.hypot(x - cx, y - cy) for x, y in full]
+        image = board_comps.xp_orb_pixmap(0).toImage()
+        tinted = [(x, y) for y in range(image.height()) for x in range(image.width())
+                  if min(radii) <= math.hypot(x - cx, y - cy) <= max(radii) + 2
+                  and (c := image.pixelColor(x, y)).alpha() > 0
+                  and c.green() > c.blue() + 20 and c.green() >= c.red() - 12]
+        self.assertEqual(tinted, [])
+
     def test_draws_on_a_board(self):
         board = board_comps.BoardComp(None)
         image = QImage(300, 300, QImage.Format_ARGB32)
