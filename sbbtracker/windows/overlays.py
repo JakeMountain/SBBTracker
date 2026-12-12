@@ -613,7 +613,8 @@ class OverlayBoardComp(BoardComp):
         super().paintEvent(event)
         painter = QPainter(self)
         try:
-            painter.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
+            # SmoothPixmapTransform as for the board itself: without it the scaled XP orbs and hearts are pixelated
+            painter.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing | QPainter.SmoothPixmapTransform)
             painter.scale(self.scale, self.scale)
             self.draw_history(painter)
         except Exception:
