@@ -71,13 +71,16 @@ These are the rules `shop_odds.py` works from. Check them again as the data grow
 3. **Every tier up to your level can be drawn; no higher tier can.** Per card, tiers 2-5 come up equally often at
    levels 2-5, so a tier's share is its number of cards over the pool's (level 5: 25.5/25.2/31.5/17.9% against
    25.3/25.3/31.6/17.7%).
-4. **Each character weighs 15 if tier 2-5 and 10 if tier 6**: the copy counts of the old shared pool (15 and 10,
-   per players in 2021), kept as weights. Level 6 measures 21.8/23.7/27.2/15.7/11.6% against 22.5/22.5/28.1/15.7/11.2%
+4. **Each character behaves as if it weighs 15 if tier 2-5 and 10 if tier 6**: the copy counts of the old shared pool
+   (15 and 10, per players in 2021). That the game still uses those counts as weights is our inference, not
+   confirmed by the developers. Level 6 measures 21.8/23.7/27.2/15.7/11.6% against 22.5/22.5/28.1/15.7/11.2%
    from the weights (chi-square 5.8, 4 df). Level 4 shows tier 4 a little high (40.7% against 38.5%, p ~ 0.05).
 5. **There is no pool any more.** Cards you already hold 1-6 copies of appear at 0.92-1.09 times the expected rate,
    where a 15-copy pool would give 0.6-0.8, and the tier-6 share doesn't fall over a game.
 6. **Shop size follows the round, not your level**: 3 characters in rounds 1-2, 4 in rounds 3-6, 5 from round 7, plus
-   a spell (2,204 of 2,206 whole shops; the wiki's Shop page says the same).
+   a spell (2,204 of 2,206 whole shops; the wiki's Shop page says the same). Not level or XP: Skip, the Time Skipper
+   (+2 XP at the start) is level 3 in round 2 with 3 characters, and level 4 in rounds 5-6 with 4 (3 games); Peter
+   Pants stays level 3 and still grows to 5.
 7. **Shops with tiers taken out keep the rest's odds.** Staff of the Old Toad and Pan's Shadow shops at level 6 are
    54/27/19% tiers 4/5/6, against 50/29/21% from plain shops with tiers 2-3 removed.
 
