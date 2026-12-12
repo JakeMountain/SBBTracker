@@ -159,6 +159,26 @@ class TestModifiers(unittest.TestCase):
         self.assertEqual(refill.trigger, 'spell:Shrivel')
         self.assertFalse(refill.normal('Spell'))
 
+    def test_a_spells_own_roll_is_the_spells(self):
+        def build(log):
+            log.shop_phase(6, 12)
+            potion = log.create('DrinkMePotion', 'Spell', 0)
+            log.recv('ActionCastSpell', f'DrinkMePotion<{potion}> --> NONE<00000000>')
+            log.recv('ActionRoll')
+            for slot in range(6):
+                log.draw('Shrivel', slot)
+            log.roll()
+            log.draw('Juliet', 0)
+            spell = log.create('Shrivel', 'Spell', 1)
+            log.recv('ActionCastSpell', f'Shrivel<{spell}> --> NONE<00000000>')
+            log.roll()  # an ordinary roll after another cast
+            log.draw('Amy', 0)
+        potion, roll, after_cast = self.refreshes(build)
+        self.assertEqual(after_cast.trigger, 'roll')
+        self.assertEqual((potion.trigger, len(potion.draws)), ('spell:DrinkMePotion', 6))
+        self.assertFalse(potion.normal('Spell'))
+        self.assertEqual(roll.trigger, 'roll')
+
     def test_goldilocks_marks_the_next_whole_shop_after_a_level_up(self):
         def build(log):
             log.shop_phase(3, 1, hero='Goldilocks')

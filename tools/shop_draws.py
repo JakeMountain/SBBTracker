@@ -47,12 +47,14 @@ SHOP_MODIFIERS = {
     "Pan'sShadow": 'characters',  # hero, from level 4: level 2 and 3 characters no longer appear
     'Goldilocks': 'characters',  # hero: the next shop after a level up is all characters of your level
     'PiedPiper': 'characters',  # hero: an extra Animal
+    'TheFates': 'characters',  # hero: a turn's first shop includes the destined character
     "Fool'sGold": 'spells',  # treasure: no spells
     'BigBookofSpells': 'spells',  # treasure: an extra spell
     'PotionMaster': 'spells',  # hero: an extra spell
     'TheSphinx': 'spells',  # hero: an extra spell at 20 Health or less
 }
-NORMAL_TRIGGERS = ('turn', 'roll')  # (a spell's refill, Drink Me Potion's all-spell shop, Masquerade Ball: not normal)
+NORMAL_TRIGGERS = ('turn', 'roll')
+SPELL_ROLLS = ('spell:DrinkMePotion',)  # spells whose cast is followed by a roll of their own  # (a spell's refill, Drink Me Potion's all-spell shop, Masquerade Ball: not normal)
 
 SCHEMA = """
 CREATE TABLE cards (
@@ -204,7 +206,8 @@ def read_games(lines: Iterable[str], cards: Dict[str, Card], source: str, queue:
         active = [name for name in treasures.values() if name in SHOP_MODIFIERS]
         hero = game.hero
         if hero in ('PiedPiper', 'PotionMaster') or (hero == "Pan'sShadow" and level >= 4) \
-                or (hero == 'Goldilocks' and leveled_up) or (hero == 'TheSphinx' and health <= 20):
+                or (hero == 'Goldilocks' and leveled_up) or (hero == 'TheSphinx' and health <= 20) \
+                or (hero == 'TheFates' and trigger == 'turn'):
             active.append(hero)
         return sorted(set(active))
 
@@ -258,6 +261,8 @@ def read_games(lines: Iterable[str], cards: Dict[str, Card], source: str, queue:
         elif not in_shop:
             continue
         elif action == 'ActionRoll':
+            if refresh is not None and not refresh.draws and refresh.trigger in SPELL_ROLLS:
+                continue  # the spell's own roll (Drink Me Potion: a shop of spells), not a plain one
             trigger = 'roll'
             new_refresh()
         elif action == 'ActionCastSpell':
