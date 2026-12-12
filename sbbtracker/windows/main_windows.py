@@ -421,7 +421,7 @@ class SBBTracker(QMainWindow):
             self, StatsFilters(default_dates, mode_filters, all_modes, get_date_range, get_mode_filter),
             lambda: stats.session_games, self.last_game_id, lambda: list(self.game_luck.values()))
         self.luck_tab.fight_activated.connect(self.open_replay_fight)
-        self.shop_tab = ShopTab()
+        self.shop_tab = ShopTab(games=self.shop_luck_games)
         self.hero_selection = HeroSelection(self)
         self.around_the_world = AroundTheWorld(self, self.player_stats)
 
@@ -783,6 +783,19 @@ class SBBTracker(QMainWindow):
         game = luck.aggregate(self.game_luck.values())
         self.overlay_state.show_luck(fight.luck, game.mean)
         self.luck_tab.live_updated()
+
+    def shop_luck_games(self):
+        """The Shop tab's games to pick from: Match History's newest 100, as (game id, title)."""
+        from sbbtracker.windows.fight_replay_window import game_title
+        try:
+            rows = self.player_stats.history().tail(100).iloc[::-1].to_dict("records")
+        except Exception:
+            return []
+        return [(str(row.get('SessionId', '')).strip(),
+                 game_title({'mode': row.get('Mode'), 'when': str(row.get('Timestamp', ''))[:16],
+                             'start': row.get('StartingHero'), 'end': row.get('EndingHero'),
+                             'place': row.get('Placement')}))
+                for row in rows if str(row.get('SessionId', '')).strip()]
 
     def last_game_id(self):
         """The newest game in the history (the Luck tab's "this game" when none is being played)."""

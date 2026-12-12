@@ -90,7 +90,10 @@ taken from the data (so it carries findings 3 and 4 without a formula; the weigh
 and how likely it was to see it that rarely or that often.
 
 The tracker's **Shop** tab shows these odds as a chart (`sbbtracker/shop_odds.py` is the model: tier sizes read from
-CardFile.txt, level 6 characters weighted 2/3). Its shop-luck panel is a placeholder for now.
+CardFile.txt, level 6 characters weighted 2/3). Its **shop luck** (`sbbtracker/shop_luck.py`) takes a game you pick
+and compares the copies the shop offered of the units on your board and bench with the model's expectation: a unit
+counts while you hold a non-golden copy, every character slot of a covered shop is a chance, and the result is a
+percentile. The log reader both use is `sbbtracker/shop_log.py` (this tool imports it from there).
 
 A write-up of the rules, checked against the wiki and community sources, is at
 https://claude.ai/artifact/RZnqNVnw6ryHTk1RSRCytt.

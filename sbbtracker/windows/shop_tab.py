@@ -1,16 +1,23 @@
 """
 The Shop tab: the shop's odds by level (sbbtracker/shop_odds.py), as a chart of tier chances for the character and
-spell slots, and (to come) your shop luck in a game: how often the shop offered copies of the units on your board and
-bench, against what the odds expect.
+spell slots, and your shop luck in a game you pick (sbbtracker/shop_luck.py): how often the shop offered copies of the
+units on your board and bench, against what the odds expect.
 
 The chart is a grid of labels rather than a table widget: qt_material's table style overrides per-cell colours, and
 the tier colours are the point of the chart.
 """
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
+import logging
+from typing import Callable, List, Optional
 
-from sbbtracker import shop_odds
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (QAbstractItemView, QFrame, QGridLayout, QHeaderView, QLabel, QScrollArea, QTableWidget,
+                               QTableWidgetItem, QVBoxLayout, QWidget)
+
+from sbbtracker import game_logs, shop_luck, shop_odds
 from sbbtracker.languages import tr
+from sbbtracker.utils.qt_utils import FitComboBox
+
+CURRENT_GAME = ""  # the picker's entry for the game in Player.log (in progress, or the last one)
 
 TIER_COLORS = {2: "#e6e8f5", 3: "#7fe36a", 4: "#5cc8ff", 5: "#f07ee8", 6: "#ffc93c"}
 MUTED = "#aab2ba"
@@ -73,9 +80,14 @@ class OddsChart(QFrame):
 
 
 class ShopTab(QWidget):
-    def __init__(self, parent=None, sizes=None):
+    def __init__(self, parent=None, sizes=None, games: Callable[[], List[tuple]] = lambda: [],
+                 load_text: Optional[Callable[[str], Optional[str]]] = None):
+        """games() lists the games to pick from, newest first, as (game id, title); load_text(game id) is the game's
+        log text (CURRENT_GAME: the newest game in Player.log), None if there is none."""
         super().__init__(parent)
         sizes = sizes or shop_odds.pool_sizes()
+        self.games = games
+        self.load_text = load_text or load_game_text
         body = QWidget()
         layout = QVBoxLayout(body)
         layout.setContentsMargins(16, 12, 16, 16)
@@ -109,15 +121,28 @@ class ShopTab(QWidget):
             "{0} XP. Measured from 15,304 shop cards in players' game logs.").format(shop_odds.XP_PER_LEVEL)))
 
         layout.addWidget(heading(tr("Shop luck"), 22))
-        self.luck = QFrame()
-        self.luck.setObjectName("shop-luck")
-        self.luck.setStyleSheet("QFrame#shop-luck { border: 1px dashed #4a525a; border-radius: 6px; }")
-        luck_layout = QVBoxLayout(self.luck)
-        luck_layout.addWidget(heading(tr("Coming soon"), 15))
-        luck_layout.addWidget(note(tr(
-            "Pick a game to see how often the shop offered copies of the units on your board and bench, against what "
-            "the odds expect: whether your pairs and triples came early, late, or about on time.")))
-        layout.addWidget(self.luck)
+        layout.addWidget(note(tr(
+            "How often the shop offered copies of the units on your board and bench, against what the odds expect: "
+            "whether your pairs and triples came early or late. A unit counts while you hold a copy that isn't golden.")))
+        self.picker = FitComboBox()
+        self.picker.currentIndexChanged.connect(self.show_luck)
+        layout.addWidget(self.picker)
+        self.summary = QLabel()
+        self.summary.setWordWrap(True)
+        self.summary.setStyleSheet("font-size: 16px;")
+        layout.addWidget(self.summary)
+        self.detail = note("")
+        layout.addWidget(self.detail)
+        self.units = QTableWidget(0, 6)
+        self.units.setHorizontalHeaderLabels([tr("Unit"), tr("Tier"), tr("Shops held"), tr("Copies offered"),
+                                              tr("Expected"), tr("Luckier than")])
+        self.units.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.units.setSelectionMode(QAbstractItemView.NoSelection)
+        self.units.verticalHeader().hide()
+        self.units.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.units.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.units.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        layout.addWidget(self.units)
         layout.addStretch()
 
         scroll = QScrollArea()
@@ -127,3 +152,67 @@ class ShopTab(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(scroll)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.refresh_games()
+
+    def refresh_games(self):
+        """List the games again (a game may have ended since), keeping the one picked."""
+        picked = self.picker.currentData()
+        games = [(CURRENT_GAME, tr("The latest game in Player.log"))] + list(self.games())
+        if [self.picker.itemData(i) for i in range(self.picker.count())] == [g for g, _ in games]:
+            return
+        self.picker.blockSignals(True)
+        self.picker.clear()
+        for game_id, title in games:
+            self.picker.addItem(title, game_id)
+        index = self.picker.findData(picked) if picked is not None else -1
+        self.picker.setCurrentIndex(index if index >= 0 else 1 if len(games) > 1 else 0)  # (default: the newest game)
+        self.picker.blockSignals(False)
+        self.show_luck()
+
+    def show_luck(self, *_):
+        game_id = self.picker.currentData()
+        luck = None
+        try:
+            text = self.load_text(game_id) if game_id is not None else None
+            luck = shop_luck.from_log_text(text) if text else None
+        except Exception:
+            logging.exception("Couldn't read the shop luck of a game")
+        self.units.setRowCount(0)
+        if luck is None or not luck.units:
+            self.summary.setText(tr("No shop data for this game.") if luck is None else
+                                 tr("You held no units the shop could offer in this game."))
+            self.detail.setText(tr("Shop luck needs the game's log: the tracker keeps it for games it saw end. Older "
+                                   "games, and games played while it wasn't running, don't have one.")
+                                if luck is None else "")
+            self.units.setFixedHeight(0)
+            return
+        copies = tr("1 copy") if luck.offered == 1 else tr("{0} copies").format(luck.offered)
+        self.summary.setText(tr("The shop offered {0} of your units, against {1:.1f} expected: luckier than {2} of "
+                                "games like it ({3}).").format(
+            copies, luck.expected, percent_whole(luck.percentile), tr(luck.verdict)))
+        left_out = ", ".join(f"{n} ({why})" for why, n in sorted(luck.skipped.items()))
+        self.detail.setText(tr("Counted {0} shops.").format(luck.shops)
+                            + (" " + tr("Left out, since the odds don't cover them: {0}.").format(left_out)
+                               if left_out else ""))
+        self.units.setRowCount(len(luck.units))
+        for row, unit in enumerate(luck.units):
+            values = [unit.name, str(unit.tier), str(unit.shops), str(unit.offered), f"{unit.expected:.1f}",
+                      percent_whole(unit.percentile)]
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(value)
+                item.setTextAlignment(Qt.AlignVCenter | (Qt.AlignLeft if column == 0 else Qt.AlignRight))
+                self.units.setItem(row, column, item)
+        self.units.resizeRowsToContents()
+        self.units.setFixedHeight(self.units.horizontalHeader().height() + 4
+                                  + sum(self.units.rowHeight(r) for r in range(self.units.rowCount())))
+
+
+def percent_whole(p: float) -> str:
+    return f"{round(100 * p)}%"
+
+
+def load_game_text(game_id: str) -> Optional[str]:
+    return game_logs.latest_game_text() if game_id == CURRENT_GAME else game_logs.find_game_log(game_id)

@@ -52,16 +52,19 @@ def weight(kind: str, tier: int) -> float:
     return WEIGHTS[kind].get(tier, 1.0)
 
 
-def tier_shares(kind: str, level: int, sizes: Optional[Dict[str, Dict[int, int]]] = None) -> Dict[int, float]:
-    """Tier -> the chance one slot of that kind is that tier, at this level (tiers above your level: 0)."""
+def tier_shares(kind: str, level: int, sizes: Optional[Dict[str, Dict[int, int]]] = None,
+                lowest_tier: int = TIERS[0]) -> Dict[int, float]:
+    """Tier -> the chance one slot of that kind is that tier, at this level (tiers above your level: 0). lowest_tier
+    takes the tiers under it out (Staff of the Old Toad, Pan's Shadow): the rest keep their odds among themselves."""
     pool = (sizes or pool_sizes())[kind]
-    weights = {tier: pool[tier] * weight(kind, tier) if tier <= level else 0.0 for tier in TIERS}
+    weights = {tier: pool[tier] * weight(kind, tier) if lowest_tier <= tier <= level else 0.0 for tier in TIERS}
     total = sum(weights.values())
     return {tier: w / total if total else 0.0 for tier, w in weights.items()}
 
 
-def card_per_slot(kind: str, tier: int, level: int, sizes: Optional[Dict[str, Dict[int, int]]] = None) -> float:
+def card_per_slot(kind: str, tier: int, level: int, sizes: Optional[Dict[str, Dict[int, int]]] = None,
+                  lowest_tier: int = TIERS[0]) -> float:
     """The chance one slot of that kind holds one particular card of this tier, at this level."""
     sizes = sizes or pool_sizes()
-    cards = sizes[kind][tier]
-    return tier_shares(kind, level, sizes)[tier] / cards if cards else 0.0
+    cards = sizes[kind].get(tier, 0)
+    return tier_shares(kind, level, sizes, lowest_tier).get(tier, 0.0) / cards if cards else 0.0
