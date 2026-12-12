@@ -1,9 +1,10 @@
 import logging
+import math
 import operator
 from functools import lru_cache
 
 from PySide6.QtCore import QPoint, QRect, QSize
-from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics, QImage, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
 from sbbtracker import paths, settings
@@ -47,6 +48,56 @@ def cached_metrics(size: int, weight) -> QFontMetrics:
     return QFontMetrics(cached_font(size, weight))
 
 
+XP_PER_LEVEL = 3
+MAX_LEVEL = 6
+# Where each of the three ring segments in xp_orb.png ends, in degrees clockwise from 12 o'clock (the gaps between
+# them are at about 0, 116 and 243)
+XP_ORB_SEGMENT_ENDS = (116, 243, 360)
+
+
+@lru_cache(maxsize=None)
+def xp_orb_pixmap(lit: int) -> QPixmap:
+    """xp_orb.png with its first `lit` ring segments green and the rest darkened, like the game's XP orb."""
+    image = QImage(asset_utils.get_asset("xp_orb.png")).convertToFormat(QImage.Format_ARGB32)
+    # Find the ring from its clearly green pixels: it isn't exactly centred in the image
+    green = [(x, y) for y in range(image.height()) for x in range(image.width())
+             if (c := image.pixelColor(x, y)).alpha() > 0 and c.green() > c.red() + 30 and c.green() > c.blue() + 80]
+    cx = sum(x for x, _ in green) / len(green)
+    cy = sum(y for _, y in green) / len(green)
+    radii = [math.hypot(x - cx, y - cy) for x, y in green]
+    inner, outer = min(radii) - 1.5, max(radii) + 2.5  # with the segments' dark olive outline
+    for y in range(image.height()):
+        for x in range(image.width()):
+            if not inner <= math.hypot(x - cx, y - cy) <= outer:
+                continue  # the silver centre and the frame stay as they are
+            angle = math.degrees(math.atan2(x - cx, cy - y)) % 360
+            if next(i for i, end in enumerate(XP_ORB_SEGMENT_ENDS) if angle < end) < lit:
+                continue
+            c = image.pixelColor(x, y)
+            if c.alpha() == 0 or c.green() < c.red() - 12:
+                continue  # the brown frame showing between the ring's edges
+            # Take the tint out in proportion to how green the pixel is, so bright green, its soft edges and the
+            # dark olive outline all end up the same neutral dark grey with no fringe
+            greenness = min(max((c.green() - c.blue() - 10) / 60, 0), 1)
+            v = int((c.red() + c.green() + c.blue()) / 3 * (1 - 0.65 * greenness))
+            image.setPixelColor(x, y, QColor(v, v, v, c.alpha()))
+    return QPixmap.fromImage(image)
+
+
+def xp_orb_state(xp) -> tuple:
+    """
+    "level.experience" (e.g. "2.1") -> (the number to show, how many ring segments to light): the orb shows the
+    level and lights a segment per point of experience, like the game's (all of them at the top level, which has
+    no more to earn).
+    """
+    level, _, experience = str(xp).partition('.')
+    try:
+        lit = XP_PER_LEVEL if int(level) >= MAX_LEVEL else min(max(int(experience), 0), XP_PER_LEVEL)
+    except ValueError:
+        lit = 0
+    return level, lit
+
+
 def draw_text(painter, location, text, font):
     path = QPainterPath()
     path.addText(QPoint(*location), font, text)
@@ -73,7 +124,6 @@ class BoardComp(QWidget):
         self.good_border = cached_pixmap(asset_utils.get_asset("good_border.png"))
         self.evil_border = cached_pixmap(asset_utils.get_asset("evil_border.png"))
         self.heart_pixmap = cached_pixmap(asset_utils.get_asset("hero_health.png"))
-        self.xp_orb_pixmap = cached_pixmap(asset_utils.get_asset("xp_orb.png"))
         self.quest_pixmap = cached_pixmap(asset_utils.get_asset("quest_scroll.png"))
         self.attack_orb_pixmap = cached_pixmap(asset_utils.get_asset("attack_orb.png"))
         self.health_orb_pixmap = cached_pixmap(asset_utils.get_asset("health_orb.png"))
@@ -169,15 +219,17 @@ class BoardComp(QWidget):
     def draw_xp(self, painter: QPainter, location=None, xp=None):
         if xp is None:
             xp = f"{self.player.level}.{self.player.experience}"
+        level, lit = xp_orb_state(xp)
+        orb = xp_orb_pixmap(lit)
         card_loc = self.get_image_location(11)
         xp_center = location if location is not None else tuple(map(operator.add, xp_loc, card_loc))
         xp_font = cached_font(35, QFont.ExtraBold)
         metrics = cached_metrics(35, QFont.ExtraBold)
         xp_text_center = tuple(map(operator.sub, xp_center,
-                                   (metrics.horizontalAdvance(xp) / 2 - self.xp_orb_pixmap.width() / 2,
-                                    -metrics.boundingRect(xp).height() / 3 - self.xp_orb_pixmap.height() / 2)))
-        painter.drawPixmap(QPoint(*xp_center), self.xp_orb_pixmap)
-        draw_text(painter, xp_text_center, str(xp), xp_font)
+                                   (metrics.horizontalAdvance(level) / 2 - orb.width() / 2,
+                                    -metrics.boundingRect(level).height() / 3 - orb.height() / 2)))
+        painter.drawPixmap(QPoint(*xp_center), orb)
+        draw_text(painter, xp_text_center, level, xp_font)
 
     def draw_health(self, painter: QPainter, location=None, health=None):
         if health is None:
