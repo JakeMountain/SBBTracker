@@ -255,14 +255,25 @@ Simulator:   matches (engine: `OnDeath.group_buff` Last Breaths play just after 
 
 ## 4. Summons and transforms
 
-### TO-031  A Trojan Donkey summons after the deaths of an effect that hurts several characters
-Rule:        When one effect hurts several characters (Falling Stars, Ring of Meteors), the Donkey's summon plays
-             after the deaths that effect causes, so a slot they freed takes it. After the one hit of an attack it
-             summons at once.
-Evidence:    one played fight ("stars -> units die -> donkey ability"); no validator
-Confidence:  likely
+### TO-031  A Trojan Donkey summons at once if there is room, else after the deaths of what hurt it
+Rule:        When a Donkey survives damage and its side has a free slot, it summons at once, even in the middle of an
+             effect that hurts several characters (Falling Stars, Ring of Meteors): the summon arrives before the
+             effect's remaining hits and deaths, and the effect, whose targets were fixed when it began, doesn't hurt
+             it. With no free slot, the summon waits until the deaths that effect caused and their Last Breaths have
+             played, then takes a slot still free, if any (a Last Breath's summon gets the freed slot first).
+             After an attack's single hit nothing on the Donkey's side has died, so on a full board it summons nothing.
+Evidence:    7 Falling Stars / meteor hits on Donkeys, all fitting, none against: with room, the summon came straight
+             after the Donkey's DealDamage, before the next one (a game of 2026-12-14, fight 4: a Baby Dragon
+             took the last slot and Princess Peep's Last Breath found room for one Sheep; shared logs 2c3b3ed0 -11,
+             e1abebad meteors); with a full board, Death and Last Breath lines (Black Cat's Cat) came first, then the
+             Donkey summons into the freed slots (shared e1abebad, two Donkeys, and the old "stars -> units die ->
+             donkey ability" report, a full board); full boards with no deaths on the Donkey's side: no summon.
+Confidence:  likely for the Donkey. Hypothesis: that "wait for the deaths when there is no room" is a general rule
+             for summons set off mid-effect. The Donkey is the only character that summons on surviving damage, so
+             nothing else tests it; other on-damage triggers (Darkwood Creeper, Angry) play at once in the same logs.
 Validator:   none
-Simulator:   matches (`Action.hits_several`; test_fallingstars_damageorder.py)
+Simulator:   matches (TrojanDonkeySummon: `Player.has_room`, else `Action.after_resolve`;
+             test_fallingstars_damageorder.py)
 
 ### TO-021  Where a summon appears
 Rule:        The slot is the first empty one in this order, by the starting slot:
