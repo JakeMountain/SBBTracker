@@ -47,3 +47,22 @@ class GhostFightsTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class GhostHeroCardTest(unittest.TestCase):
+    """The log leaves out stats of 0/0, so a ghost whose health is exactly 0 has a hero card with no stats at all
+    (2026-12-14 fight 14: a Fallen Angel at 0 health whose +2/+2 was on none of its characters, Princess Peep 2/8
+    included). It is knocked out as much as one at 0/-6."""
+
+    @staticmethod
+    def _hero(stats):
+        from sbbtracker.parsers import log_parser
+        line = f'[ActionCreateCard] FallenAngel<8b7837c0> billy-G228<x>:Hero[0] {stats} Cost:0'
+        return log_parser.Action(log_parser.process_line(line, None))
+
+    def test_a_hero_card_without_stats_is_a_player_with_no_health_left(self):
+        from sbbtracker import sim_input
+        for stats, knocked_out in (('', True), ('0/-6', True), ('0/36', False)):
+            with self.subTest(stats=stats):
+                data = sim_input.from_boards({'billy': [self._hero(stats)]})
+                self.assertEqual(bool(data['billy'].get('knocked_out')), knocked_out)
