@@ -56,6 +56,40 @@ def log_uncaught_in_thread(args):
     log_uncaught(args.exc_type, args.exc_value, args.exc_traceback, where=f" on thread {name}")
 
 
+class ConsoleToLog:
+    """Stands in for sys.stdout / sys.stderr in the installed tracker, which has no console: Python sets them to None
+    there, and a library that writes a warning to them raises instead (pygtail did, on every game launch, which left
+    the tracker deaf until Reattach). What they write goes to sbbtracker.log, capped as it may repeat without end."""
+    MAX_LINES = 200
+
+    def __init__(self, name):
+        self.name = name
+        self.lines = 0
+        self.partial = ""
+
+    def write(self, text):
+        self.partial += str(text)
+        *lines, self.partial = self.partial.split("\n")
+        for line in lines:
+            if line.strip() and self.lines < self.MAX_LINES:
+                self.lines += 1
+                logging.warning(f"[{self.name}] {line}")
+        return len(text)
+
+    def flush(self):
+        pass
+
+    def isatty(self):
+        return False
+
+
+def give_windowed_build_a_console():
+    if sys.stdout is None:
+        sys.stdout = ConsoleToLog("stdout")
+    if sys.stderr is None:
+        sys.stderr = ConsoleToLog("stderr")
+
+
 def focus_running_instance():
     """Bring an already running tracker to the front (like HDT does on a second launch)."""
     try:
@@ -146,7 +180,9 @@ def main():
     # the slow part of startup, now behind the splash
     logging.basicConfig(filename=paths.sbbtracker_folder.joinpath("sbbtracker.log"), filemode="w",
                         format='%(name)s - %(levelname)s - %(message)s', level=logging.WARNING)
-    logging.getLogger().addHandler(logging.StreamHandler())
+    if sys.stderr is not None:
+        logging.getLogger().addHandler(logging.StreamHandler())
+    give_windowed_build_a_console()
     sys.excepthook = log_uncaught
     threading.excepthook = log_uncaught_in_thread
     try:

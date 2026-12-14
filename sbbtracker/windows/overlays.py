@@ -71,6 +71,14 @@ def overlay_size_scale(game_height):
     return game_height / GAME_HEIGHT_AT_100 if game_height > 0 else 1
 
 
+def clamp_into(pos: QPoint, game_size: QSize, grab=20) -> QPoint:
+    """An overlay part's spot, kept inside a game window of `game_size` with at least `grab` pixels showing so it can
+    be dragged back. Checked against the game's size, not the overlay window's: the overlay is still hidden when the
+    game first opens, and a hidden window's widgets keep Qt's default 640x480, which used to send every part saved
+    beyond it to the top-left corner."""
+    return QPoint(max(0, min(pos.x(), game_size.width() - grab)), max(0, min(pos.y(), game_size.height() - grab)))
+
+
 def screen_to_qt(x, y, dpi):
     """
     A point in screen pixels -> Qt's coordinates. Qt keeps each monitor's top-left corner where Windows has it and
@@ -434,7 +442,7 @@ class OverlayWindow(QMainWindow):
                     pos = QPoint(*saved) * self.px_scale  # saved at GAME_HEIGHT_AT_100 (MovableWidget)
                 else:
                     pos = QPoint(int(self.sbb_rect.width() * 0.005), int(self.sbb_rect.height() * rel_y))
-                return pos if self.centralWidget().geometry().contains(pos) else QPoint(0, 0)
+                return clamp_into(pos, self.sbb_rect.size())
 
             # (the button used to sit at the top-left, over the game's roll button, and couldn't be moved)
             self.show_button.move(widget_pos(settings.show_tracker_button_position, 0.49))
