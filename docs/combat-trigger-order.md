@@ -25,14 +25,28 @@ log case yet (card text or player knowledge); *violated* = a counterexample exis
 
 ## 1. Start of brawl
 
-### TO-007  Robin Wood buffs before the Helm of the Ugly Gosling plays
-Rule:        In step 0 Robin Wood's effects play before the Helm's. Lightning Dragon's attack comes after spells,
-             treasures and Robin Wood.
+### TO-007  Robin Wood and the Helm of the Ugly Gosling play in either order, at random
+Rule:        In step 0 Robin Wood and the Helm of the Ugly Gosling are one band whose effects play in an order the
+             game picks each fight: the same player's same cards, kept from fight to fight, went either way; a
+             player's two Robins played one before their Helm and one after; and the two players' Robins and Helms
+             interleave (Robin, the opponent's Robin, Helm). The band plays after Ivory Owl, Heartwood, Lordy and King
+             Arthur and before the Round Table, Jack's Jumping Beans and the spells. Lightning Dragon's attack comes
+             after spells, treasures and Robin Wood (TO-030).
 Applies to:  start of brawl
-Evidence:    held 2/2 steps; counterexamples: none (validator, 2 log(s))
-Confidence:  likely
-Validator:   TO-007
-Simulator:   matches (`start_of_brawl.py` bands: Robin Wood 50, Helm 45; the Dragon: TO-030)
+Evidence:    held 73/73 steps; counterexamples: none (validator; shared, local and corpus logs, some fights twice)
+Confidence:  likely (the random order); confirmed (the band's place)
+Validator:   TO-007 (the band's place; the order within it can't be checked)
+Simulator:   matches (`start_of_brawl.py`: band `ROBIN_WOOD_AND_HELM` in `RANDOM_ORDER`; the fight's rng picks which
+             plays next, and fight_replay steers it to the card the log shows acting first; the Dragon: TO-030;
+             tests/interactions/test_start_of_brawl_order.py)
+
+- The order within the band: the same player's Robin and Helm went Robin first 8 times, Helm first 4 (11 fights).
+  Shared 2c3b3ed0 -16 fights 8-13: one golden Robin and one Helm kept all along played R H R R H R, whatever Robin's
+  slot or who attacked first; -12 fight 11: Robin, Helm, Robin; game.log of 2026-12-14 round 13 (Pup, Heartwood):
+  Helm, Robin. Not decided by the order the cards were bought, the slot, the side that attacks first or the cards' log
+  uids. Different players' Robin and Helm: Helm first 8, Robin first 1. Hypothesis: the game sorts its start effects
+  by band with an unstable sort, so the order within a band is scrambled rather than uniformly random; the simulator
+  picks uniformly.
 
 ### TO-020  Other start-of-brawl effects
 Rule:        Wand of Weirding casts a spell twice, three times with a Mimic. Forking Rod does the same for a spell
@@ -57,8 +71,9 @@ Confidence:  likely (Ring of Meteors with a Dragon: hypothesis)
 Validator:   none (to do: a start-of-brawl Dragon's ATTACK_EXTRA follows every other step-0 effect)
 Simulator:   matches (the `OnStartAttack` phase; test_start_of_brawl_order.py)
 
-Every other order between two bands (Heartwood Elder, Ashwood Elm, Round Table, Poison Apple, Ring of Meteors; Storm
-King's snapshot first; the setup bands) is *hypothesis*: the simulator's original authors' order.
+Heartwood Elder before Robin Wood and the Helm, and both before the Round Table: every logged fight (TO-007). Every
+other order between two bands (Ashwood Elm, Poison Apple, Ring of Meteors; Storm King's snapshot first; the setup
+bands) is *hypothesis*: the simulator's original authors' order.
 Several Dragons: the first player's, then the highest slot first; one fight shows Me then the opponent (hypothesis).
 
 ### TO-033  Who attacks first
@@ -375,7 +390,8 @@ Simulator:   matches. The input's `knocked_out: True` (set by sim_input.py from 
 ## 5. Buffs and auras
 
 ### TO-038  How many times a Support applies: once, plus each source's extras, added
-Rule:        A support's bonus is the difference the supporter makes: its stats (with Pup the Magic Dragon's +2/+1),
+Rule:        A support's bonus is the difference the supporter makes: its stats (with Pup the Magic Dragon's +2/+1;
+             not on a Heartwood's permanent start-of-brawl stats, see below),
              the abilities it grants (Riverwish Mermaid's Slay) and the extra triggers it gives (Baba Yaga). It
              applies to a character 1 + (Evil Eye: 1; with a Mimic, 2) + (Empress Pea: 1; golden, 2) times. The
              extras add, they don't multiply. Each application gives the stats once, one copy of each granted
@@ -403,9 +419,14 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
              (`Support._event_count`). tests/test_supports_and_slay.py.
 
 - **What a support gives:** TO-038.
-- Heartwood Elder ("Treant Support: +2/+2 permanently") is a support by its keyword: back row only, and Banner of
-  Command, Evil Eye, Empress Pea and Pup the Magic Dragon act on it. It's given once as the brawl starts and kept when the
-  supporter leaves (`Support(permanent=True)`). Hypothesis: card text only, no log.
+- Heartwood Elder ("Treant Support: +2/+2 permanently") is a support by its keyword: back row only (slot 6 gave
+  slots 2 and 3), Banner of Command acts on it. It's given once as the brawl starts and kept when the supporter leaves
+  (`Support(permanent=True)`): about 45 logged buffs, +2/+2 regular and +4/+4 golden every time. **Pup's +2/+1 is not
+  added to it**: under Pup the Magic Dragon a regular Heartwood gave two Soltaks +2/+2 (game.log of 2026-12-14, round
+  13; the simulator's +4/+3 diverged). Pup's bonus belongs to what a Support lends while it stands behind
+  (`Hero.support_bonus`). Whether Pup also makes a Heartwood lend +2/+1 while it stands behind (taken back when it
+  dies), and whether Evil Eye and Empress Pea multiply its buff (the simulator: they do): hypothesis, no log has had
+  them together.
 - **Conditional auras.** An aura that depends on the character (Slay: Cloak of the Assassin; a tribe) applies exactly
   while the character qualifies. When a character gains or loses an ability or a tribe in place, its player re-checks
   every conditional aura for it at the end of a spawn, of a character leaving the board, and of setup
@@ -523,7 +544,9 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
 Rule:        Ties in both Attack and cost are random. Used by Helm of the Ugly Gosling and Robin Wood
              (`utils.stat_extreme_characters`).
 Evidence:    Helm chose Baby Root (cost 2) over Soltak Ancient (4) and Rotten Appletree (5), all at 0 Attack; Robin
-             Wood debuffed a cost-6 Jormungand over a cost-2 Frog Prince at 20 Attack (2026-12-07 fight 9).
+             Wood debuffed a cost-6 Jormungand over a cost-2 Frog Prince at 20 Attack (2026-12-07 fight 9). By
+             Attack, not Health: Robin's buff went to the lowest Attack in 109 of 109 logged buffs (65 of them not
+             the lowest Health), the Helm's in 51 of 51, Robin's debuff to the highest Attack in 98 of 98.
 Confidence:  likely
 Validator:   none
 Simulator:   matches

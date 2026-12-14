@@ -105,6 +105,7 @@ class Beat:
     stats: dict = field(default_factory=dict)  # at the end of the beat
     events: list = field(default_factory=list)  # (simulator only) as Step.events
     actor: object = field(default=None, repr=False, compare=False)  # (while reading) who acts, to merge its effects
+    player: str = field(default='', repr=False, compare=False)  # (the log) the player of what acted
 
 
 def _changed(beat: Beat, before: dict) -> bool:
@@ -223,7 +224,9 @@ class _FightReader:
         if last.kind == 'effect' and last.actor == actor:
             return
         self._close_beat()
-        self.steps[-1].beats.append(Beat('effect', source_id, word, line=line_no, actor=actor))
+        card = self.cards.get(actor) if isinstance(actor, str) else None
+        self.steps[-1].beats.append(Beat('effect', source_id, word, line=line_no, actor=actor,
+                                         player=card.player if card else ''))
 
     def _hint(self, key, source_id):
         if key is not None:
@@ -583,6 +586,8 @@ class ScriptedRandom(random.Random):
             if step and step.attack[0]:
                 return next((p for p in seq if p.id == step.attack[0][0]), None)
             return None
+        if module == 'sbbbattlesim.events' and function == '_pick_at_random':
+            return self._next_to_act(seq)  # which of a band's effects plays next, where the game picks at random
         if module == 'sbbbattlesim.combat' and function == 'attack':
             step = self._log_step(1)
             if step and step.attack and step.attack[1]:
@@ -598,6 +603,22 @@ class ScriptedRandom(random.Random):
                 found = step and self._from_hints(step, seq, first, caller_id if own else None)
                 if found is not None:
                     return found
+        return None
+
+    def _next_to_act(self, events):
+        """Of the simulator's events (an OnStart band the game plays in a random order), the one whose card acts first
+        in the log's step, among the effects not yet matched: by card id and player."""
+        step = self._log_step()
+        if step is None:
+            return None
+        for i, beat in enumerate(step.beats):
+            if beat.kind != 'effect' or self.used[(step.index, 'actor', beat.actor)]:
+                continue
+            for event in events:
+                source = event.source
+                if sim_card_id(source.id) == sim_card_id(beat.source) and source.player.id == beat.player:
+                    self.used[(step.index, 'actor', beat.actor)] += 1  # (all of the card's effects in the step)
+                    return event
         return None
 
     def _from_hints(self, step, seq, first, source_id):
