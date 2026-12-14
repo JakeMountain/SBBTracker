@@ -82,7 +82,7 @@ A game where every opponent is a bot is a practice game. Ranked lobbies can have
 
 A **card reference** is `Name<uid>`. Name is the card's English name with spaces removed (`Hermes'Sandals`,
 `Skip,theTimeSkipper`), and the uid is 8 hex characters, unique within the game. A card keeps its uid while it
-moves between zones, but the fight copies of cards get new uids. The name is the **only link** between the log and
+moves between zones, but the fight copies of characters get new uids each fight (a treasure keeps its own). The name is the **only link** between the log and
 the card database, art and simulator (see section 3).
 
 A **card line** (`ActionCreateCard` / `ActionUpdateCard`):

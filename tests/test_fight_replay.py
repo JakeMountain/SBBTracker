@@ -388,5 +388,39 @@ class ScriptedRandomTest(unittest.TestCase):
         self.assertEqual(a.unsteered, 5)
 
 
+    def test_a_band_the_game_plays_in_a_random_order_follows_the_log(self):
+        """Robin Wood and the Helm of the Ugly Gosling play in either order (TO-007): the simulator's pick of the next
+        one is steered to the card the log shows acting first, of the right player, each card once."""
+        from types import SimpleNamespace as NS
+        from sbbbattlesim.events import _pick_at_random
+
+        def effect(source, uid, player):
+            return fr.Beat('effect', source, actor=uid, player=player)
+        log = fr.Step(0, beats=[fr.Beat('start'), effect('SBB_TREASURE_HELMOFTHEUGLYGOSLING', 'h1', 'Me'),
+                                effect('SBB_CHARACTER_ROBINWOOD', 'r2', 'Them'),
+                                effect('SBB_CHARACTER_ROBINWOOD', 'r1', 'Me')])
+        rng = fr.ScriptedRandom([log], fr._Recorder([]))
+        me, them = NS(id='Me', rng=rng), NS(id='Them', rng=rng)
+
+        class Event:  # (hashable, as the simulator's are)
+            priority = 50
+
+            def __init__(self, card_id, player):
+                self.manager, self.source = player, NS(id=card_id, player=player)
+
+            def active(self):
+                return True
+        event = Event
+        robin, helm, their_robin = (event('SBB_CHARACTER_ROBINWOOD', me), event('SBB_TREASURE_HELMOFTHEUGLYGOSLING', me),
+                                    event('SBB_CHARACTER_ROBINWOOD', them))
+        order, left = [], [robin, helm, their_robin]
+        while len(left) > 1:
+            chosen, left = _pick_at_random(left[0], left[1:], set())
+            order.append(chosen)  # (left: the events still to play)
+        order += left
+        self.assertEqual(order, [helm, their_robin, robin])
+        self.assertEqual((rng.steered, rng.unsteered), (2, 0))
+
+
 if __name__ == '__main__':
     unittest.main()
