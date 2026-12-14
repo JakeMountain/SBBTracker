@@ -157,6 +157,18 @@ class GameRestartTest(FollowTestCase):
         self.assertEqual(second.games(), ["bbbb", "bbbb-1"])
 
 
+class GameRestartWithoutConsoleTest(GameRestartTest):
+    """The same, as the installed tracker runs: a windowed program has no console, so sys.stderr is None. pygtail
+    writes a warning there when it finds a new log, and that raised on every pass: the tracker stopped following
+    the game after each game launch until Reattach (which deletes the offset file) was pressed."""
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.multiple("sys", stderr=None, stdout=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+
 class ReattachTest(FollowTestCase):
     def test_reattaching_keeps_each_games_id(self):
         """Reattach deletes the offset file so the log is read again. The games must get the ids they had the

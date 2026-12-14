@@ -616,11 +616,15 @@ class SBBPygtail(Pygtail):
     def __init__(self, *args, **kwargs):
         self._written_offset = None  # (set first: the base class may rewrite the offset file while it initializes)
         self.unsaved_offset = None  # where the log was read up to, when that couldn't be written to the offset file
+        # A new or shrunken log is run()'s to handle (log_was_replaced): pygtail's own handling only guesses at a
+        # rotated file and writes a warning to sys.stderr, which is None in the installed (windowed) tracker. That
+        # raised here on every pass after each game launch, until Reattach.
+        kwargs["copytruncate"] = False
         super().__init__(*args, **kwargs)
         self._written_offset = self.offset
 
-    def _check_rotated_filename_candidates(self):
-        return self.filename
+    def _determine_rotated_logfile(self):
+        return None  # the game doesn't keep the old log under a name pygtail could follow to its end
 
     def update_offset_file(self):
         # pygtail rewrites the offset file every time it reaches the end of the log, even when nothing was read
