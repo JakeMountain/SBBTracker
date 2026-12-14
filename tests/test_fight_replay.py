@@ -348,6 +348,28 @@ class WhatTheFightShowedTest(unittest.TestCase):
         self.assertEqual([(c['id'], c['golden'], c['attack'], c['health']) for c in swallowed],
                          [('SBB_CHARACTER_WICKEDWITCHOFTHEWEST', True, 208, 52)])
 
+    def test_what_a_croc_was_seen_to_hold_comes_out_with_those_stats_and_the_sides_auras_on_top(self):
+        # What came out of a Croc is logged before the side's auras are lent to it (CreateCard 20/20, then 21/20
+        # with Corrupted Heartwood's +1 Attack: game.log 2026-12-14, round 14). Those stats are its own: the Croc
+        # must not take the auras away from them first, so it comes out the same again.
+        from sbbbattlesim import fight as sim_fight
+        from sbbbattlesim.player import Player
+
+        step = fr.Step(0, swallowed=[('Them', 'SBB_CHARACTER_THREEBIGPIGS', True, 20, 20)])
+        fight = fr.LoggedFight('x', 0, 1, 'Me', {}, [step])
+        croc = {'id': fr.CAPTAIN_CROC, 'attack': 11, 'health': 1, 'golden': False, 'position': 1,
+                'tribes': ['evil', 'animal'], 'cost': 6}
+        striker = {'id': 'SBB_CHARACTER_BABYROOT', 'attack': 50, 'health': 50, 'golden': False, 'position': 1,
+                   'tribes': ['good', 'treant'], 'cost': 1}
+        data = {'Me': {'hero': '', 'treasures': ["SBB_TREASURE_HERMES'BOOTS"], 'hand': [], 'characters': [striker]},
+                'Them': {'hero': '', 'treasures': ['SBB_TREASURE_CORRUPTEDHEARTWOOD'], 'hand': [],
+                         'characters': [croc]}}
+        data = fr.with_what_the_fight_showed(fight, data)
+        me, them = (Player(id=player, raw=True, **board) for player, board in data.items())
+        sim_fight(me, them, limit=1)
+        pigs = them.characters[1]
+        self.assertEqual((pigs.id, pigs.attack, pigs.health), ('SBB_CHARACTER_THREEBIGPIGS', 21, 20))
+
     def test_a_dear_spell_cast_twice_marks_forking_rod(self):
         twice = fr.Step(0, casts=[(None, 'SBB_SPELL_PIGOMORPH', 'Me')] * 2)
         rod = ['SBB_TREASURE_COMPACTMIRROR']

@@ -807,9 +807,12 @@ def with_what_the_fight_showed(fight: LoggedFight, data: dict) -> dict:
         crocs = [char for char in board['characters'] if char['id'] == CAPTAIN_CROC and 'swallowed' not in char]
         if swallowed and crocs:
             # What a Croc swallowed is never logged, only what its Last Breath summoned. (With several Crocs on a
-            # side, all of it goes to the first one.)
+            # side, all of it goes to the first one.) Its stats as it came out (its CreateCard, before the side's
+            # auras are lent to it) are its own: the Croc must not take auras away from them (log_parser.Crocs._own
+            # marks them the same way for later fights).
             crocs[0]['swallowed'] = [{'id': card_id_, 'attack': attack, 'health': health, 'golden': golden,
-                                      'cost': 0, 'tribes': card_tribes(card_id_), 'quest_counter': 0}
+                                      'cost': 0, 'tribes': card_tribes(card_id_), 'quest_counter': 0,
+                                      'own_stats': True}
                                      for card_id_, golden, attack, health in swallowed]
         treasures = board['treasures']
         if 'SBB_TREASURE_COMPACTMIRROR' in treasures:
