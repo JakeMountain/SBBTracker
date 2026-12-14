@@ -483,9 +483,20 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
   after it died or was transformed, not while it waits in the hand, not if its summon found no room. Likely (played
   fights, SBBBattleSim 89f75c0). Something a character sets up for after it has gone (Romeo's Last Breath waiting for
   Juliet) is registered with `board_only=False`; every character registering on its player must say which.
-- **Quests.** All four brawl quests (Brave Princess, Nutcracker, Cinder-Ella, Lancelot) skip progress when golden,
-  although the golden card text is the same: hypothesis, unverified. A completed quest stops counting. Lancelot
-  progresses at most once per brawl. Hercules' quest ("I deal 100 damage") isn't implemented.
+- **Quests.** A quest is the card's `Counter:`, not the card: a character has one while the log shows a counter above
+  0 (`Character.quest_active`). A golden made by tripling carries none (no `Counter:` on 150 golden Brave Princess,
+  97 Cinder-Ella, 215 Lancelot, 63 Nutcracker lines in our logs), so it progresses nothing; a golden offered in the
+  shop still has one (`Flags:+G Counter:3` on a Brave Princess, `Counter:4` on Nutcrackers, Hercules `Counter:100`)
+  and progresses it (likely: no fight of one logged). A completed quest stops counting. Lancelot progresses at most
+  once per brawl. Hercules' quest ("I deal 100 damage") isn't implemented.
+  The quest is only the progress: the card's own ability works with or without one. Brave Princess ("Quest: I
+  **Slay** 3 enemies") is a Slay character golden or not: her kill plays `FX_GENERIC_SLAY_ROYAL` (the Slay effect of
+  a Royal, as Ogre Princess's and Lancelot's do) and Bad Moon gives her +1/+2 per trigger. Confirmed: a golden Brave
+  Princess under Celestial Tiger got four +1/+2 on a kill with Riverwish's Slay too (2026-12-14 game.log fights 23
+  and 24), and an opponent's golden one got one +1/+2 from Bad Moon (shared cc1c4146 s59c1807d fight 7). The
+  simulator used to take "golden" for "no quest" and dropped her Slay with it (so Bad Moon, Cloak of the Assassin
+  and Baba Yaga missed her). Whether a regular Brave Princess keeps Slay after completing her quest: hypothesis
+  (the simulator says yes).
 
 - **What a fight reveals of an opponent's hand.** The log never shows an opponent's hand; a fight shows a Time Flies
   when it comes out, with the stats it had in the hand (it may have been buffed in the shop). The first card the
