@@ -436,7 +436,14 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
 - **What a copy takes along** (`Character.own_stats`). Southern Siren's copy: the character without what its own side
   lent it (aura and support stats, and the tribes auras changed, recorded by `Action.tribe_shift`); it then gets its
   new side's auras. An opponent's Sheep, 8/8 under Crown of Atlas, was copied as 7/7; an aura that changes no tribe
-  (Trophy Hunter's) takes none away. Polywoggle: the stats it gained itself, and the new card's tribes (a 4/4 under
+  (Trophy Hunter's) takes none away. A hero's aura is lent the same way: a golden Cupid logged 7/31 under Big Bad
+  Wolf's +5/+5 and its side's Sword of Fire and Ice (+6 Health) was copied with 20 Health (game.log 2026-12-14 fight
+  11). Damage is not copied, and Shrivel's -12 Health is damage-like (below), so that Cupid, Shrivelled to 0/19, kept
+  the -12 Attack and not the Health. Own stats below zero stay below zero, shown as 0 Attack and 1 Health, and the
+  new side's bonuses add to them: the Cupid, own Attack -10, was still 0 Attack after +9; a golden Medusa, own Health
+  1 - 3 = -2, came out 19/1 and then 19/4 under +6 Health (shared game, round 16). Confirmed, two cases (each fight
+  replays clean with it, and diverged without). Hypothesis: a copy still below 1 Health after its new side's bonuses
+  is a 1 Health character (no log). Polywoggle: the stats it gained itself, and the new card's tribes (a 4/4 under
   Cloak of the Assassin became a 4/8 Riverwish Mermaid). Mirror Mirror: a new 1/1 of the same card with its own
   tribes, and its player's "everywhere" bonus for them (below). Reduplicator and Phoenix Feather: `Character.copy()`, which keeps what the board lends (a Tweedle Dum keeps
   the stats Tweedle Dee gave it). Tweedle Dee's Dum and Romeo's Juliet: the character's current stats, lent ones
@@ -541,8 +548,14 @@ Simulator:   matches
   it the same way; a later heal or a lost support/aura bonus (`_lose_max_health`) would tell. One log hints at it: a
   Southern Siren's copy of a golden Medusa that an Appletree had left 25/1, with +3 Health lent by her side's Easter
   Egg, came out 19/1 and then 19/4 under its new side's Sword of Fire and Ice (+6 Health): its own Health was 1 - 3 =
-  -2, shown as 1 until the Sword's +6. The simulator floors the copy at 1 before the new side's auras and gives 19/7
-  (Southern Siren's slay, `max(health, 1)`): open, one case (shared game, round 16).
+  -2, shown as 1 until the Sword's +6. So the Appletree's reduction is to max Health, carried by a copy (its update
+  line has no damage bracket, though an `ActionDealDamage` comes with it); the simulator no longer floors a copy's
+  own stats (see "What a copy takes along"). Shared game, round 16, now replays past it.
+- Shrivel ("-12/-12 this brawl"): -12 Attack, and -12 taken off *current* Health. Every Shrivel in the logs (40-odd)
+  shows the Health as damage taken, `0/19(-12)`, with no `ActionDealDamage` line. So max Health stays (a heal gives it
+  back, a copy doesn't take it, Tweedle Dee's Last Breath reads the max). Confirmed by the copy case above (game.log
+  2026-12-14 fight 11). Hypothesis: no damage is dealt, so nothing that answers damage sees it (no log has had one).
+  Code: `SBB_SPELL_ENFEEBLEMENT`.
 - The Great Pumpkin's picks: see section 4.
 - Everything else the replay can't match to the log is listed per fight as "left to chance".
 

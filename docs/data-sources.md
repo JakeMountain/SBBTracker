@@ -96,7 +96,8 @@ BravePrincess<779bfea4> BlackSoap5<x>:Char[0] 20/0(-10) Subtypes:Good,Royal,Mons
 - **Zone and slot:** `Shop`, `Hand`, `Char` (board slots 0-6: 0-3 front, 4-6 back), `Treasure` (0-2), `Spell`, `Hero`,
   and `NONE`.
 - **Stats:** attack/health. During a fight, health can carry the damage taken, as in `20/0(-10)`: the health
-  shown is what's left, and the bracket the damage taken so far. The log parser can't read that, but it only
+  shown is what's left, and the bracket the damage taken so far. Shrivel's -12 Health is counted there too
+  (`0/19(-12)`, with no `ActionDealDamage`): the game takes it off current Health, not max. The log parser can't read that, but it only
   happens in mid-fight updates, which the tracker ignores. The fight replay reads it (see below).
 - **`Cost:`** is the card's cost.
 - **`Subtypes:`** (tribes) appear **only when they differ from the card's printed tribes**, for example a unit made
