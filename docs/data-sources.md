@@ -145,7 +145,9 @@ boards. In the 87 fights of the 0.74.16 logs checked, the cards always came as: 
 `BrawlComplete` (2, both boards empty). Nothing else ever came between the cards.
 
 The opponent's hero card shows their health as its stats (`CelestialTiger<..> Name<x>:Hero[0] 0/8`). An opponent
-already knocked out of the game, a ghost, shows 0 or less (`0/-6`): the simulator's input then says
+already knocked out of the game, a ghost, shows 0 or less (`0/-6`), or at exactly 0 no stats at all (the log
+leaves out stats of 0/0, as on spells and treasures: `FallenAngel<..> Name<x>:Hero[0]  Cost:0`; `log_parser`
+reads that as 0/0). The simulator's input then says
 `knocked_out: True`, and the ghost fights without its hero's ability (combat-trigger-order.md TO-037).
 
 Since 4.22 the rule is an allowlist (`log_parser.BOARD_END_EVENTS`):

@@ -354,7 +354,8 @@ Rule:        A player knocked out of the game (health 0 or less) still fights, a
              treasures, but not its hero's ability. A ghost Celestial Tiger doubles none of its treasures; they each
              act once. Its treasures are otherwise unchanged (they all still act; a Mimic still doubles the others:
              hypothesis, no ghost with a Mimic seen). The log shows a ghost by its hero's health at the start of
-             the brawl (`CreateCard <Hero> ...:Hero[0] 0/-6`).
+             the brawl (`CreateCard <Hero> ...:Hero[0] 0/-6`; at exactly 0 the card has no stats at all, as the
+             log leaves out 0/0: `...:Hero[0]  Cost:0`).
 Evidence:    Sphinx game of 2026-12-10, one opponent with Celestial Tiger (corpus 2026-12-10):
              - fight 7 (round 8), alive at 8 health, Monster Manual: a Wretched Mummy that attacked for 9 died and
                its Last Breath dealt 13, i.e. +4 Attack (the Tiger doubles Monster Manual's +2).
@@ -362,11 +363,18 @@ Evidence:    Sphinx game of 2026-12-10, one opponent with Celestial Tiger (corpu
                a Mummy that attacked for 17 dealt 19 (+2), a golden one at 48 dealt 100 (2 x 50, +2); Eye of Ares
                gave +5 Attack, not +10, to both sides: the Medusa's Statue went 0/6 -> 5/6, and the ghost's own
                Rotten Appletree (0/18) and Queen of Hearts (1/1) started 5/18 and 6/1.
+             Fallen Angel (game of 2026-12-14, same opponent): fight 10 (round 11), alive with 4 Evil and 3 Good,
+             +2/+2 on everything, mid-fight summons included (a Papa Bear 8/8 -> 10/16 with Sword of Fire and
+             Ice's +6 Health). Fight 14 (round 15), at 0 health (hero card with no stats), 3 Evil and 3 Good: no
+             +2/+2 anywhere. Princess Peep started 2/8 (1/1, +6 Health, +1/+1), Echowood 8/2, and the Papa Bear
+             came out 20/32 = (8 + Bearstine's 2) x 2 / (8 + 2 + 6) x 2, its Mama 28/40 = (12 + 2) x 2 / (12 + 2
+             + 6) x 2. The tracker had missed this ghost (no stats read as unknown health), and the simulator
+             added the +2/+2 before Bearstine's doubling: 24/36.
              Celestial Tiger alive on your own side doubles (corpus 2026-12-07 #19-21, 2026-12-09-b #19-22 diverge
              without it: Power Orb, Noble Steed, Spinning Wheel, Fountain of Youth). The only ghost fight in every
              log at hand is fight 14, so the rule for other heroes (Mihri's aura, Sad Dracula attacking first,
              Gandalf's supports, ...) is an extension of it: *hypothesis*.
-Confidence:  confirmed for Celestial Tiger; hypothesis for every other hero
+Confidence:  confirmed for Celestial Tiger and Fallen Angel; hypothesis for every other hero
 Validator:   none (fight_replay: 2026-12-10 fight 14 is clean only with it)
 Simulator:   matches. The input's `knocked_out: True` (set by sim_input.py from the hero's health) gives the player
              the plain hero (`Player.knocked_out`): no aura, no doubling, no "attack first", no Gandalf. The hero
@@ -449,7 +457,19 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
   characters in the corpus. Confirmed. Code: `Action._lose_max_health`, `Action(takes_back=...)`.
 - Bearstine doubles a summoned Animal's stats with the board's auras already on it: a golden Time Flies (4/4 in the
   hand) came out 18/12 under Three of Swords (+3 Attack) and Bearstine's own +2/+2: (4+3+2) x 2 / (4+2) x 2.
-  Player.log 2026-12-09 fight 28.
+  Player.log 2026-12-09 fight 28. And an 8/8 Papa Bear in the front row 20/32 = (8+2) x 2 / (8+2+6) x 2, with
+  Sword of Fire and Ice's +6 Health (2026-12-14 fight 14, TO-037).
+- **What a golden character summons.** A golden summoner's token is not golden unless its text says "Upgraded".
+  The game summons the card data's Regular card with golden stats (`SBB_CHARACTER_<X>_GOLDEN`: Sheep, Cat, Evil
+  Sheep, Big Pig, Papa Bear, Mama Bear): golden numbers, but not Upgraded, so The Fates' "+3/+3 to Upgraded
+  characters" misses it. No summoned Papa or Mama Bear has `Flags:+G` in any log (53 Papas, 10 of them the 8/8
+  from a golden Baby Bear; 47 Mamas, 9 of them 12/12); a golden Black Cat's Cats neither. The 8/8 Papa from a
+  golden Baby Bear summons the 12/12 Mama, and so does a Southern Siren's copy of it (the copy is the same card):
+  2026-12-14 fight 10, where that copy arrived 14/16 = 8/8 + golden Mad Mim's +6 + golden Lady of the Lake's +8,
+  without The Fates. The Great Pumpkin, Wombats in Disguise and Polywoggle say "Upgraded": theirs are golden (card
+  text; no golden one's summon in the logs yet). Romeo's Juliet and Siren's copies keep the golden flag of the
+  character they bring back. Confirmed for the Bears (log flags), card data for the rest. Simulator:
+  SBB_CHARACTER_PAPABEAR_GOLDEN / MAMABEAR_GOLDEN; tests/interactions/test_golden_summons.py.
 - **What a bonus is** (`OnBuff.bonuses`), for Dubly ("Double bonuses to my Attack and Health", Triply: triple), Burn
   Beard ("Bonuses to my Attack also add to my Health", golden: double) and Echowood. A gain is a bonus, whatever its
   duration (Support, aura, "this brawl", permanent: Angry's this-brawl +2/+2 made a Triply +6/+6). A bonus ending
