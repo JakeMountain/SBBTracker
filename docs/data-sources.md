@@ -137,7 +137,7 @@ Counts are from one 5-game, 25 MB log.
 | `ActionUpdateTurnTimer` | | `Enabled:True Sec:36 TimeStamp:…` | Re-arms player updates |
 | `ActionModifyXP`, `ActionModifyLevel`, `ActionModifyNextLevelXP` | | Per-player XP and level changes | Ignored. The player blocks carry the totals |
 | `ActionPresentDiscover` | | Treasure or card choices, shown as `UNKNOWN<uid>` | Ignored. They are hidden in the log |
-| `ActionPlayFX` | | `FX_NAME Source<uid> --> Target<uid>[,Target<uid>…]`: an effect's animation, from the card that did it | Fight replay; `FX_TRIPLECARDS_START` (the three uids merged), `FX_GENERIC_LASTBREATH` and `FX_UNIQUE_CAPTAINCROC_SUMMON` for Captain Croc |
+| `ActionPlayFX` | | `FX_NAME Source<uid> --> Target<uid>[,Target<uid>…]`: an effect's animation, from the card that did it | Fight replay; `FX_TRIPLECARDS_START` (the three uids merged), `FX_GENERIC_LASTBREATH` and `FX_UNIQUE_CAPTAINCROC_SUMMON` for Captain Croc. Not every Last Breath plays `FX_GENERIC_LASTBREATH`: Wretched Mummy's is `FX_UNIQUE_WRETCHEDMUMMY` (on itself, then the projectile to its target), so finding Last Breaths by FX name misses some |
 | `ActionRoll`, `ActionUpdateLocked`, `ActionPlayVO`, `ActionEmote`, `ActionUpdateEmotes`, `ActionShopkeeperText` | | Cosmetic | Not read |
 
 **How a fight board is gathered:** after `ActionEnterBrawlPhase`, every `ActionCreateCard` is added to one of the two

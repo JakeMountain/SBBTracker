@@ -91,8 +91,8 @@ When you know what's wrong, decide what level it is at:
 
 An engine-level example: Good Boy's Last Breath reaching a Time Flies that his own death brought out of the hand was
 first fixed by changing Good Boy's priority whenever a Time Flies was in hand. That's really a death-ordering rule:
-a hand summon arrives after Last Breaths that summon and before Last Breaths that give to a group (TO-022). It now
-lives in `die_together`, where every Last Breath of that kind follows it.
+a hand summon arrives after Last Breaths that summon and before every other Last Breath (TO-022). It now
+lives in `die_together`, where every Last Breath of that kind follows it, on both sides.
 
 Most bugs that look like card bugs are mechanic bugs. Warning signs that you are about to patch a mechanic bug as if
 it were a card bug:
