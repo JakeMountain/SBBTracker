@@ -1166,12 +1166,7 @@
   "file": "shared-burn-beard.log.gz",
   "index": 13,
   "round": 14,
-  "status": "diverged",
-  "step": 3,
-  "aspect": "stats",
-  "cards": [
-   "Three Big Pigs"
-  ]
+  "status": "clean"
  },
  "shared-burn-beard.log.gz#14": {
   "file": "shared-burn-beard.log.gz",

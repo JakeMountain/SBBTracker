@@ -144,6 +144,15 @@ Simulator:   matches (SBBBattleSim#9)
 A Court Wizard's bonus attack is made from the slot the Wizard holds when it plays (it may have been brought back
 into another slot meanwhile).
 
+A bonus attack goes at the bonus attacker's enemy, whoever made the attack that set it off. When Cupid turns a
+character on its own side and that kills a Royal, the Wizard still attacks the other player: game.log 2026-12-14,
+round 14 (a Great Pumpkin, redirected by the opponent's Cupid, killed our Princess Peep; the Wizard then hit the
+opponent's Captain Croc). Every bonus attack in the logs (39 in the corpus, about 85 in other logs) targets the other
+player. The simulator had sent it back at whoever attacked, which was the Wizard's own side here; it now uses the
+Wizard's opponent (SBBBattleSim `combat.attack`). "One of your Royals" reads the tribes the character has then: with
+The World Tree ("Your characters count as all types") any character is a Royal, and the same fight's Wizard made a
+bonus attack for a Statue, a Wizard's Familiar and a Nian that were attacked and killed.
+
 ### TO-006  Slay plays after the death of the slain character
 Rule:        A `SLAY` / `SLAY_ROYAL` effect comes after a `Death` in the same step.
 Evidence:    held 205/205 steps; counterexamples: none (validator, 6 log(s))
@@ -342,7 +351,9 @@ Simulator:   matches (`CaptainCrocLastBreath`, `Character.own_aura_stats`; tests
              auras give it then (standing in for those at the swallow) and its own aura at the swallow
              (`spells_cast` then), for what a Croc inside holds too (it arrives after setup). The tracker follows
              your own Crocs from the cast, on the board and in the hand (`log_parser.Crocs`), and learns any Croc
-             from what came out of it (`own_stats`: already its own). Your spell count is the log's `CastSpell`
+             from what came out of it (`own_stats`: already its own; the fight replay marks them too, since
+             2026-12-14: without it a golden Three Big Pigs seen at 20/20 came out 18/18, the Croc having taken
+             away Corrupted Heartwood's and a dead Bearstine's auras from stats that never had them). Your spell count is the log's `CastSpell`
              lines, always given (2026-12-10: four Scions out of Crocs counted 56, 59, 75 and 94, each exactly the
              lines); the simulator uses a given count as it is. Without one (an opponent) it reads the board's
              Scions as an upper bound: their stats include what they gained themselves, so a golden Scion with +5
