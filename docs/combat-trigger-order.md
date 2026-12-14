@@ -163,7 +163,7 @@ Characters that die at the same moment (both fighters of an attack, the targets 
 4. The dead characters' Last Breaths (TO-001), each followed by what it summons (TO-003).
 
 Also, from SBBBattleSim#12 (143 death steps in the saved logs; no validator for these): Phoenix Feather, Charon and
-Coin of Charon come first; Mordred and Time Flies come after the Last Breaths (except those that give to a group, TO-022); at equal priority watchers come before
+Coin of Charon come first; Mordred comes after the Last Breaths, and Time Flies after those that summon but before the rest (TO-022); at equal priority watchers come before
 Last Breaths; a dead character keeps the stats it died with. Last Breath order between characters: the first
 player's characters go first, and within one side the highest slot goes first. Both are *likely*: see below.
 
@@ -228,22 +228,35 @@ Confidence:  confirmed
 Validator:   TO-003
 Simulator:   matches
 
-### TO-022  Time Flies comes out after Last Breaths that summon, before Last Breaths that give to a group
-Rule:        When a death brings a Time Flies out of the hand, it takes the first free slot after the dead
-             character's own Last Breath summons (a Black Cat's Cat takes the slot first), and before a Last
-             Breath that gives to a group of "your characters" (Good Boy: "your other Good characters"), so the
-             Time Flies is one of them if it is Good. Time Flies is Animal only: in the played fight a Crown of
-             Atlas made it Good as it arrived.
-Evidence:    one played fight (round 12, 2026-12-09, Player-prev.log): Vulture buff, Time Flies, then Good Boy's
-             Last Breath; no validator
+### TO-022  Time Flies comes out after Last Breaths that summon, before every other Last Breath, on both sides
+Rule:        When a death brings a Time Flies out of the hand, it takes the first free slot after the Last Breath
+             summons of that death step (a Black Cat's Cat takes the dead character's slot first), and before
+             every Last Breath that doesn't summon, on either side. So those Last Breaths can reach it: a Last
+             Breath that gives to a group of "your characters" (Good Boy: "your other Good characters") includes
+             it if it is Good, and the other side's Wretched Mummy ("a random enemy") can hit it. Time Flies is
+             Animal only: in the Good Boy fight a Crown of Atlas made it Good as it arrived.
+Evidence:    round 12, 2026-12-09, Player-prev.log: Vulture buff, Time Flies, then Good Boy's Last Breath
+             reaching it. game.log 2026-12-14 fight 8 (round 9): an opponent's Brave Princess and our Wretched
+             Mummy traded, her death brought out a Time Flies, and the Mummy's Last Breath then hit that Time
+             Flies for 17 (lines ~41857-41874); the simulator had the Mummy fire first and hit Monster Book.
+             Consistent sightings (the Last Breath after the Time Flies, no visible effect on it): Monster Book
+             (same side), Friendly Spirit (same side), Puff Puff (other side), Wretched Mummy (same side). Summoners
+             before it: Black Cat, Baby Bear, Wombats in Disguise (same side). No validator (it would also need
+             Last Breaths found by the dead card, not by a `LASTBREATH` FX: the Mummy's is
+             `FX_UNIQUE_WRETCHEDMUMMY`).
 Confidence:  likely
 Validator:   none
-Simulator:   matches (engine: `OnDeath.group_buff` Last Breaths play just after a pending hand summon that
-             `arrives_before_group_buffs`; `action._death_priority`)
+Simulator:   matches (engine: `action._death_priority` moves every Last Breath of the death step that isn't
+             `OnDeath.summons` to just after a pending hand summon that `arrives_before_other_last_breaths`)
 
 ### Still to settle
-- Which other Last Breaths that give to "your characters" follow Time Flies (Friendly Spirit's random pick:
-  hypothesis, no log), and whether Mordred's summon also comes before Good Boy's Last Breath (hypothesis).
+- Whether Friendly Spirit's pick can be the Time Flies that came out with it (one sighting: it picked another
+  character), whether a summoning Last Breath on the *other* side also comes before the Time Flies (no log; the
+  simulator keeps it first), and whether Mordred's summon also comes before the other Last Breaths (hypothesis:
+  the simulator leaves Mordred after them).
+- Whether summoning Last Breaths come before the other Last Breaths in every death step, Time Flies or not. That
+  would also explain the Princess Peep before Friendly Spirit exception below. Tried in the simulator: no corpus
+  fight changes either way, so it's untested, not adopted.
 - Mordred with an empty hand or a full board (the simulator spends the trigger, and the card stays in hand): no log.
 - **Order between Last Breaths of different sides.** SBBBattleSim#12 chose first player first, highest slot first
   within a side, from two logged cases. The validator now reads sides (TO-011): with Last Breaths on both sides in
