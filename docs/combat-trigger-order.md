@@ -196,6 +196,26 @@ Confidence:  confirmed
 Validator:   TO-006
 Simulator:   matches
 
+### TO-041  A character's slay abilities play one after the other, each with its extra triggers
+Rule:        When a character kills, its slay abilities (its own, the ones a Support gives it, Trophy Hunter's
+             Last Breaths) play in the order of their priority, and each plays all of its triggers, with what it sets
+             off (Baba Yaga's extra triggers, the slay watchers: Shadow Assassin), before the next one starts. They
+             play while the dead still hold their slots, except a slay that puts a character where the dead stood
+             (Southern Siren's copy, Polywoggle's transform), which waits for the dead to leave (TO-006, TO-010).
+Evidence:    Player.log 2026-12-16 fights 14 and 15 (corpus 2026-12-16-merlin): Trophy Hunter's Empress Pea died
+             killing, with two Riverwish Mermaid slays and her Last Breath as a slay, each re-triggered five times
+             by Baba Yaga. The ten Mermaid gains (+1/+1 each) all came before the first of her six Last Breath
+             effects, which gave her supports 83 Attack each, her Attack after the gains (the simulator ran five
+             Last Breaths at 73, then the gains, then the last at 83: 454 against 504). Only that one fight tells the
+             order of abilities with extra triggers; the split "slot-needing slays wait" is from Southern Siren and
+             Princess Peep (TO-010).
+Confidence:  likely
+Validator:   none (the replay corpus covers the fights)
+Simulator:   matches (`combat._slay`: one executor per ability, so an ability's reactions come right after it;
+             `OnAttackAndKill.before_deaths`, False for the Siren and Polywoggle; test_advanced_slay.py). An earlier
+             version ran every ability once, then all the extra triggers last-ability-first, and held a Support's slay
+             back until the dead had left.
+
 ## 3. Death resolution
 
 Characters that die at the same moment (both fighters of an attack, the targets of one effect) resolve like this:
@@ -211,6 +231,7 @@ Also, from SBBBattleSim#12 (143 death steps in the saved logs; no validator for 
 Coin of Charon come first; Mordred comes after the Last Breaths, and Time Flies after those that summon but before the rest (TO-022); at equal priority watchers come before
 Last Breaths; a dead character keeps the stats it died with. Last Breath order between characters: TO-040 (the
 summoning ones first, then the attacking side's, then from the highest slot).
+
 
 ### TO-001  A character's Death line comes before its own Last Breath
 Rule:        `Death` of a character, then its `LASTBREATH` effect.
