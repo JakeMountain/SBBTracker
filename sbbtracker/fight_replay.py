@@ -827,6 +827,8 @@ def with_what_the_fight_showed(fight: LoggedFight, data: dict) -> dict:
                 first.append({'id': TIME_FLIES, 'attack': attack, 'health': health, 'golden': golden, 'cost': 4,
                               'position': 0, 'tribes': ['animal'], 'quest_counter': 0})
             board['hand'] = others + first + flies
+            for card in board['hand']:  # (only reveals: an opponent's hand is never logged, and these came out of it)
+                card['own_stats'] = True
             for position, card in enumerate(board['hand']):
                 card['position'] = position
         swallowed = [card for step in fight.steps for owner, *card in step.swallowed if owner == player]

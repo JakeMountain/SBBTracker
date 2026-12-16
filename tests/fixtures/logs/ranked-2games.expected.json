@@ -163,6 +163,7 @@
       "treasures": [],
       "spells": [],
       "hand": [
+       "SBB_CHARACTER_FRIENDLYTREE",
        "SBB_CHARACTER_POLYWOGGLE",
        "SBB_CHARACTER_FRIENDLYTREE"
       ]
@@ -208,7 +209,8 @@
       ],
       "spells": [],
       "hand": [
-       "SBB_CHARACTER_POLYWOGGLE"
+       "SBB_CHARACTER_POLYWOGGLE",
+       "SBB_CHARACTER_LONELYPRINCE"
       ]
      },
      "Player2   ": {
@@ -350,7 +352,9 @@
        "SBB_TREASURE_STONEHELM"
       ],
       "spells": [],
-      "hand": []
+      "hand": [
+       "SBB_CHARACTER_CINDER-ELLA"
+      ]
      },
      "Player7   ": {
       "hero": "SBB_HERO_MERLIN",
@@ -398,6 +402,7 @@
        "SBB_SPELL_FORGLORY"
       ],
       "hand": [
+       "SBB_CHARACTER_FAIRYGODMOTHER",
        "SBB_CHARACTER_FAIRYGODMOTHER"
       ]
      },
@@ -498,6 +503,7 @@
       ],
       "spells": [],
       "hand": [
+       "SBB_CHARACTER_FAIRYGODMOTHER",
        "SBB_CHARACTER_FAIRYGODMOTHER"
       ]
      },
@@ -744,6 +750,8 @@
       ],
       "spells": [],
       "hand": [
+       "SBB_CHARACTER_PRINCESSNIGHT",
+       "SBB_CHARACTER_CINDER-ELLA",
        "SBB_CHARACTER_TIM"
       ]
      },
@@ -791,9 +799,10 @@
        "SBB_SPELL_FREEROLL"
       ],
       "hand": [
-       "SBB_CHARACTER_LONELYPRINCE",
+       "SBB_CHARACTER_PRINCESSNIGHT",
        "SBB_CHARACTER_TIM",
-       "SBB_CHARACTER_PRINCESSNIGHT"
+       "SBB_CHARACTER_LONELYPRINCE",
+       "SBB_CHARACTER_TIM"
       ]
      },
      "Player12  ": {

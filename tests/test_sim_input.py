@@ -33,9 +33,17 @@ class SimInputTest(unittest.TestCase):
             for data in theirs.values():  # (theirs passed an unset quest counter on, as -1)
                 if "mihri_buff" in data:
                     data["mihri_buff"] = max(0, data["mihri_buff"])
-            for data in ours.values():  # (from_state had no spell count; yours is now always given)
+            for data in ours.values():  # (from_state had no spell count, nor the "your own board" mark: yours are new)
                 data.pop("spells_cast", None)
+                data.pop("shop_board", None)
             self.assertEqual(ours, theirs)
+
+    def test_your_board_is_marked_as_the_one_you_shopped_on_and_not_the_opponents(self):
+        mine, theirs = fixture_boards()[0].items()  # (the local player's cards are the ones flagged current_player)
+        ours = sim_input.to_sim_input(dict([mine, theirs]))
+        flagged = {player: any(getattr(card, "current_player", False) for card in cards) for player, cards in (mine, theirs)}
+        self.assertEqual({player: data.get("shop_board", False) for player, data in ours.items()}, flagged)
+        self.assertEqual(sorted(flagged.values()), [False, True])
 
     def test_the_boards_are_not_changed(self):
         boards = fixture_boards()[0]
