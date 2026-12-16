@@ -332,6 +332,12 @@ def process_line(line, ifs):
             elif k == 'Counter':
                 counter = v
 
+        if zone == 'Hero' and cardhealth is None:
+            # The log leaves out stats of 0/0 (spells, treasures), so a hero card without them is a player with 0
+            # health: knocked out, a ghost (`FallenAngel<..> Name<x>:Hero[0]  Cost:0`; each of the 4 in the logs
+            # followed an ActionAddPlayer with Health:0).
+            cardattack, cardhealth = 0, 0
+
         dt = {**dt, **{'is_golden': is_golden, 'counter': counter, 'content_id': content_id, 'playerid': playerid,
                        'zone': zone, 'slot': slot, 'cardattack': cardattack, 'cardhealth': cardhealth,
                        'subtypes': subtypes, 'cost': cost, 'card_uid': card_uid, 'current_player': currentplayer}}

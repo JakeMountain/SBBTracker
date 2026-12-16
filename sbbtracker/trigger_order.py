@@ -262,15 +262,25 @@ def to_006(events, index):
     return True, ''
 
 
-@rule('TO-007', 'Start of brawl: Robin Wood buffs before the Helm of the Ugly Gosling plays (step 0)')
+@rule('TO-007', "Start of brawl: Robin Wood and the Helm of the Ugly Gosling (in either order) play after Ivory Owl, "
+                'Heartwood, Lordy and King Arthur, and before the Round Table (step 0)')
 def to_007(events, index):
     if index != 0:
         return None
-    robin = [e for e in events if e.card == 'RobinWood' and e.kind == 'fx']
-    helm = [e for e in events if e.card == 'UglyGoslingHelm' and e.kind == 'fx']
-    if not robin or not helm:
+    def acts(e, cards):  # (a card's start-of-brawl effect: not a buff it gives itself later, as a Nutcracker hit)
+        return e.kind == 'fx' and e.card in cards and [t[1] for t in e.targets] != [e.uid]
+    band = [e for e in events if acts(e, ('RobinWood', 'UglyGoslingHelm'))]
+    before = [e for e in events if acts(e, ('IvoryOwl', 'HeartwoodGuardian', 'Lordy', 'KingArthur'))]
+    after = [e for e in events if acts(e, ('TheRoundTable',))]
+    if not band or not (before or after):
         return None
-    return (robin[0].line < helm[0].line, f'Helm (line {helm[0].line}) before Robin Wood (line {robin[0].line})')
+    late = next((e for e in before if e.line > band[0].line), None)
+    if late:
+        return False, f'{late.card} (line {late.line}) after {band[0].card} (line {band[0].line})'
+    early = next((e for e in after if e.line < band[-1].line), None)
+    if early:
+        return False, f'{early.card} (line {early.line}) before {band[-1].card} (line {band[-1].line})'
+    return True, ''
 
 
 def _reaction_rule(cards):

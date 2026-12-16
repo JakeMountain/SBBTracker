@@ -82,7 +82,7 @@ A game where every opponent is a bot is a practice game. Ranked lobbies can have
 
 A **card reference** is `Name<uid>`. Name is the card's English name with spaces removed (`Hermes'Sandals`,
 `Skip,theTimeSkipper`), and the uid is 8 hex characters, unique within the game. A card keeps its uid while it
-moves between zones, but the fight copies of cards get new uids. The name is the **only link** between the log and
+moves between zones, but the fight copies of characters get new uids each fight (a treasure keeps its own). The name is the **only link** between the log and
 the card database, art and simulator (see section 3).
 
 A **card line** (`ActionCreateCard` / `ActionUpdateCard`):
@@ -96,14 +96,16 @@ BravePrincess<779bfea4> BlackSoap5<x>:Char[0] 20/0(-10) Subtypes:Good,Royal,Mons
 - **Zone and slot:** `Shop`, `Hand`, `Char` (board slots 0-6: 0-3 front, 4-6 back), `Treasure` (0-2), `Spell`, `Hero`,
   and `NONE`.
 - **Stats:** attack/health. During a fight, health can carry the damage taken, as in `20/0(-10)`: the health
-  shown is what's left, and the bracket the damage taken so far. The log parser can't read that, but it only
+  shown is what's left, and the bracket the damage taken so far. Shrivel's -12 Health is counted there too
+  (`0/19(-12)`, with no `ActionDealDamage`): the game takes it off current Health, not max. The log parser can't read that, but it only
   happens in mid-fight updates, which the tracker ignores. The fight replay reads it (see below).
 - **`Cost:`** is the card's cost.
 - **`Subtypes:`** (tribes) appear **only when they differ from the card's printed tribes**, for example a unit made
   a Monster. Otherwise the tracker takes the tribes from `CardFile.txt`. They are what the board makes of the card:
   under Beauty every character shows Good and Evil (`Subtypes:Good,Dwarf,Evil`, a Statue `Subtypes:Good,Evil`). A
   character created mid-fight gets them in the `ActionUpdateCard` that follows its `ActionCreateCard`.
-- **`Counter:`** is the quest counter.
+- **`Counter:`** is the quest counter: what is left to do. A quest character without one has no quest (a golden made
+  by tripling); a golden from the shop has one.
 - **`Flags:`** is a set of letters and digits. `G` is golden. Also seen: `M`, `L`, `T`, and digits `2`/`3`.
   Their meanings aren't confirmed. They show up on shop and hand cards (`M` is on nearly every shop card), and the
   tracker ignores them.
@@ -136,7 +138,7 @@ Counts are from one 5-game, 25 MB log.
 | `ActionUpdateTurnTimer` | | `Enabled:True Sec:36 TimeStamp:…` | Re-arms player updates |
 | `ActionModifyXP`, `ActionModifyLevel`, `ActionModifyNextLevelXP` | | Per-player XP and level changes | Ignored. The player blocks carry the totals |
 | `ActionPresentDiscover` | | Treasure or card choices, shown as `UNKNOWN<uid>` | Ignored. They are hidden in the log |
-| `ActionPlayFX` | | `FX_NAME Source<uid> --> Target<uid>[,Target<uid>…]`: an effect's animation, from the card that did it | Fight replay; `FX_TRIPLECARDS_START` (the three uids merged), `FX_GENERIC_LASTBREATH` and `FX_UNIQUE_CAPTAINCROC_SUMMON` for Captain Croc |
+| `ActionPlayFX` | | `FX_NAME Source<uid> --> Target<uid>[,Target<uid>…]`: an effect's animation, from the card that did it | Fight replay; `FX_TRIPLECARDS_START` (the three uids merged), `FX_GENERIC_LASTBREATH` and `FX_UNIQUE_CAPTAINCROC_SUMMON` for Captain Croc. Not every Last Breath plays `FX_GENERIC_LASTBREATH`: Wretched Mummy's is `FX_UNIQUE_WRETCHEDMUMMY` (on itself, then the projectile to its target), so finding Last Breaths by FX name misses some |
 | `ActionRoll`, `ActionUpdateLocked`, `ActionPlayVO`, `ActionEmote`, `ActionUpdateEmotes`, `ActionShopkeeperText` | | Cosmetic | Not read |
 
 **How a fight board is gathered:** after `ActionEnterBrawlPhase`, every `ActionCreateCard` is added to one of the two
@@ -145,7 +147,9 @@ boards. In the 87 fights of the 0.74.16 logs checked, the cards always came as: 
 `BrawlComplete` (2, both boards empty). Nothing else ever came between the cards.
 
 The opponent's hero card shows their health as its stats (`CelestialTiger<..> Name<x>:Hero[0] 0/8`). An opponent
-already knocked out of the game, a ghost, shows 0 or less (`0/-6`): the simulator's input then says
+already knocked out of the game, a ghost, shows 0 or less (`0/-6`), or at exactly 0 no stats at all (the log
+leaves out stats of 0/0, as on spells and treasures: `FallenAngel<..> Name<x>:Hero[0]  Cost:0`; `log_parser`
+reads that as 0/0). The simulator's input then says
 `knocked_out: True`, and the ghost fights without its hero's ability (combat-trigger-order.md TO-037).
 
 Since 4.22 the rule is an allowlist (`log_parser.BOARD_END_EVENTS`):

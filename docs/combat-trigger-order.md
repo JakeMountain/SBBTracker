@@ -25,14 +25,28 @@ log case yet (card text or player knowledge); *violated* = a counterexample exis
 
 ## 1. Start of brawl
 
-### TO-007  Robin Wood buffs before the Helm of the Ugly Gosling plays
-Rule:        In step 0 Robin Wood's effects play before the Helm's. Lightning Dragon's attack comes after spells,
-             treasures and Robin Wood.
+### TO-007  Robin Wood and the Helm of the Ugly Gosling play in either order, at random
+Rule:        In step 0 Robin Wood and the Helm of the Ugly Gosling are one band whose effects play in an order the
+             game picks each fight: the same player's same cards, kept from fight to fight, went either way; a
+             player's two Robins played one before their Helm and one after; and the two players' Robins and Helms
+             interleave (Robin, the opponent's Robin, Helm). The band plays after Ivory Owl, Heartwood, Lordy and King
+             Arthur and before the Round Table, Jack's Jumping Beans and the spells. Lightning Dragon's attack comes
+             after spells, treasures and Robin Wood (TO-030).
 Applies to:  start of brawl
-Evidence:    held 2/2 steps; counterexamples: none (validator, 2 log(s))
-Confidence:  likely
-Validator:   TO-007
-Simulator:   matches (`start_of_brawl.py` bands: Robin Wood 50, Helm 45; the Dragon: TO-030)
+Evidence:    held 73/73 steps; counterexamples: none (validator; shared, local and corpus logs, some fights twice)
+Confidence:  likely (the random order); confirmed (the band's place)
+Validator:   TO-007 (the band's place; the order within it can't be checked)
+Simulator:   matches (`start_of_brawl.py`: band `ROBIN_WOOD_AND_HELM` in `RANDOM_ORDER`; the fight's rng picks which
+             plays next, and fight_replay steers it to the card the log shows acting first; the Dragon: TO-030;
+             tests/interactions/test_start_of_brawl_order.py)
+
+- The order within the band: the same player's Robin and Helm went Robin first 8 times, Helm first 4 (11 fights).
+  Shared 2c3b3ed0 -16 fights 8-13: one golden Robin and one Helm kept all along played R H R R H R, whatever Robin's
+  slot or who attacked first; -12 fight 11: Robin, Helm, Robin; game.log of 2026-12-14 round 13 (Pup, Heartwood):
+  Helm, Robin. Not decided by the order the cards were bought, the slot, the side that attacks first or the cards' log
+  uids. Different players' Robin and Helm: Helm first 8, Robin first 1. Hypothesis: the game sorts its start effects
+  by band with an unstable sort, so the order within a band is scrambled rather than uniformly random; the simulator
+  picks uniformly.
 
 ### TO-020  Other start-of-brawl effects
 Rule:        Wand of Weirding casts a spell twice, three times with a Mimic. Forking Rod does the same for a spell
@@ -57,8 +71,9 @@ Confidence:  likely (Ring of Meteors with a Dragon: hypothesis)
 Validator:   none (to do: a start-of-brawl Dragon's ATTACK_EXTRA follows every other step-0 effect)
 Simulator:   matches (the `OnStartAttack` phase; test_start_of_brawl_order.py)
 
-Every other order between two bands (Heartwood Elder, Ashwood Elm, Round Table, Poison Apple, Ring of Meteors; Storm
-King's snapshot first; the setup bands) is *hypothesis*: the simulator's original authors' order.
+Heartwood Elder before Robin Wood and the Helm, and both before the Round Table: every logged fight (TO-007). Every
+other order between two bands (Ashwood Elm, Poison Apple, Ring of Meteors; Storm King's snapshot first; the setup
+bands) is *hypothesis*: the simulator's original authors' order.
 Several Dragons: the first player's, then the highest slot first; one fight shows Me then the opponent (hypothesis).
 
 ### TO-033  Who attacks first
@@ -144,6 +159,15 @@ Simulator:   matches (SBBBattleSim#9)
 A Court Wizard's bonus attack is made from the slot the Wizard holds when it plays (it may have been brought back
 into another slot meanwhile).
 
+A bonus attack goes at the bonus attacker's enemy, whoever made the attack that set it off. When Cupid turns a
+character on its own side and that kills a Royal, the Wizard still attacks the other player: game.log 2026-12-14,
+round 14 (a Great Pumpkin, redirected by the opponent's Cupid, killed our Princess Peep; the Wizard then hit the
+opponent's Captain Croc). Every bonus attack in the logs (39 in the corpus, about 85 in other logs) targets the other
+player. The simulator had sent it back at whoever attacked, which was the Wizard's own side here; it now uses the
+Wizard's opponent (SBBBattleSim `combat.attack`). "One of your Royals" reads the tribes the character has then: with
+The World Tree ("Your characters count as all types") any character is a Royal, and the same fight's Wizard made a
+bonus attack for a Statue, a Wizard's Familiar and a Nian that were attacked and killed.
+
 ### TO-006  Slay plays after the death of the slain character
 Rule:        A `SLAY` / `SLAY_ROYAL` effect comes after a `Death` in the same step.
 Evidence:    held 205/205 steps; counterexamples: none (validator, 6 log(s))
@@ -163,9 +187,9 @@ Characters that die at the same moment (both fighters of an attack, the targets 
 4. The dead characters' Last Breaths (TO-001), each followed by what it summons (TO-003).
 
 Also, from SBBBattleSim#12 (143 death steps in the saved logs; no validator for these): Phoenix Feather, Charon and
-Coin of Charon come first; Mordred and Time Flies come after the Last Breaths (except those that give to a group, TO-022); at equal priority watchers come before
-Last Breaths; a dead character keeps the stats it died with. Last Breath order between characters: the first
-player's characters go first, and within one side the highest slot goes first. Both are *likely*: see below.
+Coin of Charon come first; Mordred comes after the Last Breaths, and Time Flies after those that summon but before the rest (TO-022); at equal priority watchers come before
+Last Breaths; a dead character keeps the stats it died with. Last Breath order between characters: TO-040 (the
+summoning ones first, then the attacking side's, then from the highest slot).
 
 ### TO-001  A character's Death line comes before its own Last Breath
 Rule:        `Death` of a character, then its `LASTBREATH` effect.
@@ -218,7 +242,45 @@ Rule:        The first `LASTBREATH` of the step is the attacker's side's. Not es
 Evidence:    held 5/6 steps; counterexamples: 1 (validator, 3 log(s))
 Confidence:  likely
 Validator:   TO-011
-Simulator:   not checked (it plays the first player's characters first)
+Simulator:   matches for Last Breaths of the same kind (TO-040 b). The validator's counterexamples are mostly
+             TO-040 a: a summoning Last Breath on the attacked side goes first.
+
+### TO-040  Last Breaths of characters that die together: summoning ones first, then the attacker's side, then the highest slot
+Rule:        Among the Last Breaths of one death step (after the priorities above: Phoenix Feather, Wombats in
+             Disguise, ...):
+             a. those that summon play before those that don't, on both sides; Three Big Pigs' plays after the other
+                summoning ones, on both sides;
+             b. then, in an attack, the attacking side's before the attacked side's;
+             c. then, on one side, from the highest slot (the order the log lists the deaths), attacked or not.
+Evidence:    83 death steps with two or more Last Breaths in this machine's logs and the shared logs (2026-12-16;
+             scratchpad script lb_rules.py). The old simulator order (first player, then highest slot) fit 40 of
+             them; this rule fits 76, and every one of the 8 same-side steps.
+             a: about 20 steps where a summoning Last Breath on the attacked side came before the attacker's
+             non-summoning one (Papa Bear, Princess Peep, Black Cat, Tweedle Dee, Wombats before Friendly Spirit,
+             Monster Book, Puff Puff, Lucky, Good Boy, Wretched Mummy). game.log 2026-12-14 fight 10 (round 11,
+             line ~52148): a Three Big Pigs attacked by our Mummy put Pigs into the two free slots, then the Mummy
+             killed a Riverwish Mermaid; the simulator had the Mummy first and a third Pig in the Mermaid's slot.
+             Pigs last: game.log 2026-12-14 fight 14 (round 15, line 70198): Doombreath killed a Papa Bear (slot 1,
+             attacked) and the Three Big Pigs behind it (slot 5): Mama Bear first, then one Pig. Shared logs: a
+             Captain Croc (attacked) before the Three Big Pigs behind it, twice (cc1c4146 s7029d94-1 fight 16,
+             ff48249d s2c95da1-2 fight 15), and a Baby Bear (attacked side) before an attacking Three Big Pigs
+             (ff48249d s2c95da1-2 fight 12).
+             b: identical Last Breaths on both sides (Black Cat, Friendly Spirit, Puff Puff, Prized Pig, Lucky,
+             Wretched Mummy): the attacker's first in 9 of 10 steps.
+             c: Friendly Spirit 5 before 4 (both hit by Doombreath), Princess Peep 5 before Black Cat 4 and Black
+             Cat 1 before 0 (start-of-brawl damage), Wombats in Disguise 5 before the attacked one at 1 (corpus
+             2026-12-11 fight 14: this is why it is not "the attacked character first", which fits the Papa Bear
+             and Croc steps too).
+             Exceptions (open): Black Cat (attacked) before Black Cat (attacker), once (s7f17701 fight 6); Captain
+             Croc (attacked) before an attacking Papa Bear and an attacking Black Cat; Tweedle Dee (attacked) before
+             an attacking Great Pumpkin; an attacking Monster Book before Tweedle Dee (attacked). Croc may rank
+             early as Pigs rank late; no log settles it. A Wretched Mummy that died slaying under Trophy Hunter plays
+             its Last Breath first (TO-010), not an exception.
+Confidence:  likely (a, b); hypothesis for why Three Big Pigs plays late (the game's own per-card order, perhaps;
+             its Pigs are the one summon with the `SUMMON_JUMPING` effect)
+Validator:   none (scratchpad lb_rules.py scored the candidates)
+Simulator:   matches (engine: `action.die_together` orders Last Breaths by priority, then summoning first with
+             `OnDeath.summon_rank`, Three Big Pigs 1, then `attacker`'s side, then slot; SBBBattleSim simfix-lborder)
 
 ### TO-003  What a Last Breath summons appears after the Last Breath's effect line
 Rule:        `LASTBREATH` of Black Cat, then `Cat` is created. (Only Black Cat is checked: other summoners' lines
@@ -228,41 +290,61 @@ Confidence:  confirmed
 Validator:   TO-003
 Simulator:   matches
 
-### TO-022  Time Flies comes out after Last Breaths that summon, before Last Breaths that give to a group
-Rule:        When a death brings a Time Flies out of the hand, it takes the first free slot after the dead
-             character's own Last Breath summons (a Black Cat's Cat takes the slot first), and before a Last
-             Breath that gives to a group of "your characters" (Good Boy: "your other Good characters"), so the
-             Time Flies is one of them if it is Good. Time Flies is Animal only: in the played fight a Crown of
-             Atlas made it Good as it arrived.
-Evidence:    one played fight (round 12, 2026-12-09, Player-prev.log): Vulture buff, Time Flies, then Good Boy's
-             Last Breath; no validator
+### TO-022  Time Flies comes out after Last Breaths that summon, before every other Last Breath, on both sides
+Rule:        When a death brings a Time Flies out of the hand, it takes the first free slot after the Last Breath
+             summons of that death step (a Black Cat's Cat takes the dead character's slot first), and before
+             every Last Breath that doesn't summon, on either side. So those Last Breaths can reach it: a Last
+             Breath that gives to a group of "your characters" (Good Boy: "your other Good characters") includes
+             it if it is Good, and the other side's Wretched Mummy ("a random enemy") can hit it. Time Flies is
+             Animal only: in the Good Boy fight a Crown of Atlas made it Good as it arrived.
+Evidence:    round 12, 2026-12-09, Player-prev.log: Vulture buff, Time Flies, then Good Boy's Last Breath
+             reaching it. game.log 2026-12-14 fight 8 (round 9): an opponent's Brave Princess and our Wretched
+             Mummy traded, her death brought out a Time Flies, and the Mummy's Last Breath then hit that Time
+             Flies for 17 (lines ~41857-41874); the simulator had the Mummy fire first and hit Monster Book.
+             Consistent sightings (the Last Breath after the Time Flies, no visible effect on it): Monster Book
+             (same side), Friendly Spirit (same side), Puff Puff (other side), Wretched Mummy (same side). Summoners
+             before it: Black Cat, Baby Bear, Wombats in Disguise (same side). No validator (it would also need
+             Last Breaths found by the dead card, not by a `LASTBREATH` FX: the Mummy's is
+             `FX_UNIQUE_WRETCHEDMUMMY`).
 Confidence:  likely
 Validator:   none
-Simulator:   matches (engine: `OnDeath.group_buff` Last Breaths play just after a pending hand summon that
-             `arrives_before_group_buffs`; `action._death_priority`)
+Simulator:   matches (engine: `action._death_priority` moves every Last Breath of the death step that isn't
+             `OnDeath.summons` to just after a pending hand summon that `arrives_before_other_last_breaths`)
 
 ### Still to settle
-- Which other Last Breaths that give to "your characters" follow Time Flies (Friendly Spirit's random pick:
-  hypothesis, no log), and whether Mordred's summon also comes before Good Boy's Last Breath (hypothesis).
+- Whether Friendly Spirit's pick can be the Time Flies that came out with it (one sighting: it picked another
+  character), whether a summoning Last Breath on the *other* side also comes before the Time Flies (no log; the
+  simulator keeps it first), and whether Mordred's summon also comes before the other Last Breaths (hypothesis:
+  the simulator leaves Mordred after them).
+- Summoning Last Breaths before the others in every death step, Time Flies or not: now adopted (TO-040 a), with
+  ~20 logged steps for it; it also explains the Princess Peep before Friendly Spirit exception below.
 - Mordred with an empty hand or a full board (the simulator spends the trigger, and the card stays in hand): no log.
-- **Order between Last Breaths of different sides.** SBBBattleSim#12 chose first player first, highest slot first
-  within a side, from two logged cases. The validator now reads sides (TO-011): with Last Breaths on both sides in
-  one step, the attacker's side played first in all but one step (5 of 6, one step being in two logs). The
-  exception is a Friendly Spirit (the attacker, Opponent) dying against a Princess Peep (Me): Peep's Last Breath
-  and its Sheep came first. Candidate explanations to test with more logs: the slot of each dead character, or the
-  Last Breath's own priority. Until then the simulator's rule is unproven for this case.
+- **Order between Last Breaths of different sides.** Settled for most steps by TO-040 (summoning first, then the
+  attacker's side); its exceptions are listed there. Deaths outside an attack (spells, effects) still use the first
+  player's side first: no log has shown Last Breaths on both sides there.
 - Whether a summon fills a slot freed by a simultaneous death before another Last Breath plays.
 
 ## 4. Summons and transforms
 
-### TO-031  A Trojan Donkey summons after the deaths of an effect that hurts several characters
-Rule:        When one effect hurts several characters (Falling Stars, Ring of Meteors), the Donkey's summon plays
-             after the deaths that effect causes, so a slot they freed takes it. After the one hit of an attack it
-             summons at once.
-Evidence:    one played fight ("stars -> units die -> donkey ability"); no validator
-Confidence:  likely
+### TO-031  A Trojan Donkey summons at once if there is room, else after the deaths of what hurt it
+Rule:        When a Donkey survives damage and its side has a free slot, it summons at once, even in the middle of an
+             effect that hurts several characters (Falling Stars, Ring of Meteors): the summon arrives before the
+             effect's remaining hits and deaths, and the effect, whose targets were fixed when it began, doesn't hurt
+             it. With no free slot, the summon waits until the deaths that effect caused and their Last Breaths have
+             played, then takes a slot still free, if any (a Last Breath's summon gets the freed slot first).
+             After an attack's single hit nothing on the Donkey's side has died, so on a full board it summons nothing.
+Evidence:    7 Falling Stars / meteor hits on Donkeys, all fitting, none against: with room, the summon came straight
+             after the Donkey's DealDamage, before the next one (a game of 2026-12-14, fight 4: a Baby Dragon
+             took the last slot and Princess Peep's Last Breath found room for one Sheep; shared logs 2c3b3ed0 -11,
+             e1abebad meteors); with a full board, Death and Last Breath lines (Black Cat's Cat) came first, then the
+             Donkey summons into the freed slots (shared e1abebad, two Donkeys, and the old "stars -> units die ->
+             donkey ability" report, a full board); full boards with no deaths on the Donkey's side: no summon.
+Confidence:  likely for the Donkey. Hypothesis: that "wait for the deaths when there is no room" is a general rule
+             for summons set off mid-effect. The Donkey is the only character that summons on surviving damage, so
+             nothing else tests it; other on-damage triggers (Darkwood Creeper, Angry) play at once in the same logs.
 Validator:   none
-Simulator:   matches (`Action.hits_several`; test_fallingstars_damageorder.py)
+Simulator:   matches (TrojanDonkeySummon: `Player.has_room`, else `Action.after_resolve`;
+             test_fallingstars_damageorder.py)
 
 ### TO-021  Where a summon appears
 Rule:        The slot is the first empty one in this order, by the starting slot:
@@ -342,7 +424,9 @@ Simulator:   matches (`CaptainCrocLastBreath`, `Character.own_aura_stats`; tests
              auras give it then (standing in for those at the swallow) and its own aura at the swallow
              (`spells_cast` then), for what a Croc inside holds too (it arrives after setup). The tracker follows
              your own Crocs from the cast, on the board and in the hand (`log_parser.Crocs`), and learns any Croc
-             from what came out of it (`own_stats`: already its own). Your spell count is the log's `CastSpell`
+             from what came out of it (`own_stats`: already its own; the fight replay marks them too, since
+             2026-12-14: without it a golden Three Big Pigs seen at 20/20 came out 18/18, the Croc having taken
+             away Corrupted Heartwood's and a dead Bearstine's auras from stats that never had them). Your spell count is the log's `CastSpell`
              lines, always given (2026-12-10: four Scions out of Crocs counted 56, 59, 75 and 94, each exactly the
              lines); the simulator uses a given count as it is. Without one (an opponent) it reads the board's
              Scions as an upper bound: their stats include what they gained themselves, so a golden Scion with +5
@@ -354,7 +438,8 @@ Rule:        A player knocked out of the game (health 0 or less) still fights, a
              treasures, but not its hero's ability. A ghost Celestial Tiger doubles none of its treasures; they each
              act once. Its treasures are otherwise unchanged (they all still act; a Mimic still doubles the others:
              hypothesis, no ghost with a Mimic seen). The log shows a ghost by its hero's health at the start of
-             the brawl (`CreateCard <Hero> ...:Hero[0] 0/-6`).
+             the brawl (`CreateCard <Hero> ...:Hero[0] 0/-6`; at exactly 0 the card has no stats at all, as the
+             log leaves out 0/0: `...:Hero[0]  Cost:0`).
 Evidence:    Sphinx game of 2026-12-10, one opponent with Celestial Tiger (corpus 2026-12-10):
              - fight 7 (round 8), alive at 8 health, Monster Manual: a Wretched Mummy that attacked for 9 died and
                its Last Breath dealt 13, i.e. +4 Attack (the Tiger doubles Monster Manual's +2).
@@ -362,11 +447,18 @@ Evidence:    Sphinx game of 2026-12-10, one opponent with Celestial Tiger (corpu
                a Mummy that attacked for 17 dealt 19 (+2), a golden one at 48 dealt 100 (2 x 50, +2); Eye of Ares
                gave +5 Attack, not +10, to both sides: the Medusa's Statue went 0/6 -> 5/6, and the ghost's own
                Rotten Appletree (0/18) and Queen of Hearts (1/1) started 5/18 and 6/1.
+             Fallen Angel (game of 2026-12-14, same opponent): fight 10 (round 11), alive with 4 Evil and 3 Good,
+             +2/+2 on everything, mid-fight summons included (a Papa Bear 8/8 -> 10/16 with Sword of Fire and
+             Ice's +6 Health). Fight 14 (round 15), at 0 health (hero card with no stats), 3 Evil and 3 Good: no
+             +2/+2 anywhere. Princess Peep started 2/8 (1/1, +6 Health, +1/+1), Echowood 8/2, and the Papa Bear
+             came out 20/32 = (8 + Bearstine's 2) x 2 / (8 + 2 + 6) x 2, its Mama 28/40 = (12 + 2) x 2 / (12 + 2
+             + 6) x 2. The tracker had missed this ghost (no stats read as unknown health), and the simulator
+             added the +2/+2 before Bearstine's doubling: 24/36.
              Celestial Tiger alive on your own side doubles (corpus 2026-12-07 #19-21, 2026-12-09-b #19-22 diverge
              without it: Power Orb, Noble Steed, Spinning Wheel, Fountain of Youth). The only ghost fight in every
              log at hand is fight 14, so the rule for other heroes (Mihri's aura, Sad Dracula attacking first,
              Gandalf's supports, ...) is an extension of it: *hypothesis*.
-Confidence:  confirmed for Celestial Tiger; hypothesis for every other hero
+Confidence:  confirmed for Celestial Tiger and Fallen Angel; hypothesis for every other hero
 Validator:   none (fight_replay: 2026-12-10 fight 14 is clean only with it)
 Simulator:   matches. The input's `knocked_out: True` (set by sim_input.py from the hero's health) gives the player
              the plain hero (`Player.knocked_out`): no aura, no doubling, no "attack first", no Gandalf. The hero
@@ -375,7 +467,8 @@ Simulator:   matches. The input's `knocked_out: True` (set by sim_input.py from 
 ## 5. Buffs and auras
 
 ### TO-038  How many times a Support applies: once, plus each source's extras, added
-Rule:        A support's bonus is the difference the supporter makes: its stats (with Pup the Magic Dragon's +2/+1),
+Rule:        A support's bonus is the difference the supporter makes: its stats (with Pup the Magic Dragon's +2/+1;
+             not on a Heartwood's permanent start-of-brawl stats, see below),
              the abilities it grants (Riverwish Mermaid's Slay) and the extra triggers it gives (Baba Yaga). It
              applies to a character 1 + (Evil Eye: 1; with a Mimic, 2) + (Empress Pea: 1; golden, 2) times. The
              extras add, they don't multiply. Each application gives the stats once, one copy of each granted
@@ -403,9 +496,14 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
              (`Support._event_count`). tests/test_supports_and_slay.py.
 
 - **What a support gives:** TO-038.
-- Heartwood Elder ("Treant Support: +2/+2 permanently") is a support by its keyword: back row only, and Banner of
-  Command, Evil Eye, Empress Pea and Pup the Magic Dragon act on it. It's given once as the brawl starts and kept when the
-  supporter leaves (`Support(permanent=True)`). Hypothesis: card text only, no log.
+- Heartwood Elder ("Treant Support: +2/+2 permanently") is a support by its keyword: back row only (slot 6 gave
+  slots 2 and 3), Banner of Command acts on it. It's given once as the brawl starts and kept when the supporter leaves
+  (`Support(permanent=True)`): about 45 logged buffs, +2/+2 regular and +4/+4 golden every time. **Pup's +2/+1 is not
+  added to it**: under Pup the Magic Dragon a regular Heartwood gave two Soltaks +2/+2 (game.log of 2026-12-14, round
+  13; the simulator's +4/+3 diverged). Pup's bonus belongs to what a Support lends while it stands behind
+  (`Hero.support_bonus`). Whether Pup also makes a Heartwood lend +2/+1 while it stands behind (taken back when it
+  dies), and whether Evil Eye and Empress Pea multiply its buff (the simulator: they do): hypothesis, no log has had
+  them together.
 - **Conditional auras.** An aura that depends on the character (Slay: Cloak of the Assassin; a tribe) applies exactly
   while the character qualifies. When a character gains or loses an ability or a tribe in place, its player re-checks
   every conditional aura for it at the end of a spawn, of a character leaving the board, and of setup
@@ -436,7 +534,14 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
 - **What a copy takes along** (`Character.own_stats`). Southern Siren's copy: the character without what its own side
   lent it (aura and support stats, and the tribes auras changed, recorded by `Action.tribe_shift`); it then gets its
   new side's auras. An opponent's Sheep, 8/8 under Crown of Atlas, was copied as 7/7; an aura that changes no tribe
-  (Trophy Hunter's) takes none away. Polywoggle: the stats it gained itself, and the new card's tribes (a 4/4 under
+  (Trophy Hunter's) takes none away. A hero's aura is lent the same way: a golden Cupid logged 7/31 under Big Bad
+  Wolf's +5/+5 and its side's Sword of Fire and Ice (+6 Health) was copied with 20 Health (game.log 2026-12-14 fight
+  11). Damage is not copied, and Shrivel's -12 Health is damage-like (below), so that Cupid, Shrivelled to 0/19, kept
+  the -12 Attack and not the Health. Own stats below zero stay below zero, shown as 0 Attack and 1 Health, and the
+  new side's bonuses add to them: the Cupid, own Attack -10, was still 0 Attack after +9; a golden Medusa, own Health
+  1 - 3 = -2, came out 19/1 and then 19/4 under +6 Health (shared game, round 16). Confirmed, two cases (each fight
+  replays clean with it, and diverged without). Hypothesis: a copy still below 1 Health after its new side's bonuses
+  is a 1 Health character (no log). Polywoggle: the stats it gained itself, and the new card's tribes (a 4/4 under
   Cloak of the Assassin became a 4/8 Riverwish Mermaid). Mirror Mirror: a new 1/1 of the same card with its own
   tribes, and its player's "everywhere" bonus for them (below). Reduplicator and Phoenix Feather: `Character.copy()`, which keeps what the board lends (a Tweedle Dum keeps
   the stats Tweedle Dee gave it). Tweedle Dee's Dum and Romeo's Juliet: the character's current stats, lent ones
@@ -449,7 +554,19 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
   characters in the corpus. Confirmed. Code: `Action._lose_max_health`, `Action(takes_back=...)`.
 - Bearstine doubles a summoned Animal's stats with the board's auras already on it: a golden Time Flies (4/4 in the
   hand) came out 18/12 under Three of Swords (+3 Attack) and Bearstine's own +2/+2: (4+3+2) x 2 / (4+2) x 2.
-  Player.log 2026-12-09 fight 28.
+  Player.log 2026-12-09 fight 28. And an 8/8 Papa Bear in the front row 20/32 = (8+2) x 2 / (8+2+6) x 2, with
+  Sword of Fire and Ice's +6 Health (2026-12-14 fight 14, TO-037).
+- **What a golden character summons.** A golden summoner's token is not golden unless its text says "Upgraded".
+  The game summons the card data's Regular card with golden stats (`SBB_CHARACTER_<X>_GOLDEN`: Sheep, Cat, Evil
+  Sheep, Big Pig, Papa Bear, Mama Bear): golden numbers, but not Upgraded, so The Fates' "+3/+3 to Upgraded
+  characters" misses it. No summoned Papa or Mama Bear has `Flags:+G` in any log (53 Papas, 10 of them the 8/8
+  from a golden Baby Bear; 47 Mamas, 9 of them 12/12); a golden Black Cat's Cats neither. The 8/8 Papa from a
+  golden Baby Bear summons the 12/12 Mama, and so does a Southern Siren's copy of it (the copy is the same card):
+  2026-12-14 fight 10, where that copy arrived 14/16 = 8/8 + golden Mad Mim's +6 + golden Lady of the Lake's +8,
+  without The Fates. The Great Pumpkin, Wombats in Disguise and Polywoggle say "Upgraded": theirs are golden (card
+  text; no golden one's summon in the logs yet). Romeo's Juliet and Siren's copies keep the golden flag of the
+  character they bring back. Confirmed for the Bears (log flags), card data for the rest. Simulator:
+  SBB_CHARACTER_PAPABEAR_GOLDEN / MAMABEAR_GOLDEN; tests/interactions/test_golden_summons.py.
 - **What a bonus is** (`OnBuff.bonuses`), for Dubly ("Double bonuses to my Attack and Health", Triply: triple), Burn
   Beard ("Bonuses to my Attack also add to my Health", golden: double) and Echowood. A gain is a bonus, whatever its
   duration (Support, aura, "this brawl", permanent: Angry's this-brawl +2/+2 made a Triply +6/+6). A bonus ending
@@ -483,9 +600,20 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
   after it died or was transformed, not while it waits in the hand, not if its summon found no room. Likely (played
   fights, SBBBattleSim 89f75c0). Something a character sets up for after it has gone (Romeo's Last Breath waiting for
   Juliet) is registered with `board_only=False`; every character registering on its player must say which.
-- **Quests.** All four brawl quests (Brave Princess, Nutcracker, Cinder-Ella, Lancelot) skip progress when golden,
-  although the golden card text is the same: hypothesis, unverified. A completed quest stops counting. Lancelot
-  progresses at most once per brawl. Hercules' quest ("I deal 100 damage") isn't implemented.
+- **Quests.** A quest is the card's `Counter:`, not the card: a character has one while the log shows a counter above
+  0 (`Character.quest_active`). A golden made by tripling carries none (no `Counter:` on 150 golden Brave Princess,
+  97 Cinder-Ella, 215 Lancelot, 63 Nutcracker lines in our logs), so it progresses nothing; a golden offered in the
+  shop still has one (`Flags:+G Counter:3` on a Brave Princess, `Counter:4` on Nutcrackers, Hercules `Counter:100`)
+  and progresses it (likely: no fight of one logged). A completed quest stops counting. Lancelot progresses at most
+  once per brawl. Hercules' quest ("I deal 100 damage") isn't implemented.
+  The quest is only the progress: the card's own ability works with or without one. Brave Princess ("Quest: I
+  **Slay** 3 enemies") is a Slay character golden or not: her kill plays `FX_GENERIC_SLAY_ROYAL` (the Slay effect of
+  a Royal, as Ogre Princess's and Lancelot's do) and Bad Moon gives her +1/+2 per trigger. Confirmed: a golden Brave
+  Princess under Celestial Tiger got four +1/+2 on a kill with Riverwish's Slay too (2026-12-14 game.log fights 23
+  and 24), and an opponent's golden one got one +1/+2 from Bad Moon (shared cc1c4146 s59c1807d fight 7). The
+  simulator used to take "golden" for "no quest" and dropped her Slay with it (so Bad Moon, Cloak of the Assassin
+  and Baba Yaga missed her). Whether a regular Brave Princess keeps Slay after completing her quest: hypothesis
+  (the simulator says yes).
 
 - **What a fight reveals of an opponent's hand.** The log never shows an opponent's hand; a fight shows a Time Flies
   when it comes out, with the stats it had in the hand (it may have been buffed in the shop). The first card the
@@ -523,7 +651,9 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
 Rule:        Ties in both Attack and cost are random. Used by Helm of the Ugly Gosling and Robin Wood
              (`utils.stat_extreme_characters`).
 Evidence:    Helm chose Baby Root (cost 2) over Soltak Ancient (4) and Rotten Appletree (5), all at 0 Attack; Robin
-             Wood debuffed a cost-6 Jormungand over a cost-2 Frog Prince at 20 Attack (2026-12-07 fight 9).
+             Wood debuffed a cost-6 Jormungand over a cost-2 Frog Prince at 20 Attack (2026-12-07 fight 9). By
+             Attack, not Health: Robin's buff went to the lowest Attack in 109 of 109 logged buffs (65 of them not
+             the lowest Health), the Helm's in 51 of 51, Robin's debuff to the highest Attack in 98 of 98.
 Confidence:  likely
 Validator:   none
 Simulator:   matches
@@ -541,8 +671,14 @@ Simulator:   matches
   it the same way; a later heal or a lost support/aura bonus (`_lose_max_health`) would tell. One log hints at it: a
   Southern Siren's copy of a golden Medusa that an Appletree had left 25/1, with +3 Health lent by her side's Easter
   Egg, came out 19/1 and then 19/4 under its new side's Sword of Fire and Ice (+6 Health): its own Health was 1 - 3 =
-  -2, shown as 1 until the Sword's +6. The simulator floors the copy at 1 before the new side's auras and gives 19/7
-  (Southern Siren's slay, `max(health, 1)`): open, one case (shared game, round 16).
+  -2, shown as 1 until the Sword's +6. So the Appletree's reduction is to max Health, carried by a copy (its update
+  line has no damage bracket, though an `ActionDealDamage` comes with it); the simulator no longer floors a copy's
+  own stats (see "What a copy takes along"). Shared game, round 16, now replays past it.
+- Shrivel ("-12/-12 this brawl"): -12 Attack, and -12 taken off *current* Health. Every Shrivel in the logs (40-odd)
+  shows the Health as damage taken, `0/19(-12)`, with no `ActionDealDamage` line. So max Health stays (a heal gives it
+  back, a copy doesn't take it, Tweedle Dee's Last Breath reads the max). Confirmed by the copy case above (game.log
+  2026-12-14 fight 11). Hypothesis: no damage is dealt, so nothing that answers damage sees it (no log has had one).
+  Code: `SBB_SPELL_ENFEEBLEMENT`.
 - The Great Pumpkin's picks: see section 4.
 - Everything else the replay can't match to the log is listed per fight as "left to chance".
 
@@ -556,6 +692,7 @@ a game has a result line too (`ActionBrawlComplete`, checked 2026-12-08).
 | Card | Rule it bends | Detail |
 |---|---|---|
 | Princess Peep (and any Trophy Hunter slay Last Breath) | TO-008, TO-009 | Last Breath before the watchers: TO-010 |
+| Three Big Pigs | TO-040 c (and b) | Its Last Breath plays after every other summoning Last Breath of the step, whatever the slots and sides: TO-040 a |
 
 ## Finding more rules
 

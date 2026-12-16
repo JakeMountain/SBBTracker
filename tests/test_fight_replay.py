@@ -348,6 +348,28 @@ class WhatTheFightShowedTest(unittest.TestCase):
         self.assertEqual([(c['id'], c['golden'], c['attack'], c['health']) for c in swallowed],
                          [('SBB_CHARACTER_WICKEDWITCHOFTHEWEST', True, 208, 52)])
 
+    def test_what_a_croc_was_seen_to_hold_comes_out_with_those_stats_and_the_sides_auras_on_top(self):
+        # What came out of a Croc is logged before the side's auras are lent to it (CreateCard 20/20, then 21/20
+        # with Corrupted Heartwood's +1 Attack: game.log 2026-12-14, round 14). Those stats are its own: the Croc
+        # must not take the auras away from them first, so it comes out the same again.
+        from sbbbattlesim import fight as sim_fight
+        from sbbbattlesim.player import Player
+
+        step = fr.Step(0, swallowed=[('Them', 'SBB_CHARACTER_THREEBIGPIGS', True, 20, 20)])
+        fight = fr.LoggedFight('x', 0, 1, 'Me', {}, [step])
+        croc = {'id': fr.CAPTAIN_CROC, 'attack': 11, 'health': 1, 'golden': False, 'position': 1,
+                'tribes': ['evil', 'animal'], 'cost': 6}
+        striker = {'id': 'SBB_CHARACTER_BABYROOT', 'attack': 50, 'health': 50, 'golden': False, 'position': 1,
+                   'tribes': ['good', 'treant'], 'cost': 1}
+        data = {'Me': {'hero': '', 'treasures': ["SBB_TREASURE_HERMES'BOOTS"], 'hand': [], 'characters': [striker]},
+                'Them': {'hero': '', 'treasures': ['SBB_TREASURE_CORRUPTEDHEARTWOOD'], 'hand': [],
+                         'characters': [croc]}}
+        data = fr.with_what_the_fight_showed(fight, data)
+        me, them = (Player(id=player, raw=True, **board) for player, board in data.items())
+        sim_fight(me, them, limit=1)
+        pigs = them.characters[1]
+        self.assertEqual((pigs.id, pigs.attack, pigs.health), ('SBB_CHARACTER_THREEBIGPIGS', 21, 20))
+
     def test_a_dear_spell_cast_twice_marks_forking_rod(self):
         twice = fr.Step(0, casts=[(None, 'SBB_SPELL_PIGOMORPH', 'Me')] * 2)
         rod = ['SBB_TREASURE_COMPACTMIRROR']
@@ -364,6 +386,60 @@ class ScriptedRandomTest(unittest.TestCase):
         b = fr.ScriptedRandom([fr.Step(0)], recorder, seed=3)
         self.assertEqual([a.choice(range(100)) for _ in range(5)], [b.choice(range(100)) for _ in range(5)])
         self.assertEqual(a.unsteered, 5)
+
+
+    def test_a_hint_steers_to_the_card_it_named_not_to_whoever_took_its_slot_since(self):
+        """A step's effect lines name characters in slots; by the time the simulator picks, another card can stand in
+        that slot. A Mummy's slay line named the Tweedle Dee it killed (slot 4), whose Tweedle Dum then took slot 4
+        before the Mummy's Last Breath picked: the pick follows the line that named a card still there, Romeo
+        (shared log 2c3b3ed0 s1d55708-10, fight 9)."""
+        from types import SimpleNamespace as NS
+        mummy = 'SBB_CHARACTER_WRETCHEDMUMMY'
+        log = fr.Step(0, hints=[(('Them', 4, 'SBB_CHARACTER_TWEEDLEDEE'), mummy),
+                                (('Them', 7, 'SBB_CHARACTER_ROMEO'), mummy)])
+        recorder = fr._Recorder([])
+        recorder.steps.append(fr.Step(0))
+        rng = fr.ScriptedRandom([log], recorder)
+        them = NS(id='Them')
+        dum = NS(id='SBB_CHARACTER_TWEEDLEDUM', player=them, position=4)
+        romeo = NS(id='SBB_CHARACTER_ROMEO', player=them, position=7)
+        self.assertIs(rng.choice([dum, romeo]), romeo)
+        # (with no card left that a line named, whoever is in a named slot)
+        rng = fr.ScriptedRandom([log], recorder)
+        self.assertIs(rng.choice([dum]), dum)
+
+    def test_a_band_the_game_plays_in_a_random_order_follows_the_log(self):
+        """Robin Wood and the Helm of the Ugly Gosling play in either order (TO-007): the simulator's pick of the next
+        one is steered to the card the log shows acting first, of the right player, each card once."""
+        from types import SimpleNamespace as NS
+        from sbbbattlesim.events import _pick_at_random
+
+        def effect(source, uid, player):
+            return fr.Beat('effect', source, actor=uid, player=player)
+        log = fr.Step(0, beats=[fr.Beat('start'), effect('SBB_TREASURE_HELMOFTHEUGLYGOSLING', 'h1', 'Me'),
+                                effect('SBB_CHARACTER_ROBINWOOD', 'r2', 'Them'),
+                                effect('SBB_CHARACTER_ROBINWOOD', 'r1', 'Me')])
+        rng = fr.ScriptedRandom([log], fr._Recorder([]))
+        me, them = NS(id='Me', rng=rng), NS(id='Them', rng=rng)
+
+        class Event:  # (hashable, as the simulator's are)
+            priority = 50
+
+            def __init__(self, card_id, player):
+                self.manager, self.source = player, NS(id=card_id, player=player)
+
+            def active(self):
+                return True
+        event = Event
+        robin, helm, their_robin = (event('SBB_CHARACTER_ROBINWOOD', me), event('SBB_TREASURE_HELMOFTHEUGLYGOSLING', me),
+                                    event('SBB_CHARACTER_ROBINWOOD', them))
+        order, left = [], [robin, helm, their_robin]
+        while len(left) > 1:
+            chosen, left = _pick_at_random(left[0], left[1:], set())
+            order.append(chosen)  # (left: the events still to play)
+        order += left
+        self.assertEqual(order, [helm, their_robin, robin])
+        self.assertEqual((rng.steered, rng.unsteered), (2, 0))
 
 
 if __name__ == '__main__':

@@ -105,6 +105,7 @@ class Beat:
     stats: dict = field(default_factory=dict)  # at the end of the beat
     events: list = field(default_factory=list)  # (simulator only) as Step.events
     actor: object = field(default=None, repr=False, compare=False)  # (while reading) who acts, to merge its effects
+    player: str = field(default='', repr=False, compare=False)  # (the log) the player of what acted
 
 
 def _changed(beat: Beat, before: dict) -> bool:
@@ -223,7 +224,9 @@ class _FightReader:
         if last.kind == 'effect' and last.actor == actor:
             return
         self._close_beat()
-        self.steps[-1].beats.append(Beat('effect', source_id, word, line=line_no, actor=actor))
+        card = self.cards.get(actor) if isinstance(actor, str) else None
+        self.steps[-1].beats.append(Beat('effect', source_id, word, line=line_no, actor=actor,
+                                         player=card.player if card else ''))
 
     def _hint(self, key, source_id):
         if key is not None:
@@ -583,6 +586,8 @@ class ScriptedRandom(random.Random):
             if step and step.attack[0]:
                 return next((p for p in seq if p.id == step.attack[0][0]), None)
             return None
+        if module == 'sbbbattlesim.events' and function == '_pick_at_random':
+            return self._next_to_act(seq)  # which of a band's effects plays next, where the game picks at random
         if module == 'sbbbattlesim.combat' and function == 'attack':
             step = self._log_step(1)
             if step and step.attack and step.attack[1]:
@@ -600,6 +605,22 @@ class ScriptedRandom(random.Random):
                     return found
         return None
 
+    def _next_to_act(self, events):
+        """Of the simulator's events (an OnStart band the game plays in a random order), the one whose card acts first
+        in the log's step, among the effects not yet matched: by card id and player."""
+        step = self._log_step()
+        if step is None:
+            return None
+        for i, beat in enumerate(step.beats):
+            if beat.kind != 'effect' or self.used[(step.index, 'actor', beat.actor)]:
+                continue
+            for event in events:
+                source = event.source
+                if sim_card_id(source.id) == sim_card_id(beat.source) and source.player.id == beat.player:
+                    self.used[(step.index, 'actor', beat.actor)] += 1  # (all of the card's effects in the step)
+                    return event
+        return None
+
     def _from_hints(self, step, seq, first, source_id):
         if isinstance(first, type):  # a card class: a random summon or spell
             for i, wanted in enumerate(step.hint_ids):
@@ -610,17 +631,22 @@ class ScriptedRandom(random.Random):
                     self.used[(step.index, 'id', i)] += 1
                     return found
         elif hasattr(first, 'position') and hasattr(first, 'player'):  # a character
-            # the step's next unused hint that is among the choices (the log's order first, then any unused one)
+            # the step's next unused hint that is among the choices (the log's order first, then any unused one).
+            # The same card in the hinted slot first: another character can stand there by the time the simulator
+            # picks (a slay effect named the Tweedle Dee a Mummy killed; its Tweedle Dum then took that slot before
+            # the Mummy's Last Breath picked), and only then whoever is in the slot (a transform, an alias).
             cursor = self.used[(step.index, 'cursor')]
-            for i in list(range(cursor, len(step.hints))) + list(range(cursor)):
-                (player, slot, _), source = step.hints[i]
-                if self.used[(step.index, 'hint', i)] or (source_id is not None and source != source_id):
-                    continue
-                found = next((c for c in seq if c.player.id == player and c.position == slot), None)
-                if found is not None:
-                    self.used[(step.index, 'hint', i)] += 1
-                    self.used[(step.index, 'cursor')] = i + 1
-                    return found
+            for same_card in (True, False):
+                for i in list(range(cursor, len(step.hints))) + list(range(cursor)):
+                    (player, slot, hinted), source = step.hints[i]
+                    if self.used[(step.index, 'hint', i)] or (source_id is not None and source != source_id):
+                        continue
+                    found = next((c for c in seq if c.player.id == player and c.position == slot
+                                  and (not same_card or sim_card_id(c.id) == sim_card_id(hinted))), None)
+                    if found is not None:
+                        self.used[(step.index, 'hint', i)] += 1
+                        self.used[(step.index, 'cursor')] = i + 1
+                        return found
         return None
 
     def _unsteered(self):
@@ -807,9 +833,12 @@ def with_what_the_fight_showed(fight: LoggedFight, data: dict) -> dict:
         crocs = [char for char in board['characters'] if char['id'] == CAPTAIN_CROC and 'swallowed' not in char]
         if swallowed and crocs:
             # What a Croc swallowed is never logged, only what its Last Breath summoned. (With several Crocs on a
-            # side, all of it goes to the first one.)
+            # side, all of it goes to the first one.) Its stats as it came out (its CreateCard, before the side's
+            # auras are lent to it) are its own: the Croc must not take auras away from them (log_parser.Crocs._own
+            # marks them the same way for later fights).
             crocs[0]['swallowed'] = [{'id': card_id_, 'attack': attack, 'health': health, 'golden': golden,
-                                      'cost': 0, 'tribes': card_tribes(card_id_), 'quest_counter': 0}
+                                      'cost': 0, 'tribes': card_tribes(card_id_), 'quest_counter': 0,
+                                      'own_stats': True}
                                      for card_id_, golden, attack, health in swallowed]
         treasures = board['treasures']
         if 'SBB_TREASURE_COMPACTMIRROR' in treasures:
