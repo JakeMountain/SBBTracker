@@ -188,8 +188,8 @@ Characters that die at the same moment (both fighters of an attack, the targets 
 
 Also, from SBBBattleSim#12 (143 death steps in the saved logs; no validator for these): Phoenix Feather, Charon and
 Coin of Charon come first; Mordred comes after the Last Breaths, and Time Flies after those that summon but before the rest (TO-022); at equal priority watchers come before
-Last Breaths; a dead character keeps the stats it died with. Last Breath order between characters: the first
-player's characters go first, and within one side the highest slot goes first. Both are *likely*: see below.
+Last Breaths; a dead character keeps the stats it died with. Last Breath order between characters: TO-040 (the
+summoning ones first, then the attacking side's, then from the highest slot).
 
 ### TO-001  A character's Death line comes before its own Last Breath
 Rule:        `Death` of a character, then its `LASTBREATH` effect.
@@ -242,7 +242,45 @@ Rule:        The first `LASTBREATH` of the step is the attacker's side's. Not es
 Evidence:    held 5/6 steps; counterexamples: 1 (validator, 3 log(s))
 Confidence:  likely
 Validator:   TO-011
-Simulator:   not checked (it plays the first player's characters first)
+Simulator:   matches for Last Breaths of the same kind (TO-040 b). The validator's counterexamples are mostly
+             TO-040 a: a summoning Last Breath on the attacked side goes first.
+
+### TO-040  Last Breaths of characters that die together: summoning ones first, then the attacker's side, then the highest slot
+Rule:        Among the Last Breaths of one death step (after the priorities above: Phoenix Feather, Wombats in
+             Disguise, ...):
+             a. those that summon play before those that don't, on both sides; Three Big Pigs' plays after the other
+                summoning ones, on both sides;
+             b. then, in an attack, the attacking side's before the attacked side's;
+             c. then, on one side, from the highest slot (the order the log lists the deaths), attacked or not.
+Evidence:    83 death steps with two or more Last Breaths in this machine's logs and the shared logs (2026-12-16;
+             scratchpad script lb_rules.py). The old simulator order (first player, then highest slot) fit 40 of
+             them; this rule fits 76, and every one of the 8 same-side steps.
+             a: about 20 steps where a summoning Last Breath on the attacked side came before the attacker's
+             non-summoning one (Papa Bear, Princess Peep, Black Cat, Tweedle Dee, Wombats before Friendly Spirit,
+             Monster Book, Puff Puff, Lucky, Good Boy, Wretched Mummy). game.log 2026-12-14 fight 10 (round 11,
+             line ~52148): a Three Big Pigs attacked by our Mummy put Pigs into the two free slots, then the Mummy
+             killed a Riverwish Mermaid; the simulator had the Mummy first and a third Pig in the Mermaid's slot.
+             Pigs last: game.log 2026-12-14 fight 14 (round 15, line 70198): Doombreath killed a Papa Bear (slot 1,
+             attacked) and the Three Big Pigs behind it (slot 5): Mama Bear first, then one Pig. Shared logs: a
+             Captain Croc (attacked) before the Three Big Pigs behind it, twice (cc1c4146 s7029d94-1 fight 16,
+             ff48249d s2c95da1-2 fight 15), and a Baby Bear (attacked side) before an attacking Three Big Pigs
+             (ff48249d s2c95da1-2 fight 12).
+             b: identical Last Breaths on both sides (Black Cat, Friendly Spirit, Puff Puff, Prized Pig, Lucky,
+             Wretched Mummy): the attacker's first in 9 of 10 steps.
+             c: Friendly Spirit 5 before 4 (both hit by Doombreath), Princess Peep 5 before Black Cat 4 and Black
+             Cat 1 before 0 (start-of-brawl damage), Wombats in Disguise 5 before the attacked one at 1 (corpus
+             2026-12-11 fight 14: this is why it is not "the attacked character first", which fits the Papa Bear
+             and Croc steps too).
+             Exceptions (open): Black Cat (attacked) before Black Cat (attacker), once (s7f17701 fight 6); Captain
+             Croc (attacked) before an attacking Papa Bear and an attacking Black Cat; Tweedle Dee (attacked) before
+             an attacking Great Pumpkin; an attacking Monster Book before Tweedle Dee (attacked). Croc may rank
+             early as Pigs rank late; no log settles it. A Wretched Mummy that died slaying under Trophy Hunter plays
+             its Last Breath first (TO-010), not an exception.
+Confidence:  likely (a, b); hypothesis for why Three Big Pigs plays late (the game's own per-card order, perhaps;
+             its Pigs are the one summon with the `SUMMON_JUMPING` effect)
+Validator:   none (scratchpad lb_rules.py scored the candidates)
+Simulator:   matches (engine: `action.die_together` orders Last Breaths by priority, then summoning first with
+             `OnDeath.summon_rank`, Three Big Pigs 1, then `attacker`'s side, then slot; SBBBattleSim simfix-lborder)
 
 ### TO-003  What a Last Breath summons appears after the Last Breath's effect line
 Rule:        `LASTBREATH` of Black Cat, then `Cat` is created. (Only Black Cat is checked: other summoners' lines
@@ -278,16 +316,12 @@ Simulator:   matches (engine: `action._death_priority` moves every Last Breath o
   character), whether a summoning Last Breath on the *other* side also comes before the Time Flies (no log; the
   simulator keeps it first), and whether Mordred's summon also comes before the other Last Breaths (hypothesis:
   the simulator leaves Mordred after them).
-- Whether summoning Last Breaths come before the other Last Breaths in every death step, Time Flies or not. That
-  would also explain the Princess Peep before Friendly Spirit exception below. Tried in the simulator: no corpus
-  fight changes either way, so it's untested, not adopted.
+- Summoning Last Breaths before the others in every death step, Time Flies or not: now adopted (TO-040 a), with
+  ~20 logged steps for it; it also explains the Princess Peep before Friendly Spirit exception below.
 - Mordred with an empty hand or a full board (the simulator spends the trigger, and the card stays in hand): no log.
-- **Order between Last Breaths of different sides.** SBBBattleSim#12 chose first player first, highest slot first
-  within a side, from two logged cases. The validator now reads sides (TO-011): with Last Breaths on both sides in
-  one step, the attacker's side played first in all but one step (5 of 6, one step being in two logs). The
-  exception is a Friendly Spirit (the attacker, Opponent) dying against a Princess Peep (Me): Peep's Last Breath
-  and its Sheep came first. Candidate explanations to test with more logs: the slot of each dead character, or the
-  Last Breath's own priority. Until then the simulator's rule is unproven for this case.
+- **Order between Last Breaths of different sides.** Settled for most steps by TO-040 (summoning first, then the
+  attacker's side); its exceptions are listed there. Deaths outside an attack (spells, effects) still use the first
+  player's side first: no log has shown Last Breaths on both sides there.
 - Whether a summon fills a slot freed by a simultaneous death before another Last Breath plays.
 
 ## 4. Summons and transforms
@@ -658,6 +692,7 @@ a game has a result line too (`ActionBrawlComplete`, checked 2026-12-08).
 | Card | Rule it bends | Detail |
 |---|---|---|
 | Princess Peep (and any Trophy Hunter slay Last Breath) | TO-008, TO-009 | Last Breath before the watchers: TO-010 |
+| Three Big Pigs | TO-040 c (and b) | Its Last Breath plays after every other summoning Last Breath of the step, whatever the slots and sides: TO-040 a |
 
 ## Finding more rules
 

@@ -631,17 +631,22 @@ class ScriptedRandom(random.Random):
                     self.used[(step.index, 'id', i)] += 1
                     return found
         elif hasattr(first, 'position') and hasattr(first, 'player'):  # a character
-            # the step's next unused hint that is among the choices (the log's order first, then any unused one)
+            # the step's next unused hint that is among the choices (the log's order first, then any unused one).
+            # The same card in the hinted slot first: another character can stand there by the time the simulator
+            # picks (a slay effect named the Tweedle Dee a Mummy killed; its Tweedle Dum then took that slot before
+            # the Mummy's Last Breath picked), and only then whoever is in the slot (a transform, an alias).
             cursor = self.used[(step.index, 'cursor')]
-            for i in list(range(cursor, len(step.hints))) + list(range(cursor)):
-                (player, slot, _), source = step.hints[i]
-                if self.used[(step.index, 'hint', i)] or (source_id is not None and source != source_id):
-                    continue
-                found = next((c for c in seq if c.player.id == player and c.position == slot), None)
-                if found is not None:
-                    self.used[(step.index, 'hint', i)] += 1
-                    self.used[(step.index, 'cursor')] = i + 1
-                    return found
+            for same_card in (True, False):
+                for i in list(range(cursor, len(step.hints))) + list(range(cursor)):
+                    (player, slot, hinted), source = step.hints[i]
+                    if self.used[(step.index, 'hint', i)] or (source_id is not None and source != source_id):
+                        continue
+                    found = next((c for c in seq if c.player.id == player and c.position == slot
+                                  and (not same_card or sim_card_id(c.id) == sim_card_id(hinted))), None)
+                    if found is not None:
+                        self.used[(step.index, 'hint', i)] += 1
+                        self.used[(step.index, 'cursor')] = i + 1
+                        return found
         return None
 
     def _unsteered(self):

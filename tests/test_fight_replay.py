@@ -388,6 +388,26 @@ class ScriptedRandomTest(unittest.TestCase):
         self.assertEqual(a.unsteered, 5)
 
 
+    def test_a_hint_steers_to_the_card_it_named_not_to_whoever_took_its_slot_since(self):
+        """A step's effect lines name characters in slots; by the time the simulator picks, another card can stand in
+        that slot. A Mummy's slay line named the Tweedle Dee it killed (slot 4), whose Tweedle Dum then took slot 4
+        before the Mummy's Last Breath picked: the pick follows the line that named a card still there, Romeo
+        (shared log 2c3b3ed0 s1d55708-10, fight 9)."""
+        from types import SimpleNamespace as NS
+        mummy = 'SBB_CHARACTER_WRETCHEDMUMMY'
+        log = fr.Step(0, hints=[(('Them', 4, 'SBB_CHARACTER_TWEEDLEDEE'), mummy),
+                                (('Them', 7, 'SBB_CHARACTER_ROMEO'), mummy)])
+        recorder = fr._Recorder([])
+        recorder.steps.append(fr.Step(0))
+        rng = fr.ScriptedRandom([log], recorder)
+        them = NS(id='Them')
+        dum = NS(id='SBB_CHARACTER_TWEEDLEDUM', player=them, position=4)
+        romeo = NS(id='SBB_CHARACTER_ROMEO', player=them, position=7)
+        self.assertIs(rng.choice([dum, romeo]), romeo)
+        # (with no card left that a line named, whoever is in a named slot)
+        rng = fr.ScriptedRandom([log], recorder)
+        self.assertIs(rng.choice([dum]), dum)
+
     def test_a_band_the_game_plays_in_a_random_order_follows_the_log(self):
         """Robin Wood and the Helm of the Ugly Gosling play in either order (TO-007): the simulator's pick of the next
         one is steered to the card the log shows acting first, of the right player, each card once."""
