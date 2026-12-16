@@ -47,6 +47,7 @@ class OverlayState(QObject):
     sim_error = Signal(str, int)
     adv_lines_added = Signal(dict)
     luck_changed = Signal(object)  # (this fight's luck, this game's average luck so far), or None when cleared
+    crocs_changed = Signal(object)  # your Captain Crocs in the shop: {(zone, slot): what it holds} (croc_hover.py)
 
     def __init__(self, players: int = 8):
         super().__init__()
@@ -64,6 +65,7 @@ class OverlayState(QObject):
         self.turn_display_visible = False
         self.sim_events = []  # what the odds panel was told since the last board, in order
         self.luck = None  # (fight luck, game luck) of the fight just played, until the next board (docs/specs/luck.md)
+        self.crocs = {}  # what your Crocs in the shop hold, by where they are (log_parser.Crocs.shop_view)
 
     def new_game(self, show_turn_display: bool):
         self.player_places.clear()
@@ -75,6 +77,7 @@ class OverlayState(QObject):
         self.comps.clear()
         self.hero_rates.clear()
         self.round_num = None
+        self.set_crocs({})
         self.game_reset.emit()
         self.hero_rates_hidden.emit()
         self.in_brawl = True
@@ -132,6 +135,10 @@ class OverlayState(QObject):
     def update_comp(self, index, board, round_num):
         self.comps[index] = (board, round_num)
         self.comp_updated.emit(index, board, round_num)
+
+    def set_crocs(self, crocs: dict):
+        self.crocs = crocs
+        self.crocs_changed.emit(crocs)
 
     def set_hover(self, index, over: bool):
         self.hover_changed.emit(index, over)

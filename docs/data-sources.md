@@ -204,7 +204,8 @@ fight through the simulator. What it relies on, checked on 0.74.16 logs:
 - **Opponents' hands and shops.** Opponents' cards appear only on their fight boards. The tracker infers part of a
   hand from what a fight reveals, for example a Time Flies summoned from the hand (`RevealedHands`).
 - **What a Captain Croc holds.** A fight board shows only the Croc. `log_parser.Crocs` follows your Crocs from the
-  Croc Bait cast (and through triples and upgrades), matches them to the fight board by slot or hand place, and
+  Croc Bait cast (each card it removes, then the Croc made in its place; one cast can swallow several, and the
+  `ActionCastSpell` target is only one of them), through triples and upgrades, matches them to the fight board by slot or hand place, and
   learns any Croc,
   an opponent's included, from what its Last Breath summons. A fight with a Croc whose contents are unknown has no
   odds; once every such Croc has come out, the odds are worked out again (hindsight). **A spell cast twice** (Wand of

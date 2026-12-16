@@ -93,7 +93,8 @@ class FixtureLogTest(unittest.TestCase):
                             self.assertTrue(board["hero"].startswith("SBB_HERO_"), board["hero"])
                             self.assertGreater(board["level"], 0)
                             for character in board["characters"]:
-                                self.assertIn(":SBB_CHARACTER_", character)  # card ids, not the log's names
+                                # card ids, not the log's names (SBB_, or SPK_ for some: Empress Pea)
+                                self.assertRegex(character, r":(SBB|SPK)_CHARACTER_")
 
     def test_fixtures_hold_no_personal_data(self):
         for path in LOGS:

@@ -103,6 +103,7 @@ JOB_MATCHMAKING = "StateMatchmaking"
 JOB_CARDUPDATE = "CardUpdate"
 JOB_HERODISCOVER = "HeroDiscover"
 JOB_HINDSIGHT = "Hindsight"  # (fight boards with what the fight revealed, {'hand'/'croc': revealed counts})
+JOB_CROCS = "Crocs"  # in the shop: what each of your Captain Crocs holds, by where it is (Crocs.shop_view)
 JOB_FIGHTRESULT = "FightResult"  # an ActionBrawlComplete: who won the fight just shown (every fight has one)
 
 
@@ -1002,6 +1003,14 @@ FX_TRIPLE = 'FX_TRIPLECARDS_START'
 _UNKNOWN = object()
 
 
+def _held_view(card) -> dict:
+    """A card a Croc holds, for Crocs.shop_view."""
+    return {'id': card.content_id, 'golden': str(card.is_golden).lower() == 'true',
+            'attack': int(card.cardattack or 0), 'health': int(card.cardhealth or 0),
+            'own_stats': bool(getattr(card, 'own_stats', False)),
+            'held': [_held_view(inside) for inside in card.swallowed or ()] if card.content_id == CROC else []}
+
+
 @dataclass(eq=False)
 class _FightCroc:
     """A Captain Croc on a fight's board."""
@@ -1018,8 +1027,9 @@ class Crocs:
     place; the Croc's Last Breath summons that character (a golden Croc: all it holds). A fight board shows only the
     Croc, so the simulator is told what is inside (`Card.swallowed`), when it is known:
 
-    - Your own Crocs are followed through the shop by card uid. The cast names the character swallowed; the Croc made
-      next holds it, with the stats it had then and the spells you had cast by then (its own stats stay as they
+    - Your own Crocs are followed through the shop by card uid. While Croc Bait is being cast, each of your cards
+      removed is swallowed by the Croc made on the very next line, in its place (one cast can swallow several: the
+      cast's target is only one of them, and not always the first), with the stats it had then and the spells you had cast by then (its own stats stay as they
       were while it is inside: the played Croc gave back a golden 208/52 Witch swallowed at 208/52; what auras gave
       it, its own included, is worked out again when it comes out: TO-035). Three Crocs combined (FX_TRIPLECARDS_START names them) or one
       upgraded (Knighthood, Hand of Midas: an ActionTransformCard and a new card) hold all that theirs held, in that
@@ -1048,7 +1058,7 @@ class Crocs:
         self.place = {}  # uid of one of your Crocs -> (zone, slot) on the board or in the hand, or None
         self.pending = None  # what the next Croc of yours is made with (a cast, a triple, an upgrade)
         self.casting = None  # the last spell you cast, until the next one or a triple: what its repeats do
-        self.bait_croc = None  # the uid of the Croc the Croc Bait being cast made last
+        self.swallowing = None  # what the Croc made by the very next line holds: a card Croc Bait just removed
         self.fight = None  # fight uid -> _FightCroc, while a fight is on
         self.created = {}  # fight uid -> the card's CreateCard line, during the fight
         self.last_breath = None  # the uid of the character whose Last Breath played last, during the fight
@@ -1059,16 +1069,18 @@ class Crocs:
         """Follow one action. Returns end_fight()'s result when a fight ends, else None."""
         if self.fight is not None:
             return self._observe_fight(action)
+        swallowing, self.swallowing = self.swallowing, None  # (only the line right after the removal makes its Croc)
         if isinstance(action, Card):
             if not action.current_player or action.zone not in ('Char', 'Hand'):
                 return None
             uid = action.card_uid
-            if action.task == TASK_GETROUNDGATHER and self.pending is not None:
+            if action.task == TASK_GETROUNDGATHER and action.content_id == CROC and swallowing is not None:
+                if swallowing is not _UNKNOWN:
+                    self.held[uid] = swallowing
+            elif action.task == TASK_GETROUNDGATHER and self.pending is not None:
                 pending, self.pending = self.pending, None  # (whatever the next card is: a Shard of the Ice
                 if action.content_id == CROC and pending is not _UNKNOWN:  # Queen turns a Croc into another card)
                     self.held[uid] = pending
-                if action.content_id == CROC and self.casting == CROC_BAIT:
-                    self.bait_croc = uid
             elif action.task == TASK_GETROUNDGATHER and action.content_id == CROC and self.casting == EVIL_TWIN:
                 self.held[uid] = []  # (a plain copy: nothing in it)
             self.cards[uid] = action
@@ -1077,8 +1089,11 @@ class Crocs:
         elif isinstance(action, CardMove):
             if action.card_uid in self.place:
                 self.place[action.card_uid] = self._place(action)
-            if action.task == TASK_REMOVECARD and action.card_uid == self.bait_croc and self.casting == CROC_BAIT:
-                self.pending = self._swallowing(action.card_uid)  # (Croc Bait cast again swallows the Croc it made)
+            if action.task == TASK_REMOVECARD and self.casting == CROC_BAIT and action.card_uid in self.cards:
+                # Croc Bait swallowing one of your cards: the Croc made next, in its place, holds it. A cast can
+                # swallow several, each removed and then its Croc made (2026-12-16: one cast swallowed eleven, the
+                # target last), and a cast repeated swallows the Croc the first one made (Wand of Weirding)
+                self.swallowing = self._swallowing(action.card_uid)
         elif isinstance(action, CardEffect):
             self._effect(action)
         return None
@@ -1086,10 +1101,8 @@ class Crocs:
     def _effect(self, effect):
         if effect.action_type == EVENT_CASTSPELL:
             self.spells_cast += 1
-            self.casting, self.bait_croc = (effect.source[0] if effect.source else None), None
-        if effect.action_type == EVENT_CASTSPELL and effect.source and effect.source[0] == CROC_BAIT:
-            self.pending = self._swallowing(effect.targets[0][1] if effect.targets else None)
-        elif effect.action_type == EVENT_TRANSFORMCARD and effect.source and effect.source[0] == CROC:
+            self.casting = effect.source[0] if effect.source else None
+        if effect.action_type == EVENT_TRANSFORMCARD and effect.source and effect.source[0] == CROC:
             self.pending = self.held.get(effect.source[1], _UNKNOWN)
         elif effect.fx == FX_TRIPLE:
             self.casting = None
@@ -1117,6 +1130,21 @@ class Crocs:
         target.spells_cast = self.spells_cast - 1  # (before this cast)
         return [target]
 
+    def shop_view(self) -> dict:
+        """
+        What your Crocs on the board and in the hand hold, by where they are: {('Char' or 'Hand', slot): [held, in the
+        order they come out] or None when it isn't known}, each held card {'id': its log name, 'golden', 'attack',
+        'health', 'own_stats', 'held': what a Croc inside holds}. For the overlay's hover over your Croc.
+        """
+        view = {}
+        for uid, place in self.place.items():
+            card = self.cards.get(uid)
+            if place is None or card is None or card.content_id != CROC:  # (Shard of the Ice Queen: not a Croc now)
+                continue
+            held = self.held.get(uid)
+            view[(place[0], int(place[1]))] = None if held is None else [_held_view(inside) for inside in held]
+        return view
+
     # -- a fight -------------------------------------------------------------------------------------------------
 
     @staticmethod
@@ -1142,7 +1170,7 @@ class Crocs:
     def start_fight(self, brawldt):
         """Give each Croc on the fight's boards what it holds, when that is known, and watch the fight for the rest."""
         self.fight, self.created, self.last_breath = {}, {}, None
-        self.casting = self.bait_croc = None
+        self.casting = self.swallowing = None
         for playerid, board in brawldt.items():
             for card in board:  # (a Croc in the hand counts too: a card can summon from there)
                 if card.zone not in ('Char', 'Hand') or card.content_id != CROC:
@@ -1381,6 +1409,8 @@ class LogState:
         self.brawldt = None
         self.brawl_levels = {}
         self.character_slots = None
+        self.in_shop = False  # the shop is on screen: from a round's start to the next fight
+        self.croc_view = {}  # the last JOB_CROCS sent (the overlay forgets its Crocs with a new game)
 
     def read(self, lines):
         """The log's lines, passed on as they are read: the fight's are kept, to learn from (EverywhereBonuses)."""
@@ -1393,10 +1423,19 @@ class LogState:
         out = []
         try:
             self._handle(action, out)
+            self._crocs_shown(out)
         except Exception:
             # skip the one event; the lines after it are still read
             log_error_limited(f'handling {getattr(action, "task", None)}', 'Skipped a game event')
         return out
+
+    def _crocs_shown(self, out):
+        """JOB_CROCS when what your Crocs in the shop hold, or where they are, changed. Empty outside the shop: in a
+        fight the board is elsewhere on the screen, and the Crocs are copies that may die."""
+        view = self.crocs.shop_view() if self.in_shop and self.crocs.fight is None else {}
+        if view != self.croc_view:
+            self.croc_view = view
+            out.append(Update(JOB_CROCS, view))
 
     def _handle(self, action, out):
         if action.task == TASK_NEWGAME:
@@ -1406,6 +1445,7 @@ class LogState:
             return
         self.players.resolve(action)
         if action.task == TASK_ENDGAME:
+            self.in_shop = False
             out.append(Update(JOB_ENDGAME, action))
             return
 
@@ -1436,12 +1476,14 @@ class LogState:
         elif action.task == TASK_ADDPLAYER:
             out.append(Update(JOB_PLAYERINFO if self.updating_players else JOB_HEALTHUPDATE, action))
         elif action.task == TASK_GATHERIDS:
+            self.in_shop = False
             self.me = action.player1 if action.you[0] else action.player2 if action.you[1] else self.me
             self.inbrawl = True
             self.brawldt = {action.player1: [], action.player2: []}
             self.brawl_levels = action.levels
             self.character_slots = defaultdict(set)
         elif action.task == TASK_GETROUND:
+            self.in_shop = True
             out.append(Update(JOB_ROUNDINFO, action))
             # The post-combat player snapshot follows the shop phase start. In ranked the turn timer (ENDCOMBAT)
             # fires before it, but against bots it fires after, so re-arm player updates here too.
