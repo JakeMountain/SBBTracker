@@ -12,7 +12,6 @@ nothing about the parser. No Qt, so it can be tested on its own.
                  "spells_cast": n   (yours: the spells you have cast this game, as the log shows them)
                  "everywhere": {"monster": [attack, health]}   (what the player's "everywhere" effects give each new
                                 card of a tribe, when a fight has shown it: log_parser.EverywhereBonuses)
-                 "shop_board": True   (your own board: the spells you cast in the shop that act when cast have acted)
                  "mihri_buff": n   (King Lion only)
                  "knocked_out": True   (only when the hero's health is 0 or less: the player is out of the game and
                                         this board is its ghost, which fights without its hero's ability, TO-037)}}
@@ -59,8 +58,6 @@ def from_boards(boards: dict) -> dict:
     for player, cards in boards.items():
         player_data = {'characters': [], 'treasures': [], 'hero': None, 'spells': [], 'level': 0, 'hand': []}
         hero_counter = 0
-        if any(getattr(card, 'current_player', False) for card in cards):
-            player_data['shop_board'] = True  # (yours: its spells that act when cast have acted, in the shop)
         for card in cards:
             if card.zone == 'Char':
                 player_data['characters'].append(_character(card))

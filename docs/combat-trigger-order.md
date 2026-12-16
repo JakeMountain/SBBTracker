@@ -85,21 +85,24 @@ Confidence:  likely
 Validator:   none
 Simulator:   matches (`attacks_first` on heroes, spells and treasures; test_attack_first.py)
 
-### TO-034  A spell whose effect is permanent acted in the shop and is not cast again at the start
-Rule:        Blessing of Athena ("Give your characters +1/+1 permanently") acts when it is cast in the shop: the
-             board the fight starts from already has it. It is not cast again at the start of the brawl. Every
-             other start-of-brawl spell (damage, "this brawl", "at the start of the brawl") does act at the start.
-             A spell cast at random at the start (Deck of Many Things) acts whatever it is.
-             The same holds for the spells that buff "this brawl" (Ride of the Valkyries): the *local player's* board in
-             the log already has the buff from the shop cast (`shop_board`, set for the local player's board;
-             `Spell.shown_in_your_shop`), but an opponent's board comes without it and the game casts it at the start.
-             Valkyries was cast twice on the local board in two fights (Player.log 2026-12-16 #6, #26) before this.
-Evidence:    one played fight (2026-12-09-b #32: the board stayed 11/11 with a Blessing cast in the shop); card text;
-             Valkyries on the local board (2026-12-16 #6, #26) and on opponents' (8 corpus fights).
+### TO-034  A buff spell held in the Spell zone is already on the board and is not cast again at the start
+Rule:        A spell that buffs your own characters, Blessing of Athena ("+1/+1 permanently") and Ride of the Valkyries
+             ("+4 Attack this brawl"), is already in the stats of the board the fight starts from: the Spell card stays
+             in the zone, nothing is cast at the start, no FX plays. This holds for every board, yours or an
+             opponent's. Every other start-of-brawl spell (damage, Earthquake, Falling Stars, Pigomorph) does act at
+             the start. A spell cast at random at the start (Deck of Many Things) acts whatever it is, Valkyries and
+             Blessing included.
+Evidence:    Blessing: one played fight (2026-12-09-b #32: the board stayed 11/11), two opponents' fights in the corpus.
+             Valkyries: yours cast in the shop, then not again (Player.log 2026-12-16 #6, #26); an opponent's, held and
+             never cast, with a Forking Rod that would have doubled it (the same game's #15, round 16: the board was
+             +8 Attack short of the simulator's, no FX, no buff lines; shared-beauty #11). Valkyries seen acting is
+             always one a Deck of Many Things or The Fates created and cast (2026-12-11-b, shared-medusa-appletree).
+             No log shows a held buff spell acting at the start.
 Confidence:  likely
 Validator:   none (the replay corpus covers the fights)
-Simulator:   matches (`Spell.acts_in_the_shop` for permanent effects, every board; `Spell.shown_in_your_shop` for
-             "this brawl" buffs, the local board only; SBBBattleSim#28; test_start_of_brawl_order.py)
+Simulator:   matches (`Spell.acts_in_the_shop`, set on both spells; SBBBattleSim#28; test_start_of_brawl_order.py).
+             An earlier version had this only for the local board (`shop_board`) and cast an opponent's Valkyries at
+             the start: that took the Deck's and Fates' random casts for held spells.
 
 ## 2. One attack
 
