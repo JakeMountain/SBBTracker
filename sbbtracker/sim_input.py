@@ -76,7 +76,12 @@ def from_boards(boards: dict) -> dict:
             elif card.zone == 'Spell' or (card.zone == 'NONE' and '_SPELL_' in card.content_id):
                 player_data['spells'].append(card.content_id)
             elif card.zone == 'Hand':
-                player_data['hand'].append(_character(card))
+                character = _character(card)
+                if getattr(card, 'assumed', False):
+                    # Known from what a fight showed: the card as it came out, before its side's auras (a real hand
+                    # card is shown with them: Player.work_out_own_stats)
+                    character['own_stats'] = True
+                player_data['hand'].append(character)
         if player_data['hero'] == 'SBB_HERO_KINGLION':
             player_data['mihri_buff'] = int(hero_counter) if hero_counter and int(hero_counter) > 0 else 0
         sim_data[player] = player_data

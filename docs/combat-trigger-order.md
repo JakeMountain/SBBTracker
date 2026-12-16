@@ -85,15 +85,24 @@ Confidence:  likely
 Validator:   none
 Simulator:   matches (`attacks_first` on heroes, spells and treasures; test_attack_first.py)
 
-### TO-034  A spell whose effect is permanent acted in the shop and is not cast again at the start
-Rule:        Blessing of Athena ("Give your characters +1/+1 permanently") acts when it is cast in the shop: the
-             board the fight starts from already has it. It is not cast again at the start of the brawl. Every
-             other start-of-brawl spell (damage, "this brawl", "at the start of the brawl") does act at the start.
-             A spell cast at random at the start (Deck of Many Things) acts whatever it is.
-Evidence:    one played fight (2026-12-09-b #32: the board stayed 11/11 with a Blessing cast in the shop); card text.
+### TO-034  A buff spell held in the Spell zone is already on the board and is not cast again at the start
+Rule:        A spell that buffs your own characters, Blessing of Athena ("+1/+1 permanently") and Ride of the Valkyries
+             ("+4 Attack this brawl"), is already in the stats of the board the fight starts from: the Spell card stays
+             in the zone, nothing is cast at the start, no FX plays. This holds for every board, yours or an
+             opponent's. Every other start-of-brawl spell (damage, Earthquake, Falling Stars, Pigomorph) does act at
+             the start. A spell cast at random at the start (Deck of Many Things) acts whatever it is, Valkyries and
+             Blessing included.
+Evidence:    Blessing: one played fight (2026-12-09-b #32: the board stayed 11/11), two opponents' fights in the corpus.
+             Valkyries: yours cast in the shop, then not again (Player.log 2026-12-16 #6, #26); an opponent's, held and
+             never cast, with a Forking Rod that would have doubled it (the same game's #15, round 16: the board was
+             +8 Attack short of the simulator's, no FX, no buff lines; shared-beauty #11). Valkyries seen acting is
+             always one a Deck of Many Things or The Fates created and cast (2026-12-11-b, shared-medusa-appletree).
+             No log shows a held buff spell acting at the start.
 Confidence:  likely
-Validator:   none (the replay corpus covers the fight)
-Simulator:   matches (`Spell.acts_in_the_shop`, SBBBattleSim#28; test_start_of_brawl_order.py)
+Validator:   none (the replay corpus covers the fights)
+Simulator:   matches (`Spell.acts_in_the_shop`, set on both spells; SBBBattleSim#28; test_start_of_brawl_order.py).
+             An earlier version had this only for the local board (`shop_board`) and cast an opponent's Valkyries at
+             the start: that took the Deck's and Fates' random casts for held spells.
 
 ## 2. One attack
 
@@ -156,6 +165,18 @@ Confidence:  confirmed
 Validator:   TO-004
 Simulator:   matches (SBBBattleSim#9)
 
+"Attacked and killed" is every character the attack damages, not only its target: Doombreath's splash killed a
+Wizard and a Royal behind the target and each brought a bonus attack (Player.log 2026-12-16, round 16). A Royal that
+Phoenix Feather returns still counts: the return puts the same object back on the board, which must not cancel
+the Wizard's pending trigger (the death events are not "gone since" while the character is on the board again).
+
+Each attack has its own queue of bonus attacks. They play when that attack has played out, each followed by what it
+set off in turn, *before* the bonus attacks that an attack higher up is still waiting to make: with two Wizards
+queued by one death, the first Wizard's attack kills an enemy Royal, the enemy Wizard answers, and the second of my
+Wizards (and the repeats the reply queued) play in that order: reply and its subtree first, the older sibling last
+(`combat.attack`; test_courtwizard.py). The queue had been one per player, which put the older sibling ahead of the
+reply's own attacks.
+
 A Court Wizard's bonus attack is made from the slot the Wizard holds when it plays (it may have been brought back
 into another slot meanwhile).
 
@@ -175,11 +196,34 @@ Confidence:  confirmed
 Validator:   TO-006
 Simulator:   matches
 
+### TO-041  A character's slay abilities play one after the other, each with its extra triggers
+Rule:        When a character kills, its slay abilities (its own, the ones a Support gives it, Trophy Hunter's
+             Last Breaths) play in the order of their priority, and each plays all of its triggers, with what it sets
+             off (Baba Yaga's extra triggers, the slay watchers: Shadow Assassin), before the next one starts. They
+             play before the Last Breaths. A dead attacker without a Last Breath has left by then (its slay's summon
+             can take its slot: Southern Siren), one with a Last Breath still holds its slot (TO-006, TO-010).
+Evidence:    Player.log 2026-12-16 fights 14 and 15 (corpus 2026-12-16-merlin): Trophy Hunter's Empress Pea died
+             killing, with two Riverwish Mermaid slays and her Last Breath as a slay, each re-triggered five times
+             by Baba Yaga. The ten Mermaid gains (+1/+1 each) all came before the first of her six Last Breath
+             effects, which gave her supports 83 Attack each, her Attack after the gains (the simulator ran five
+             Last Breaths at 73, then the gains, then the last at 83: 454 against 504). Only that one fight tells the
+             order of abilities with extra triggers. Slot holding: a Southern Siren (no Last Breath) that died slaying
+             summoned its copy into its own slot on a full board (2026-12-14 fight 10), while a Princess Peep (a Last
+             Breath) put her slay Sheep around her slot (TO-010).
+Confidence:  likely
+Validator:   none (the replay corpus covers the fights)
+Simulator:   matches (`combat._slay`: one executor per ability, so an ability's reactions come right after it;
+             test_advanced_slay.py; `action.die_together`: the dead attacker with a Last Breath keeps its slot, via
+             `Player.leave_board(hold_slot=True)`, until the slays are done, its auras and supports end as for
+             the others; no per-card flags). An earlier version ran every ability once, then all the extra triggers
+             last-ability-first, and held a Support's slay back until the dead had left.
+
 ## 3. Death resolution
 
 Characters that die at the same moment (both fighters of an attack, the targets of one effect) resolve like this:
 
-1. They all leave the board, and their auras and supports end (TO-002).
+1. They all leave the board, and their auras and supports end (TO-002). A dead attacker that has a Last Breath
+   still holds its slot until step 2 is done (the others free theirs: TO-041).
 2. An attack's slay plays (TO-006). Exception, TO-010: a character that died slaying (Trophy Hunter) has its
    Last Breath here, while the dead still hold their slots.
 3. The cards watching for deaths play, each with everything it sets off, nested deaths and their Last Breaths
@@ -190,6 +234,7 @@ Also, from SBBBattleSim#12 (143 death steps in the saved logs; no validator for 
 Coin of Charon come first; Mordred comes after the Last Breaths, and Time Flies after those that summon but before the rest (TO-022); at equal priority watchers come before
 Last Breaths; a dead character keeps the stats it died with. Last Breath order between characters: TO-040 (the
 summoning ones first, then the attacking side's, then from the highest slot).
+
 
 ### TO-001  A character's Death line comes before its own Last Breath
 Rule:        `Death` of a character, then its `LASTBREATH` effect.
@@ -355,6 +400,10 @@ Evidence:    the simulator's table (`utils.get_spawn_positions`) replays 101 log
 Confidence:  likely
 Validator:   none (to do: compare each `CreateCard` slot with the dead character's slot and the free slots)
 Simulator:   matches (same table)
+
+A Reduplicator ("the first character you summon each combat is copied") copies the first character of the batch
+summoned and places the copy by this table from that character's slot, not the last one (corpus 2026-12-16 fight 25: Princess Peep's four Sheep, the copy
+of the Sheep that came first; the simulator had copied the last).
 
 Established by fight replay (SBBBattleSim#12): Three of Swords gives +3 Attack to every character, summons and
 transforms included; Shoulder Faeries copy the strongest Evil's Attack and keep the Wombats' buff; The Great Pumpkin
@@ -614,6 +663,22 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
   simulator used to take "golden" for "no quest" and dropped her Slay with it (so Bad Moon, Cloak of the Assassin
   and Baba Yaga missed her). Whether a regular Brave Princess keeps Slay after completing her quest: hypothesis
   (the simulator says yes).
+
+- **Your own hand is shown with the board's auras in its stats.** A card in the local player's hand carries what
+  the board lends it at that moment: a Time Flies shows 5/5 in the hand when a Power Orb or Moonsong Horn lends +3/+3,
+  and arrives 5/5, not 8/8. The simulator reads hand cards as shown (`Player.work_out_own_stats` takes the lent
+  stats back off, then the board lends them again on arrival, so an aura that has gone by then, or a source that
+  died, is right). Position-based auras (Sting) are not in the shown stats. A tribe-changing aura (The World Tree:
+  "your characters count as all types") is in the shown card's tribes, which is why a hand Time Flies is Good for
+  Fairy Godmother. Cards a fight revealed of an opponent's hand are their own stats (`own_stats`), nothing lent.
+  Evidence: the Time Flies fights of Player.log 2026-12-16 (World Tree, Godmother, Moonsong Horn; corpus
+  2026-12-16). Likely. Code: `Player.__init__` (`own_stats` marks the other kind), test_hand_summons.py.
+
+- **Which hand card comes out first.** The one that has been in the hand longest. Hypothesis, one sighting (a Time
+  Flies taken off the board into hand slot 2 came out before the one bought into slot 1; corpus 2026-12-16).
+  The tracker also follows a card moved from the board (or shop) into the hand: the game only sends the move
+  (`HandTracker`; a card taken back off the board used to vanish). Checked on the fixture logs: every card the
+  tracker holds at a fight is in the hand the next round lists, none invented.
 
 - **What a fight reveals of an opponent's hand.** The log never shows an opponent's hand; a fight shows a Time Flies
   when it comes out, with the stats it had in the hand (it may have been buffed in the shop). The first card the

@@ -395,7 +395,9 @@
       "spells": [
        "SBB_SPELL_EENIEMEENIEMINEYMO"
       ],
-      "hand": []
+      "hand": [
+       "SBB_CHARACTER_BABYROOT"
+      ]
      },
      "Player7   ": {
       "hero": "SBB_HERO_GEPETTO",
@@ -442,6 +444,8 @@
        "SBB_SPELL_EENIEMEENIEMINEYMO"
       ],
       "hand": [
+       "SBB_CHARACTER_FATDRAGON",
+       "SBB_CHARACTER_FATDRAGON",
        "SBB_CHARACTER_LONELYPRINCE"
       ]
      },
@@ -494,8 +498,8 @@
       ],
       "hand": [
        "SBB_CHARACTER_FATDRAGON",
-       "SBB_CHARACTER_FATDRAGON",
-       "SBB_CHARACTER_WIZARD'SFAMILIAR"
+       "SBB_CHARACTER_WIZARD'SFAMILIAR",
+       "SBB_CHARACTER_FATDRAGON"
       ]
      },
      "Player6   ": {
@@ -651,7 +655,8 @@
       ],
       "hand": [
        "SBB_CHARACTER_FATDRAGON",
-       "SBB_CHARACTER_FATDRAGON"
+       "SBB_CHARACTER_FATDRAGON",
+       "SBB_CHARACTER_GRUMBLEGORE"
       ]
      },
      "Player2   ": {
@@ -701,7 +706,8 @@
       "spells": [],
       "hand": [
        "SBB_CHARACTER_FATDRAGON",
-       "SBB_CHARACTER_FATDRAGON"
+       "SBB_CHARACTER_FATDRAGON",
+       "SBB_CHARACTER_WATERWRAITH"
       ]
      },
      "Player3   ": {
@@ -751,10 +757,10 @@
        "SBB_SPELL_HERMESMAGICBEANS"
       ],
       "hand": [
-       "SBB_CHARACTER_FATDRAGON",
-       "SBB_CHARACTER_MEDUSA",
        "SBB_CHARACTER_SUMMONER",
-       "SBB_CHARACTER_NIGHTSTALKER"
+       "SBB_CHARACTER_NIGHTSTALKER",
+       "SBB_CHARACTER_FATDRAGON",
+       "SBB_CHARACTER_MEDUSA"
       ]
      },
      "Player3   ": {

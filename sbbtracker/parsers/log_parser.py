@@ -740,6 +740,8 @@ class HandTracker:
 
     def reset(self):
         self.cards = defaultdict(dict)  # playerid -> card uid -> latest Hand-zone card action
+        self.elsewhere = {}  # card uid -> its latest card action outside the hand (a card can come back to it)
+        self.age = {}  # card uid -> how many cards were seen before it (the order the cards were first seen in)
 
     def _discard(self, uid):
         for cards in self.cards.values():
@@ -749,12 +751,16 @@ class HandTracker:
         uid = getattr(action, 'card_uid', None)
         if not uid or uid == '00000000':
             return
+        self.age.setdefault(uid, len(self.age))
         if action.task in (TASK_GETROUNDGATHER, TASK_UPDATECARD):
             if action.zone == 'Hand':
                 self._discard(uid)
                 self.cards[action.playerid][uid] = action
+                self.elsewhere.pop(uid, None)
             else:
                 self._discard(uid)
+                if action.playerid and action.zone in ('Char', 'Shop'):
+                    self.elsewhere[uid] = action
         elif action.task == TASK_MOVECARD:
             if action.zone != 'Hand':
                 self._discard(uid)
@@ -763,15 +769,26 @@ class HandTracker:
                     if uid in cards:
                         cards[uid] = copy.copy(cards[uid])
                         cards[uid].slot = action.slot
+                        return
+                # A card moved into the hand from the board or the shop (a Time Flies taken back off the board): the
+                # game doesn't show it again, it is the card as it was last shown (Player.log 2026-12-16, round 16)
+                card = self.elsewhere.pop(uid, None)
+                if card is not None:
+                    card = copy.copy(card)
+                    card.zone, card.slot = 'Hand', action.slot
+                    self.cards[card.playerid][uid] = card
         elif action.task == TASK_REMOVECARD:
             self._discard(uid)
+            self.elsewhere.pop(uid, None)
 
     def add_to(self, brawldt):
         """Add each fighter's hand to their board, unless the game already sent it."""
         for playerid, board in brawldt.items():
             if any(card.zone == 'Hand' for card in board):
                 continue
-            for card in sorted(self.cards.get(playerid, {}).values(), key=lambda card: int(card.slot or 0)):
+            # (In the order the game takes them: the card that has been in the hand longest comes out first. Hypothesis,
+            # one sighting: a Time Flies taken off the board, slot 2, came out before the one bought into slot 1.)
+            for uid, card in sorted(self.cards.get(playerid, {}).items(), key=lambda item: self.age.get(item[0], 0)):
                 card = copy.copy(card)
                 card.task = TASK_GETROUNDGATHER
                 board.append(card)

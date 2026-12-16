@@ -70,6 +70,28 @@ class HandTrackerTest(unittest.TestCase):
                   '[RECV] @0 [ActionRemoveCard] BlackCat<0d188160>')
         self.assertEqual(self.board(), [])
 
+    def test_a_card_taken_off_the_board_into_the_hand_is_in_the_hand(self):
+        """The game doesn't show it again, only moves it (Player.log 2026-12-16, round 16: a Time Flies taken back off
+        the board was lost from the hand, and then never came out in the simulated fight)."""
+        self.feed('[RECV] @0 [ActionUpdateCard] TimeFlies<75c8c5aa> Mountain23<U>:Char[2] 2/2 Cost:4 Flags:+M',
+                  '[RECV] @0 [ActionMoveCard] TimeFlies<75c8c5aa> --> Hand[0]')
+        board = self.board()
+        self.assertEqual([(c.content_id, c.zone, c.slot) for c in board], [('TimeFlies', 'Hand', '0')])
+
+    def test_a_card_taken_off_the_board_and_put_back_is_not_in_the_hand(self):
+        self.feed('[RECV] @0 [ActionUpdateCard] TimeFlies<75c8c5aa> Mountain23<U>:Char[2] 2/2 Cost:4 Flags:+M',
+                  '[RECV] @0 [ActionMoveCard] TimeFlies<75c8c5aa> --> Hand[0]',
+                  '[RECV] @0 [ActionMoveCard] TimeFlies<75c8c5aa> --> Char[3]')
+        self.assertEqual(self.board(), [])
+
+    def test_the_hand_comes_out_oldest_card_first(self):
+        """The game takes the Time Flies that has been in the hand longest first (hypothesis: one sighting, a card
+        taken off the board into slot 2 came out before the one bought into slot 1)."""
+        self.feed('[RECV] @0 [ActionUpdateCard] TimeFlies<aaaaaaaa> Mountain23<U>:Char[2] 2/2 Cost:4 Flags:+M',
+                  '[RECV] @0 [ActionUpdateCard] TimeFlies<bbbbbbbb> Mountain23<U>:Hand[1] 2/2 Cost:4 Flags:+M',
+                  '[RECV] @0 [ActionMoveCard] TimeFlies<aaaaaaaa> --> Hand[2]')
+        self.assertEqual([c.card_uid for c in self.board()], ['aaaaaaaa', 'bbbbbbbb'])
+
     def test_board_that_already_has_a_hand_is_left_alone(self):
         self.feed('[RECV] @0 [ActionUpdateCard] TimeFlies<75c8c5aa> Mountain23<U>:Hand[0] 2/2 Cost:4 Flags:+M')
         sent = action('[RECV] @0 [ActionCreateCard] TimeFlies<75c8c5aa> Mountain23<U>:Hand[0] 2/2 Cost:4')
