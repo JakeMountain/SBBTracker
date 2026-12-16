@@ -200,27 +200,30 @@ Simulator:   matches
 Rule:        When a character kills, its slay abilities (its own, the ones a Support gives it, Trophy Hunter's
              Last Breaths) play in the order of their priority, and each plays all of its triggers, with what it sets
              off (Baba Yaga's extra triggers, the slay watchers: Shadow Assassin), before the next one starts. They
-             play while the dead still hold their slots, except a slay that puts a character where the dead stood
-             (Southern Siren's copy, Polywoggle's transform), which waits for the dead to leave (TO-006, TO-010).
+             play before the Last Breaths. A dead attacker without a Last Breath has left by then (its slay's summon
+             can take its slot: Southern Siren), one with a Last Breath still holds its slot (TO-006, TO-010).
 Evidence:    Player.log 2026-12-16 fights 14 and 15 (corpus 2026-12-16-merlin): Trophy Hunter's Empress Pea died
              killing, with two Riverwish Mermaid slays and her Last Breath as a slay, each re-triggered five times
              by Baba Yaga. The ten Mermaid gains (+1/+1 each) all came before the first of her six Last Breath
              effects, which gave her supports 83 Attack each, her Attack after the gains (the simulator ran five
              Last Breaths at 73, then the gains, then the last at 83: 454 against 504). Only that one fight tells the
-             order of abilities with extra triggers; the split "slot-needing slays wait" is from Southern Siren and
-             Princess Peep (TO-010).
+             order of abilities with extra triggers. Slot holding: a Southern Siren (no Last Breath) that died slaying
+             summoned its copy into its own slot on a full board (2026-12-14 fight 10), while a Princess Peep (a Last
+             Breath) put her slay Sheep around her slot (TO-010).
 Confidence:  likely
 Validator:   none (the replay corpus covers the fights)
 Simulator:   matches (`combat._slay`: one executor per ability, so an ability's reactions come right after it;
-             `OnAttackAndKill.before_deaths`, False for the Siren and Polywoggle; test_advanced_slay.py). An earlier
-             version ran every ability once, then all the extra triggers last-ability-first, and held a Support's slay
-             back until the dead had left.
+             test_advanced_slay.py; `action.die_together`: the dead attacker with a Last Breath keeps its slot, via
+             `Player.leave_board(hold_slot=True)`, until the slays are done, its auras and supports end as for
+             the others; no per-card flags). An earlier version ran every ability once, then all the extra triggers
+             last-ability-first, and held a Support's slay back until the dead had left.
 
 ## 3. Death resolution
 
 Characters that die at the same moment (both fighters of an attack, the targets of one effect) resolve like this:
 
-1. They all leave the board, and their auras and supports end (TO-002).
+1. They all leave the board, and their auras and supports end (TO-002). A dead attacker that has a Last Breath
+   still holds its slot until step 2 is done (the others free theirs: TO-041).
 2. An attack's slay plays (TO-006). Exception, TO-010: a character that died slaying (Trophy Hunter) has its
    Last Breath here, while the dead still hold their slots.
 3. The cards watching for deaths play, each with everything it sets off, nested deaths and their Last Breaths

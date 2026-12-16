@@ -1195,45 +1195,25 @@
   "file": "2026-12-16-merlin.log.gz",
   "index": 7,
   "round": 8,
-  "status": "diverged",
-  "step": 1,
-  "aspect": "stats",
-  "cards": [
-   "Time Flies"
-  ]
+  "status": "clean"
  },
  "2026-12-16-merlin.log.gz#8": {
   "file": "2026-12-16-merlin.log.gz",
   "index": 8,
   "round": 9,
-  "status": "diverged",
-  "step": 2,
-  "aspect": "stats",
-  "cards": [
-   "Time Flies"
-  ]
+  "status": "clean"
  },
  "2026-12-16-merlin.log.gz#9": {
   "file": "2026-12-16-merlin.log.gz",
   "index": 9,
   "round": 10,
-  "status": "diverged",
-  "step": 4,
-  "aspect": "stats",
-  "cards": [
-   "Time Flies"
-  ]
+  "status": "clean"
  },
  "2026-12-16-merlin.log.gz#10": {
   "file": "2026-12-16-merlin.log.gz",
   "index": 10,
   "round": 11,
-  "status": "diverged",
-  "step": 1,
-  "aspect": "stats",
-  "cards": [
-   "Time Flies"
-  ]
+  "status": "clean"
  },
  "2026-12-16-merlin.log.gz#11": {
   "file": "2026-12-16-merlin.log.gz",
@@ -1257,27 +1237,13 @@
   "file": "2026-12-16-merlin.log.gz",
   "index": 14,
   "round": 15,
-  "status": "diverged",
-  "step": 3,
-  "aspect": "stats",
-  "cards": [
-   "Baba Yaga",
-   "Riverwish Mermaid"
-  ]
+  "status": "clean"
  },
  "2026-12-16-merlin.log.gz#15": {
   "file": "2026-12-16-merlin.log.gz",
   "index": 15,
   "round": 16,
-  "status": "diverged",
-  "step": 0,
-  "aspect": "stats",
-  "cards": [
-   "Friendly Spirit",
-   "Hercules",
-   "Monster Book",
-   "Spell Weaver"
-  ]
+  "status": "clean"
  },
  "2026-12-16-merlin.log.gz#16": {
   "file": "2026-12-16-merlin.log.gz",
@@ -1325,15 +1291,7 @@
   "file": "2026-12-16.log.gz",
   "index": 6,
   "round": 7,
-  "status": "diverged",
-  "step": 0,
-  "aspect": "stats",
-  "cards": [
-   "Ogre Princess",
-   "Crafty",
-   "Wizard's Familiar",
-   "Riverwish Mermaid"
-  ]
+  "status": "clean"
  },
  "2026-12-16.log.gz#7": {
   "file": "2026-12-16.log.gz",
@@ -1345,15 +1303,7 @@
   "file": "2026-12-16.log.gz",
   "index": 8,
   "round": 9,
-  "status": "diverged",
-  "step": 0,
-  "aspect": "stats",
-  "cards": [
-   "Crafty",
-   "Ogre Princess",
-   "Lightning Dragon",
-   "Three Big Pigs"
-  ]
+  "status": "clean"
  },
  "2026-12-16.log.gz#9": {
   "file": "2026-12-16.log.gz",
@@ -1383,14 +1333,7 @@
   "file": "2026-12-16.log.gz",
   "index": 13,
   "round": 14,
-  "status": "diverged",
-  "step": 5,
-  "aspect": "attack",
-  "cards": [
-   "Court Wizard",
-   "Boom Hilda",
-   "Hercules"
-  ]
+  "status": "clean"
  },
  "2026-12-16.log.gz#14": {
   "file": "2026-12-16.log.gz",
@@ -1462,59 +1405,31 @@
   "file": "2026-12-16.log.gz",
   "index": 25,
   "round": 12,
-  "status": "diverged",
-  "step": 8,
-  "aspect": "summons",
-  "cards": [
-   "Sheep"
-  ]
+  "status": "clean"
  },
  "2026-12-16.log.gz#26": {
   "file": "2026-12-16.log.gz",
   "index": 26,
   "round": 13,
-  "status": "diverged",
-  "step": 0,
-  "aspect": "stats",
-  "cards": [
-   "Sherwood Sureshot",
-   "Lancelot",
-   "Tweedle Dee",
-   "Ashwood Elm"
-  ]
+  "status": "clean"
  },
  "2026-12-16.log.gz#27": {
   "file": "2026-12-16.log.gz",
   "index": 27,
   "round": 14,
-  "status": "diverged",
-  "step": 2,
-  "aspect": "stats",
-  "cards": [
-   "Time Flies"
-  ]
+  "status": "clean"
  },
  "2026-12-16.log.gz#28": {
   "file": "2026-12-16.log.gz",
   "index": 28,
   "round": 15,
-  "status": "diverged",
-  "step": 2,
-  "aspect": "stats",
-  "cards": [
-   "Time Flies"
-  ]
+  "status": "clean"
  },
  "2026-12-16.log.gz#29": {
   "file": "2026-12-16.log.gz",
   "index": 29,
   "round": 16,
-  "status": "diverged",
-  "step": 1,
-  "aspect": "stats",
-  "cards": [
-   "Time Flies"
-  ]
+  "status": "clean"
  },
  "shared-beauty.log.gz#0": {
   "file": "shared-beauty.log.gz",
@@ -1587,13 +1502,10 @@
   "index": 11,
   "round": 12,
   "status": "diverged",
-  "step": 0,
+  "step": 5,
   "aspect": "stats",
   "cards": [
-   "Pig",
-   "Friendly Spirit",
-   "Wombats in Disguise",
-   "Robin Wood"
+   "Gingerbread Knight"
   ]
  },
  "shared-beauty.log.gz#12": {
