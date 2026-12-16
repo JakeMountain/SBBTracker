@@ -1,6 +1,8 @@
 """The overlay reads the hero portraits' order off the game's window, since the log can't settle ties on place."""
 import tests  # noqa: F401  (isolates APPDATA first)
 
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -107,6 +109,18 @@ class OverlayTest(unittest.TestCase):
         self.overlay.state.apply_portrait_order(generation, [7, 6, 5, 4, 3, 2, 1, 0])
         self.assertEqual(self.overlay.state.places, after)
         self.assertNotEqual(after, before)
+
+
+@unittest.skipUnless(sys.platform == 'win32', 'pywin32 is Windows only')
+class ReaderThreadTest(unittest.TestCase):
+    def test_the_reader_loads_win32ui_on_the_thread_that_makes_it(self):
+        # win32ui's DLL takes the GIL under Windows' loader lock; loaded first on the reading thread, it deadlocked
+        # against the GUI thread drawing a pixmap. A fresh interpreter, since another test may have loaded it.
+        code = ("import sys; from sbbtracker.utils.portrait_order import PortraitReader; "
+                "assert 'win32ui' not in sys.modules; PortraitReader(); assert 'win32ui' in sys.modules")
+        root = Path(__file__).resolve().parents[1]
+        result = subprocess.run([sys.executable, '-c', code], cwd=root, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == '__main__':
