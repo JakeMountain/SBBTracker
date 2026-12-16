@@ -143,6 +143,13 @@ def _permutations(n):
     return np.array(list(permutations(range(n))))
 
 
+def load_pywin32():
+    """Import the pywin32 modules capture_strip uses. Call it on the GUI thread first (see PortraitReader)."""
+    import win32con  # noqa: F401
+    import win32gui  # noqa: F401
+    import win32ui  # noqa: F401
+
+
 def capture_strip(left, top, right, bottom):
     """The top of the game's client area, in screen pixels. Copies only that area (grabbing the whole desktop
     took about 150 ms with several monitors)."""
@@ -209,6 +216,14 @@ class PortraitReader:
 
     def __init__(self):
         self.busy = threading.Lock()
+        # Load pywin32's DLLs here, on the thread that makes the reader (the GUI thread), never first on the reading
+        # thread. win32ui's DLL takes the GIL while Windows holds its loader lock. Loaded first on the reading
+        # thread, that deadlocked the tracker: the GUI thread held the GIL in QPainter::drawPixmap, waiting on Qt's
+        # drawing threads, and those couldn't start without the loader lock.
+        try:
+            load_pywin32()
+        except ImportError:  # not Windows (tests): capture_strip is never reached
+            pass
 
     def warm_up(self, heroes: dict):
         """Build the heroes' art crops ahead of the first read (about 0.1 s per hero)."""
