@@ -1,0 +1,26 @@
+{
+ "Flying": {
+  "quote": "I attack the back row first.",
+  "rule": "If the enemy back row is empty, it attacks the front row."
+ },
+ "Last Breath": {
+  "quote": "Do something when I die.",
+  "rule": "If several Last Breaths trigger at once, the attacking player's resolve first, and each player's resolve in reverse attack order."
+ },
+ "Quest": {
+  "quote": "Complete my quest to upgrade me and get a treasure.",
+  "rule": "The treasure is of the character's level. Progress carries over between rounds, and a quest finished mid-brawl pays out at the start of the next shop phase."
+ },
+ "Ranged": {
+  "quote": "I don't take damage back when I attack.",
+  "rule": "A Ranged character still takes damage when an enemy attacks it."
+ },
+ "Slay": {
+  "quote": "When I attack and kill an enemy, get a bonus.",
+  "rule": "A character can have more than one Slay ability, and each one triggers separately. Some cards grant characters Slay abilities or make them trigger extra times (see Support and Slay stacking)."
+ },
+ "Support": {
+  "quote": "The characters in front of me get a bonus.",
+  "rule": "Supports only work from the back row, where the characters in front are the two front-row slots it touches. Some Supports only affect characters of certain types, such as Fanny's Dwarf Support. The bonus lasts only while the Support character is alive."
+ }
+}

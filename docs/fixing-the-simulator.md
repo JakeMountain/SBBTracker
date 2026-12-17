@@ -29,9 +29,10 @@ reason about.
 Take every card and every mechanic involved in the divergence. For an Empress Pea + support + slay divergence that
 means:
 
-1. **How does Empress Pea work?** Her card text, golden and not. What exactly does she double: a support's stats,
-   its granted abilities, both? Does "support" mean "a card with the Support keyword", or "anything a supporting
-   card gives"?
+1. **How does Empress Pea work?** Her card text, golden and not (look it up with `venv/Scripts/python tools/card.py
+   "empress pea"`, which prints the card text and Hatball Fork's rulings). What exactly does she double: a support's
+   stats, its granted abilities, both? Does "support" mean "a card with the Support keyword", or "anything a
+   supporting card gives"?
 2. **How do supports work?** Who counts as supported (positions, Banner of Command)? What happens when a supporter
    or the supported character moves, dies or is replaced? Are a support's stats and its granted abilities two
    different things in the game? Are they in the simulator?
