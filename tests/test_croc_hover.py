@@ -94,6 +94,23 @@ class HoverTest(unittest.TestCase):
         self.hover._show(self.hover.slot_at(QPoint(5, 5)))
         self.assertTrue(self.hover.popup.isHidden())
 
+    def test_moving_straight_from_one_croc_to_another_shows_the_second(self):
+        # (without leaving in between: the popup used to keep a sliver of a size and show nothing)
+        self.window.show()  # (only a popup on screen kept its old size)
+        self.hover.timer.stop()  # (the test moves the "mouse" itself)
+        self.state.set_crocs({('Char', 0): [WITCH], ('Char', 1): [PUMPKIN, WITCH]})
+        self.hover._show(('Char', 0))
+        app.processEvents()
+        one = self.hover.popup.size()
+        self.hover._show(('Char', 1))
+        app.processEvents()
+        self.assertFalse(self.hover.popup.isHidden())
+        self.assertIn('The Great Pumpkin 10/10', self.texts())
+        self.assertNotIn('', [label.text() for label in self.hover.popup.findChildren(QLabel)
+                              if label.objectName() == 'croc-title'])
+        self.assertGreater(self.hover.popup.height(), one.height())  # (two rows now, laid out)
+        self.assertFalse(self.hover.popup.geometry().intersects(croc_hover.slot_rect(GAME, 'Char', 1)))
+
     def test_another_slot_or_a_croc_in_the_hand(self):
         self.state.set_crocs({('Hand', 1): [PUMPKIN]})
         self.assertIsNone(self.hover.slot_at(self.point('Char', 3)))  # (no Croc there)

@@ -100,6 +100,7 @@ class CrocPopup(QFrame):
             self.grid.addWidget(name, row, 1)
             if note:
                 self.grid.addWidget(self._note(note), row, 2)
+        self.grid.activate()  # (lay the new rows out now: sizing before that kept the last Croc's size, or none)
         self.adjustSize()
 
     @staticmethod
@@ -179,6 +180,9 @@ class CrocHover(QObject):
             self.hovered = None
             self.popup.setVisible(False)
             return
+        # Hidden while its rows are rebuilt: rows added to a shown popup weren't laid out, so moving straight from
+        # one Croc to the next showed an empty sliver until the mouse left and came back
+        self.popup.setVisible(False)
         self.popup.show_held(self.crocs[key])
         card = slot_rect(self.size, *key)
         popup = self.popup.sizeHint()
