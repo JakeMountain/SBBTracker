@@ -468,8 +468,8 @@ Evidence:    one played fight (2026-12-09 b, round 17: a golden Wicked Witch of 
                that Croc gave a golden Great Pumpkin.
              Every slot matches TO-021.
              2026-12-16 round 16 (yours): one Croc Bait cast on a Scion swallowed all eleven characters on the board
-             and in the hand (Black Prism and Crystal Ball among the treasures; which card made it spread isn't
-             known), the Scion last. The final fight's Crocs gave back exactly what each one's removal-then-Croc pair
+             and in the hand (Black Prism: "When you buy and cast a spell directly on one of your characters, cast it
+             on all of them"), the Scion last. The final fight's Crocs gave back exactly what each one's removal-then-Croc pair
              said, a golden Croc short of room leaving its last card inside.
 Confidence:  likely; hypothesis for a Croc copied by a card in a fight (Southern Siren, Reduplicator, Phoenix
              Feather with a Mimic: taken to hold the same).

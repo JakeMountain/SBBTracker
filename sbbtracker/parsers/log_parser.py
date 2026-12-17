@@ -1091,8 +1091,8 @@ class Crocs:
                 self.place[action.card_uid] = self._place(action)
             if action.task == TASK_REMOVECARD and self.casting == CROC_BAIT and action.card_uid in self.cards:
                 # Croc Bait swallowing one of your cards: the Croc made next, in its place, holds it. A cast can
-                # swallow several, each removed and then its Croc made (2026-12-16: one cast swallowed eleven, the
-                # target last), and a cast repeated swallows the Croc the first one made (Wand of Weirding)
+                # swallow several, each removed and then its Croc made (Black Prism casts it on all your characters:
+                # 2026-12-16, eleven, the target last), and a cast repeated swallows the Croc the first one made (Wand of Weirding)
                 self.swallowing = self._swallowing(action.card_uid)
         elif isinstance(action, CardEffect):
             self._effect(action)
