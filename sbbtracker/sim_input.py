@@ -13,6 +13,7 @@ nothing about the parser. No Qt, so it can be tested on its own.
                  "everywhere": {"monster": [attack, health]}   (what the player's "everywhere" effects give each new
                                 card of a tribe, when a fight has shown it: log_parser.EverywhereBonuses)
                  "mihri_buff": n   (King Lion only)
+                 "health": 17          (the hero's health: the player's, as the fight starts; Gingerbread Knight)
                  "knocked_out": True   (only when the hero's health is 0 or less: the player is out of the game and
                                         this board is its ghost, which fights without its hero's ability, TO-037)}}
 
@@ -66,8 +67,10 @@ def from_boards(boards: dict) -> dict:
             elif card.zone == 'Hero':
                 player_data['hero'] = card.content_id
                 hero_counter = card.counter
-                if card.cardhealth is not None and int(card.cardhealth) <= 0:  # (the hero's health is the player's)
-                    player_data['knocked_out'] = True
+                if card.cardhealth is not None:  # (the hero's health is the player's: Gingerbread Knight)
+                    player_data['health'] = int(card.cardhealth)
+                    if int(card.cardhealth) <= 0:
+                        player_data['knocked_out'] = True
                 player_data['level'] = int(card.level) if getattr(card, 'level', None) else 0
                 if getattr(card, 'spells_cast', None) is not None:  # (yours: log_parser.Crocs)
                     player_data['spells_cast'] = card.spells_cast

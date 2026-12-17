@@ -615,13 +615,7 @@
   "file": "2026-12-09-b.log.gz",
   "index": 25,
   "round": 10,
-  "status": "diverged",
-  "step": 9,
-  "aspect": "summons",
-  "cards": [
-   "Baba Yaga",
-   "Jormungand"
-  ]
+  "status": "clean"
  },
  "2026-12-09-b.log.gz#26": {
   "file": "2026-12-09-b.log.gz",
@@ -855,12 +849,7 @@
   "file": "2026-12-11-b.log.gz",
   "index": 14,
   "round": 15,
-  "status": "diverged",
-  "step": 5,
-  "aspect": "stats",
-  "cards": [
-   "Tweedle Dum"
-  ]
+  "status": "clean"
  },
  "2026-12-11.log.gz#0": {
   "file": "2026-12-11.log.gz",
@@ -968,12 +957,7 @@
   "file": "2026-12-11.log.gz",
   "index": 17,
   "round": 18,
-  "status": "diverged",
-  "step": 8,
-  "aspect": "stats",
-  "cards": [
-   "Jormungand"
-  ]
+  "status": "clean"
  },
  "2026-12-14.log.gz#0": {
   "file": "2026-12-14.log.gz",
@@ -1501,12 +1485,7 @@
   "file": "shared-beauty.log.gz",
   "index": 11,
   "round": 12,
-  "status": "diverged",
-  "step": 5,
-  "aspect": "stats",
-  "cards": [
-   "Gingerbread Knight"
-  ]
+  "status": "clean"
  },
  "shared-beauty.log.gz#12": {
   "file": "shared-beauty.log.gz",
@@ -1632,8 +1611,7 @@
   "file": "shared-burn-beard.log.gz",
   "index": 16,
   "round": 17,
-  "status": "skipped",
-  "reason": "simulator error: SBBBSCrocException: "
+  "status": "clean"
  },
  "shared-burn-beard.log.gz#17": {
   "file": "shared-burn-beard.log.gz",
