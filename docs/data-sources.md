@@ -21,7 +21,8 @@ The game's server can change any of this without warning.
 | Window and DPI (Win32) | The game window's client rect, monitor DPI, whether it's in front | `utils/sbb_window_utils.py` | Good. Polled every 0.5 s |
 | Screen capture | The order of the hero portraits at the top of the screen | `utils/portrait_order.py` | Good when the heroes have art. It's the only source for tie order |
 | Mouse position | Which portrait is hovered | `windows/overlays.py` (`MouseDetectionPoller`) | Good. Polled every 100 ms while hovers are on |
-| `assets/CardFile.txt` | Card names, ids, tier, base stats, tribes, keywords, whether a card is in the pool | `utils/asset_utils.py` | Frozen at the original tracker's last update (Dec 2022) |
+| `assets/CardFile.txt` | Card names, ids, tier, base stats, tribes, keywords, card text (regular and golden), whether a card is in the pool | `utils/asset_utils.py` | Frozen at the original tracker's last update (Dec 2022) |
+| `docs/reference/hatball/` | Card rulings and rules sections from Hatball Fork, a community reference (not read by the tracker). Refresh with `tools/fetch_hatball.py`; look up a card with `tools/card.py` | Nothing in the app; `tools/card.py` | Community site, not the game. For people and agents working out how cards interact; see its README |
 | `cards/*.png` | Card art | `asset_utils.get_card_path` | Not in git; copied from an install |
 | `sbbbattlesim` card classes | How each card behaves in a fight | the simulator | Hand-written. Cards without a class fight as plain stats |
 

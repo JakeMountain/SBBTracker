@@ -1,0 +1,1065 @@
+{
+ "Ambrosia": [
+  "Your last character is the character in slot 7.",
+  "Ambrosia's upgrade happens before every other start-of-brawl effect (see Order of effects).",
+  "Mimic has no effect on Ambrosia.",
+  "When Ambrosia upgrades a character, Echowood doesn't gain the stats from the upgrade itself. It does gain bonuses the upgraded character gives or gets, such as Support bonuses, Shoulder Faeries's or Scion of the Storm's stats, or Fallen Angel's bonus.",
+  "If you're playing Mihri, King Lion, a Royal upgraded by Ambrosia doesn't count for Mihri's ability."
+ ],
+ "Angry": [
+  "Angry's ability triggers only if Angry is dealt at least 1 damage and doesn't die. If Angry is dealt 0 damage, its ability doesn't trigger."
+ ],
+ "Aon": [
+  "During the shop phase, Aon's ability works while Aon is in your hand.",
+  "For spells cast during a brawl, such as by Monster Book or Deck of Many Things, Aon must be alive on your board, and it only gives its bonus to Mages that are alive on your board.",
+  "Aon is a Mage, so its ability also gives Aon itself the bonus.",
+  "If Aon's Slay ability triggers more than once in a brawl, the cost reductions add together."
+ ],
+ "Apocalypse": [
+  "Devoured characters don't die, so Apocalypse doesn't trigger any Last Breath abilities.",
+  "Apocalypse also devours the characters in your hand.",
+  "The characters Apocalypse gives you are 7 different level 6 characters, and none of them are upgraded.",
+  "If an XP spell takes you to level 6 during a shop phase, Apocalypse triggers immediately.",
+  "The characters Apocalypse gives you don't get bonuses that apply to characters in your shop, such as from Gingerbread Party or Peter Pants."
+ ],
+ "Ashwood Elm": [
+  "Ashwood Elm's ability is applied after start-of-brawl bonuses that don't depend on other stats, such as Ivory Owl, so Ashwood Elm's Health includes those bonuses (see Order of effects)."
+ ],
+ "Awoken Princess": [
+  "Awoken Princess can't normally be bought from the shop. Sleeping Princess becomes Awoken Princess when she wakes up.",
+  "If Mixawizzle transforms Sleeping Princess, she becomes Awoken Princess when the transformation ends."
+ ],
+ "Baba Yaga": [
+  "Each time Baba Yaga's Support applies to a character, each of that character's Slay abilities triggers one extra time, or two extra times for an upgraded Baba Yaga (see Support and Slay stacking). Baba Yaga's +3 Attack also applies each time.",
+  "Each Baba Yaga adds its extra triggers separately rather than multiplying. With two Baba Yagas supporting a character, its Slay abilities trigger three times, not four.",
+  "Baba Yaga also affects Slay abilities that other cards grant your characters, such as those from Riverwish Mermaid, Sad Dracula or Trophy Hunter.",
+  "Each extra trigger counts as a Slay trigger for effects such as Bad Moon, Shadow Assassin, Bounty Board and Jormungand.",
+  "Evil Eye makes Baba Yaga's Support apply one extra time, including the part that doubles Slay abilities.",
+  "If Baba Yaga supports Polywoggle, Polywoggle's Slay triggers twice, so it transforms twice when it slays. Both times it becomes a random character one level higher than your hero, so the result is the same as transforming once."
+ ],
+ "Baby Bear": [
+  "An upgraded Baby Bear summons an 8/8 Papa Bear, which summons a 12/12 Mama Bear. Neither of them is upgraded."
+ ],
+ "Baby Puff Puff": [
+  "Baby Puff Puff can't be bought. If you're playing Puffy, you start with it.",
+  "Baby Puff Puff is a level 2 character, even though you can't buy it from the shop."
+ ],
+ "Bad Moon": [
+  "Bad Moon triggers once for every Slay trigger, including each copy of a Slay ability and each extra trigger from Baba Yaga (see Support and Slay stacking)."
+ ],
+ "Bearstein": [
+  "Bearstein's +2/+2 is an aura bonus, so your other Animals summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Beauty": [
+  "If you're playing Beauty, Shoulder Faeries uses the highest Attack and the highest Health among all of your characters.",
+  "If you're playing Beauty, you won't be offered Corrupted Heartwood.",
+  "If you have Corrupted Heartwood while playing Beauty, such as after switching to Beauty with It Was All a Dream or taking it with Krampus' Sleigh, Beauty's ability still works normally on your Animals and Treants.",
+  "If you're playing Beauty, Crown of Atlas makes your Neutral Animals Good, so they count for both Good and Evil effects like your other characters."
+ ],
+ "Big Bad Wolf": [
+  "Big Bad Wolf can't be chosen at the start of the game. If you're playing Grandmother, she becomes Big Bad Wolf when you reach level 6.",
+  "Big Bad Wolf's bonus is an aura bonus, so characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Big Book of Spells": [
+  "Big Book of Spells adds a second spell to your shop (see Shop limit and cards added to your hand). Your shop can't hold more than 7 cards, so once it shows 5 characters, any further extra spell takes the place of a character. This happens if Mimic or Celestial Tiger doubles Big Book of Spells, or if you're also playing Potion Master."
+ ],
+ "Big Pig": [
+  "Big Pig can't be bought. It's only summoned by Three Big Pigs.",
+  "Big Pigs are never upgraded, even when an upgraded Three Big Pigs summons them as 6/6s."
+ ],
+ "Black Cat": [
+  "If you're playing Mordred, Black Cat's Last Breath summons its Cat before Mordred summons a character from your hand.",
+  "The 2/2 Cat an upgraded Black Cat summons isn't upgraded."
+ ],
+ "Black Prism": [
+  "A spell is cast directly on a character when you choose the character it affects, including spells that devour a character. Spells that hit random enemies don't trigger Black Prism.",
+  "If you also have Crystal Ball, each cast caused by Black Prism adds a spell to your shop, up to the shop's limit of 7 cards (see Shop limit and cards added to your hand).",
+  "Spells cast by Genie's Wish or Loki don't trigger Black Prism, since they aren't bought.",
+  "Forking Rod and Wand of Weirding don't double the extra casts Black Prism makes on your other characters."
+ ],
+ "Blessing of Athena": [
+  "If Blessing of Athena is cast during a brawl, such as by Monster Book, it only affects characters on your board. If it's cast during the shop phase, it also affects characters in your hand.",
+  "If Monster Book's Last Breath casts Blessing of Athena, Monster Book doesn't get the bonus, since its slot counts as empty."
+ ],
+ "Blind Mouse": [
+  "\"Find 3 Blind Mice\" means upgrading Blind Mouse by tripling it. Effects that reduce the number of copies needed to upgrade, such as Wonder Waddle's, apply.",
+  "When Blind Mouse is upgraded by tripling, you pick from level 4 treasures instead of level 2 treasures."
+ ],
+ "Boiling Beaker": [
+  "A spell is cast directly on a character when you choose the character it affects, including spells that devour a character. Spells that hit random enemies don't trigger Boiling Beaker.",
+  "A spell that Genie's Wish or Loki casts directly on a character triggers Boiling Beaker, even though the character is chosen at random."
+ ],
+ "Bossy": [
+  "Bossy's bonus is an aura bonus, so your other Dwarves summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Bounty Board": [
+  "Bounty Board triggers once for every Slay trigger, including each copy of a Slay ability and each extra trigger from Baba Yaga (see Support and Slay stacking).",
+  "The Gold from Bounty Board is added at the start of the next shop phase."
+ ],
+ "Brave Princess": [
+  "Once you buy Brave Princess, she no longer appears in your shop, even if you sell her.",
+  "After Brave Princess completes her Quest, she still counts as having a Slay ability, so she still works with Cloak of the Assassin, Bad Moon and Shadow Assassin."
+ ],
+ "Burn Beard": [
+  "When Burn Beard gets an Attack bonus that lasts this brawl, it also gets the same amount of Health this brawl."
+ ],
+ "Candy Cannon": [
+  "Candy Cannon also buffs characters transformed in your shop this round.",
+  "Candy Cannon also buffs characters added to your hand during the previous brawl, such as from Ogre Princess."
+ ],
+ "Captain Croc": [
+  "Captain Croc can't be bought. It's only created by the Croc Bait spell.",
+  "Captain Croc is a level 6 character, even though you can't buy it directly from the shop.",
+  "When Captain Croc dies, the swallowed character is summoned with all of its permanent bonuses. It doesn't keep bonuses that would normally wear off.",
+  "An upgraded Captain Croc is made by tripling Captain Croc, which requires casting Croc Bait three times. As with any level 6 character, tripling Captain Croc gives you a level 6 treasure.",
+  "If Croc Bait swallows a character that Mixawizzle transformed, Captain Croc summons the transformed character when it dies, and the transformation becomes permanent."
+ ],
+ "Cat": [
+  "Cat can't be bought. It's summoned by Black Cat, and by The Great Pumpkin in place of a level 2 character.",
+  "A 2/2 Cat from an upgraded Black Cat isn't upgraded. The only way to get an upgraded Cat is from an upgraded Great Pumpkin, in place of a level 2 character."
+ ],
+ "Celestial Tiger": [
+  "Celestial Tiger works the same way as Mimic, but only for your level 2 and 3 treasures.",
+  "If you also have Mimic, the abilities of your level 2 and 3 treasures are tripled.",
+  "With Treasure Map, your next treasure pick is 4 levels higher instead of 2.",
+  "With Magic Runes, your next treasure pick is 2 levels higher instead of 1.",
+  "With Locked Chest, you pick two level 3 treasures when it opens, and both of those are also doubled.",
+  "With Noble Steed, treasures from Quest characters are 2 levels higher instead of 1.",
+  "If you're playing Celestial Tiger, Big Book of Spells adds two extra spells to your shop instead of one (see Shop limit and cards added to your hand). Your shop can't hold more than 7 cards, so once it shows 5 characters, the second extra spell takes the place of a character."
+ ],
+ "Cinder-Ella": [
+  "Once you buy Cinder-Ella, she no longer appears in your shop, even if you sell her.",
+  "If Cinder-Ella needs one more spell to complete her Quest and you cast The End, Feed the Kraken or Mixawizzle on her, her Quest completes before the spell's effect, so you still get the treasure."
+ ],
+ "Cloak of the Assassin": [
+  "Cloak of the Assassin's bonus doesn't increase for a character with more than one Slay ability.",
+  "Characters Riverwish Mermaid supports count as having a Slay ability, so they get Cloak of the Assassin's bonus.",
+  "Cloak of the Assassin's bonus is an aura bonus, so characters with Slay summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Coin of Charon": [
+  "Level 1 characters don't count as your first character that dies, so they don't use up Coin of Charon.",
+  "If several of your characters die at the same time, Coin of Charon gives its bonus to the one furthest back in attack order (see Order of effects).",
+  "If Tweedle Dee is your first character to die in a brawl, Coin of Charon's bonus is applied after Tweedle Dee's Last Breath, so it doesn't add to Tweedle Dum's stats."
+ ],
+ "Copycat": [
+  "If Copycat is in your back row, no characters are behind it, so its ability does nothing.",
+  "Copycat's ability triggers after each of its attacks, not just the first.",
+  "Copycat triggers the Last Breath abilities behind it in normal attack order.",
+  "If you're playing Muerte, Muerte's ability can double a Last Breath ability that Copycat triggers, if it's your first Last Breath ability that brawl."
+ ],
+ "Corrupted Heartwood": [
+  "If you have Corrupted Heartwood, you won't be offered Crown of Atlas. If you get Crown of Atlas some other way, such as with Krampus' Sleigh, your Animals are both Good and Evil, as if you were playing Beauty. They show as Good.",
+  "If you're playing Beauty, you won't be offered Corrupted Heartwood.",
+  "If you have Corrupted Heartwood while playing Beauty, such as after switching to Beauty with It Was All a Dream or taking it with Krampus' Sleigh, Beauty's ability still works normally on your Animals and Treants.",
+  "If you also have The World Tree, all of your characters are both Animals and Treants, so they get +2 Attack from Corrupted Heartwood instead of +1.",
+  "If you're playing Phoenix Angel, Corrupted Heartwood doesn't change which characters Phoenix Angel's ability can give you. Phoenix Angel only gives characters that are naturally Good.",
+  "Corrupted Heartwood's bonus is an aura bonus, so Animals and Treants summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Court Wizard": [
+  "When one of your Royals is attacked and dies, Court Wizard makes its bonus attack immediately, before the next attack in the normal order."
+ ],
+ "Crafty": [
+  "If Crafty is summoned during a brawl, such as by Mirror Mirror or Croc Bait, it gets its stats from its ability when it's summoned.",
+  "If Crafty transforms, it loses the stats from its ability (see Types of bonuses)."
+ ],
+ "Croc Bait": [
+  "Croc Bait can only swallow one of your own characters.",
+  "When Captain Croc dies, the swallowed character is summoned with all of its permanent bonuses. It doesn't keep bonuses that would normally wear off.",
+  "An upgraded Captain Croc is made by tripling Captain Croc, which requires casting Croc Bait three times. As with any level 6 character, tripling Captain Croc gives you a level 6 treasure.",
+  "If Croc Bait swallows a character that Mixawizzle transformed, Captain Croc summons the transformed character when it dies, and the transformation becomes permanent."
+ ],
+ "Crown of Atlas": [
+  "Crown of Atlas also makes Animals in your shop Good, so buying one counts as buying a Good character.",
+  "An Animal that Evil Twin made Evil is Good while you have Crown of Atlas, and becomes Evil again if you replace Crown of Atlas (see Alignment changes).",
+  "If you have Crown of Atlas, you won't be offered Corrupted Heartwood. If you get Corrupted Heartwood some other way, such as with Krampus' Sleigh, your Animals are both Good and Evil, as if you were playing Beauty. They show as Good.",
+  "If you're playing Beauty, Crown of Atlas makes your Neutral Animals Good, so they count for both Good and Evil effects like your other characters.",
+  "If you're playing Phoenix Angel, Crown of Atlas doesn't change which characters Phoenix Angel's ability can give you. Phoenix Angel only gives characters that are naturally Good, so it won't give you Animals that Crown of Atlas makes Good.",
+  "Crown of Atlas' bonus is an aura bonus, so Animals summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Crystal Ball": [
+  "A spell is cast directly on a character when you choose the character it affects, including spells that devour a character. Spells that hit random enemies don't trigger Crystal Ball.",
+  "If a spell is cast more than once (by Forking Rod, Wand of Weirding or Black Prism), Crystal Ball adds a spell to your shop for each cast, up to the shop's limit of 7 cards (see Shop limit and cards added to your hand).",
+  "Spells Crystal Ball adds to a locked shop aren't locked.",
+  "Casting Gwen's Knighthood or the Evil Twin from Zippee the Zombee on a character triggers Crystal Ball, since Crystal Ball doesn't require you to buy the spell."
+ ],
+ "Cupid": [
+  "If Cupid makes an enemy with a Slay ability attack and kill another enemy, the attacker's Slay abilities trigger."
+ ],
+ "Dancing Sword": [
+  "Dancing Sword's bonus is an aura bonus, so Evil characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Dark Contract": [
+  "Only Evil characters you buy from your shop get Dark Contract's bonus. Evil characters you get in other ways don't."
+ ],
+ "Darkwood Creeper": [
+  "Darkwood Creeper's ability triggers only if one of your characters is dealt at least 1 damage and doesn't die. A character dealt 0 damage doesn't trigger it, except when Soltak Ancient prevents the damage to a character that isn't attacking.",
+  "A Ranged character takes no damage when it attacks, so its own attacks never trigger Darkwood Creeper's ability."
+ ],
+ "Deck of Many Things": [
+  "Deck of Many Things can only cast these spells: Earthquake, Falling Stars, Blessing of Athena, Fireball, Lightning Bolt, Ride of the Valkyries, Poison Apple, Shrivel, Pigomorph and Smite.",
+  "Deck of Many Things only casts spells of your level or lower. At level 2, it can still cast Earthquake and Falling Stars.",
+  "Forking Rod doesn't double spells cast by Deck of Many Things.",
+  "If you're playing The Sphinx, spells Deck of Many Things casts for you also become free for the rest of the game.",
+  "A spell Deck of Many Things casts counts as you casting a spell. Because it's cast during a brawl, only your characters that are on the board and alive benefit from it."
+ ],
+ "Deepstone Mine": [
+  "Deepstone Mine's bonus is an aura bonus, so Dwarves summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Doombreath": [
+  "If Doombreath attacks a back-row character, there are no characters behind it, so no extra damage is dealt.",
+  "If Doombreath has a Slay ability, such as one Riverwish Mermaid grants it, the Slay ability triggers once for each character Doombreath's attack kills, including characters behind the one it attacks."
+ ],
+ "Dragon Nest": [
+  "Dragon Nest's bonus is an aura bonus, so Dragons summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Dubly": [
+  "Dubly doesn't double debuffs, such as the -7 Attack from an enemy Robin Wood.",
+  "Dubly doubles bonuses that last this brawl, Support bonuses, and permanent bonuses it got before you bought it, such as from Feasting Dragon."
+ ],
+ "Earthquake": [
+  "If you buy Earthquake, its damage happens at the start of your next brawl (see Order of effects)."
+ ],
+ "Easter Egg": [
+  "Easter Egg is never offered as a normal treasure pick. You only get it by tripling Humpty Dumpty.",
+  "Unlike other treasures, Easter Egg can be picked more than once in a game.",
+  "Easter Egg's +3/+3 is an aura bonus, so upgraded characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Echowood": [
+  "Echowood doesn't gain stats while it's in your hand.",
+  "Echowood gains Attack and Health from start-of-brawl bonuses before any start-of-brawl damage is dealt (see Order of effects).",
+  "Echowood doesn't gain stats that another Echowood gains from its own ability, so two Echowoods don't keep copying each other.",
+  "Echowood does gain stats that another Echowood gets directly from other effects, such as Ivory Owl or Ashwood Elm.",
+  "When Tweedle Dee dies and summons Tweedle Dum, Echowood gains all of Tweedle Dum's Attack and Health.",
+  "Echowood gains the Support bonuses a character gets when it's summoned or transformed in front of a Support.",
+  "Echowood gains the bonuses that treasures give to newly summoned or transformed characters. For example, with Monkey's Paw, Echowood gains +5/+5 for each character you summon.",
+  "When Shoulder Faeries, Crafty or Scion of the Storm is summoned during a brawl, including by Mirror Mirror or Croc Bait, it gains the stats from its ability at that moment, and Echowood gains those stats too (see Types of bonuses).",
+  "Shoulder Faeries, Crafty and Scion of the Storm already have their stats from their ability while in your hand, so when Mordred summons one of them, Echowood gains nothing extra.",
+  "The Round Table sets Echowood's stats before Echowood gains any Attack or Health from other characters' Round Table changes.",
+  "When Ambrosia upgrades a character, Echowood doesn't gain the stats from the upgrade itself. It does gain bonuses the upgraded character gives or gets, such as Support bonuses, Shoulder Faeries's or Scion of the Storm's stats, or Fallen Angel's bonus."
+ ],
+ "Embiggening Stone": [
+  "Characters already in your shop keep Embiggening Stone's bonus after you replace it. Characters added to your shop after that don't get the bonus."
+ ],
+ "Empress Pea": [
+  "If you have Horn of Olympus, Empress Pea gets double bonuses from all of your Supports.",
+  "Empress Pea's ability works like an Evil Eye that only affects her: each Support affecting her applies one extra time, or two extra times if Empress Pea is upgraded (see Support and Slay stacking).",
+  "This includes Supports that don't give stats. For example, Riverwish Mermaid grants Empress Pea two copies of its Slay ability.",
+  "Empress Pea's ability and Evil Eye add together. With Evil Eye, each Support affects Empress Pea three times, or four times if she's upgraded.",
+  "For example, if Empress Pea is supported by Riverwish Mermaid and Baba Yaga, each Support affects her twice. She has two copies of Riverwish Mermaid's Slay ability, and each copy triggers three times (once, plus one extra time for each time Baba Yaga applies). When Empress Pea slays, she gets +6/+6. A character without Empress Pea's ability would get +2/+2.",
+  "For example, if an upgraded Empress Pea is supported by an upgraded Riverwish Mermaid and an upgraded Baba Yaga and you have Evil Eye, each Support affects her four times. She has four copies of the +2/+2 Slay ability, and each copy triggers nine times (once, plus two extra times for each of Baba Yaga's four applications). When Empress Pea slays, she gets +72/+72."
+ ],
+ "Evella": [
+  "Evella's bonus is an aura bonus, so Evil characters summoned during a brawl get it too, including the extra Attack for each Animal that died (see Types of bonuses)."
+ ],
+ "Evil Eye": [
+  "Evil Eye makes each of your Supports apply one extra time, including Supports that don't give stats, such as Riverwish Mermaid's (see Support and Slay stacking).",
+  "With Mimic, your Supports apply two extra times.",
+  "Empress Pea's ability and Evil Eye add together. With Evil Eye, each Support affects Empress Pea three times, or four times if she's upgraded."
+ ],
+ "Evil Twin": [
+  "Evil Twin can only copy one of your own characters.",
+  "The copy Evil Twin makes is added to your hand. If your hand is full, it's added to your shop with a cost of 0 instead (see Shop limit and cards added to your hand).",
+  "An Animal that Evil Twin made Evil is Good while you have Crown of Atlas, and becomes Evil again if you replace Crown of Atlas (see Alignment changes).",
+  "When you cast an Evil Twin from Zippee the Zombee, you can still cast another spell that round. This isn't printed on the card, but it's how Zippee the Zombee works.",
+  "A copy added to your shop this way is lost if you roll, or if you don't lock your shop before the brawl.",
+  "Evil Twin's copy is never upgraded, even if the character it copies is."
+ ],
+ "Excalibur": [
+  "Buying a character that Excalibur upgraded in your shop doesn't give you a treasure.",
+  "A character that's already upgraded can't be upgraded again.",
+  "Mimic has no effect on Excalibur.",
+  "Excalibur upgrades the characters already in your shop as soon as you get it.",
+  "If you replace Excalibur, characters already in your shop stay upgraded until you roll.",
+  "If you're playing Mihri, King Lion, a Royal upgraded by Excalibur doesn't count for Mihri's ability."
+ ],
+ "Eye of Ares": [
+  "Eye of Ares' bonus is an aura bonus, so characters either player summons during a brawl get it too (see Types of bonuses)."
+ ],
+ "Fairy Godmother": [
+  "Fairy Godmother's bonus is an aura bonus, so your other Good characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Fairy Queen's Wand": [
+  "Fairy Queen's Wand's bonus is an aura bonus, so characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Fairy Tail": [
+  "If you replace Fairy Tail, characters already in your shop keep +1/+1 until you roll.",
+  "A character you buy keeps Fairy Tail's +1/+1 permanently (see Types of bonuses)."
+ ],
+ "Fallen Angel": [
+  "Fallen Angel's condition is only checked at the start of the brawl. If it's met, characters summoned during the brawl get the bonus too (see Types of bonuses)."
+ ],
+ "Falling Stars": [
+  "Falling Stars' damage can trigger abilities that care about surviving damage, for both players' characters.",
+  "If you buy Falling Stars, its damage happens at the start of your next brawl (see Order of effects)."
+ ],
+ "Fancy Pants": [
+  "Only a character you buy from your shop can be the first character you buy. Characters you get in other ways don't count."
+ ],
+ "Feasting Dragon": [
+  "A character you buy keeps the +1/+1 from Feasting Dragon's Slay ability permanently (see Types of bonuses)."
+ ],
+ "Feed the Kraken": [
+  "Feed the Kraken can devour an upgraded character. It doesn't give you anything extra for doing so.",
+  "A devoured character doesn't die, so its Last Breath ability doesn't trigger."
+ ],
+ "Fireball": [
+  "If you buy Fireball, its damage happens at the start of your next brawl (see Order of effects)."
+ ],
+ "Fool's Gold": [
+  "A spell that's already in your shop when you take Fool's Gold can still be bought.",
+  "If you replace Fool's Gold, spells don't return to your shop until you roll.",
+  "You don't get Fool's Gold's +4 Gold when you take it. You get it at the start of each round while you have it.",
+  "If you also have Piggie Bank, Gold from Fool's Gold is added after Piggie Bank's interest, so it doesn't earn interest that round."
+ ],
+ "For Glory!": [
+  "If you win the brawl, For Glory! gives you its character at the start of your next shop phase. The character is based on your level at that point, not your level when you cast For Glory!.",
+  "If you're playing Loki, characters from For Glory! are added before Loki casts its spell at the start of the round."
+ ],
+ "Forbidden Fruit": [
+  "If you're playing Morgan le Fay and Forbidden Fruit drops your health to 20 or 5, you pick the treasure immediately, using your current level."
+ ],
+ "Forking Rod": [
+  "Forking Rod doesn't double spells you cast from your hand, such as spells a hero gives you, since those spells aren't bought.",
+  "Forking Rod uses a spell's current cost, after any discounts.",
+  "Forking Rod doesn't double spells cast by Monster Book or Deck of Many Things.",
+  "With Mimic, Forking Rod casts each spell you buy that costs 2 or less three times.",
+  "If you also have Wand of Weirding, a spell you buy that costs 2 or less is cast three times.",
+  "If you have Forking Rod, Wand of Weirding and Mimic, a spell you buy that costs 2 or less is cast five times.",
+  "If you also have Crystal Ball, it adds a spell to your shop for each cast Forking Rod makes, up to the shop's limit of 7 cards (see Shop limit and cards added to your hand).",
+  "If you're playing Loki, Forking Rod doesn't double the spell Loki casts each round.",
+  "Forking Rod doesn't double the extra casts Black Prism makes on your other characters."
+ ],
+ "Fountain of Youth": [
+  "Fountain of Youth's bonus is an aura bonus, so Good characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Free Roll": [
+  "Casting Free Roll triggers Mad Catter's ability."
+ ],
+ "Friendly Spirit": [
+  "The character Friendly Spirit gives its Attack and Health to is chosen at random from your characters still on the board when its Last Breath ability triggers."
+ ],
+ "Frog Prince": [
+  "When Lonely Prince transforms into Frog Prince, it keeps all of its permanent bonuses.",
+  "Wonder Waddle can combine two Lonely Princes only if at least one of them has already transformed into Frog Prince."
+ ],
+ "Genie's Wish": [
+  "Genie's Wish counts as casting two spells: Genie's Wish itself and the spell it casts.",
+  "Genie's Wish only casts spells of your level or lower.",
+  "Genie's Wish only casts a spell that's cast directly on a character if there's a character on your board or in your hand it can be cast on. The character is chosen at random.",
+  "Genie's Wish can't cast itself, Croc Bait, Drink Me Potion, Feed the Kraken, Mixawizzle, Shard of the Ice Queen, The End or True Love's Kiss.",
+  "At level 6, Genie's Wish doesn't cast spells that give XP, such as Turkish Delight and Wish Upon a Star.",
+  "For example, at level 2, Genie's Wish can cast For Glory!, Forbidden Fruit, Free Roll, Roll the Dice or Shrink Drink. If you have a character on your board or in your hand, it can also cast Magic Research. If you have a Good character, it can also cast Sugar and Spice, and if you have an Evil character, it can also cast Witch's Brew.",
+  "Spells cast by Genie's Wish don't trigger Black Prism, since they aren't bought.",
+  "A spell that Genie's Wish casts directly on a character triggers Boiling Beaker, even though the character is chosen at random.",
+  "Spells Genie's Wish casts aren't doubled by Forking Rod or Wand of Weirding.",
+  "If you're playing Potion Master, a spell that Genie's Wish casts directly on a character triggers Potion Master's ability, even though the character is chosen at random.",
+  "If you're playing The Sphinx, spells Genie's Wish casts for you also become free for the rest of the game.",
+  "If Genie's Wish randomly casts a spell directly on Sleeping Princess, she wakes up."
+ ],
+ "Gingerbread Knight": [
+  "Gingerbread Knight gets +7/+7 for a brawl if you have 20 or less health when that brawl begins."
+ ],
+ "Gingerbread Party": [
+  "If you're playing Apocalypse, the characters Apocalypse gives you don't get Gingerbread Party's bonus.",
+  "A character you buy keeps Gingerbread Party's +1/+1 permanently (see Types of bonuses)."
+ ],
+ "Gloves of Thieving": [
+  "The copy Gloves of Thieving gives you is added to your hand. If your hand is full, it's added to your shop with a cost of 0 instead (see Shop limit and cards added to your hand).",
+  "A copy added to your shop this way is lost if you roll, or if you don't lock your shop before the brawl."
+ ],
+ "Goldilocks": [
+  "Goldilocks's ability triggers however you level up, including from XP spells.",
+  "If an XP spell levels you up during a shop phase, Goldilocks's ability triggers immediately. You get the +2 Gold right away, and your next shop of characters of your level appears the next time you roll."
+ ],
+ "Good Boy": [
+  "When Good Boy dies, characters summoned because it died, such as by Mirror Mirror or Mordred, are summoned before Good Boy's Last Breath. So if they're Good, they get its bonus.",
+  "A Good Boy brought back by Phoenix Feather doesn't get the bonus from its own Last Breath."
+ ],
+ "Grandmother": [
+  "Once Grandmother becomes the Big Bad Wolf, its bonus is an aura bonus, so characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Greedy": [
+  "Greedy's ability triggers only if Greedy is dealt at least 1 damage and doesn't die. If Greedy is dealt 0 damage, you don't get Gold.",
+  "The Gold from Greedy's ability is added at the start of the next shop phase."
+ ],
+ "Gwen": [
+  "Gwen's Knighthood stays in your hand until you choose to cast it.",
+  "Because you don't buy Gwen's Knighthood from the shop when you cast it, it's not affected by Forking Rod, Wand of Weirding or Black Prism.",
+  "If you have Crystal Ball, casting Gwen's Knighthood on a character triggers it, even though you don't buy the Knighthood."
+ ],
+ "Hand of Midas": [
+  "Upgrading a character with Hand of Midas doesn't give you a treasure.",
+  "If the next character you buy would complete a triple, Hand of Midas doesn't upgrade it. Hand of Midas stays until you buy a character that wouldn't complete a triple.",
+  "Mimic has no effect on Hand of Midas.",
+  "If you're playing Mihri, King Lion, upgrading a Royal with Hand of Midas counts for Mihri's ability."
+ ],
+ "Haunted Helm": [
+  "Haunted Helm's bonus is an aura bonus on slot 1. Whichever character is in slot 1 has it, including one summoned there during a brawl (see Types of bonuses)."
+ ],
+ "Heartwood Guardian": [
+  "Heartwood Guardian's Support gives its bonus to the Treants directly in front of it."
+ ],
+ "Hercules": [
+  "Damage Hercules deals counts toward its Quest across all brawls, including damage beyond what's needed to kill a character.",
+  "Once you buy Hercules, it no longer appears in your shop, even if you sell it."
+ ],
+ "Hermes' Magic Beans": [
+  "If your opponent also has a first-attack effect, such as Hermes' Sandals or Sad Dracula, the player with more of these effects attacks first. If it's a tie, the first attacker is chosen at random."
+ ],
+ "Hermes' Sandals": [
+  "If your opponent also has a first-attack effect (Hermes' Sandals, Hermes' Magic Beans or Sad Dracula), the player with more of these effects attacks first. If it's a tie, the first attacker is chosen at random.",
+  "If Celestial Tiger or Mimic doubles Hermes' Sandals, you count as having two first-attack effects, so you attack first against an opponent who has only one."
+ ],
+ "Hi Ho!": [
+  "The Dwarf Hi Ho! gives you can be any Dwarf of your level or lower.",
+  "Hi Ho!'s bonus also applies to Dwarves in your hand."
+ ],
+ "Hoard Dragon": [
+  "If you're playing Hoard Dragon and get Magic Runes, such as with Krampus' Sleigh, Magic Runes' bonus adds to Hoard Dragon's. Your next treasure pick is 2 levels higher than normal: 1 from Magic Runes and 1 from Hoard Dragon.",
+  "If you're playing Hoard Dragon, Treasure Map's bonus adds to Hoard Dragon's. Your next treasure pick is 3 levels higher than normal: 2 from Treasure Map and 1 from Hoard Dragon.",
+  "If you're playing Hoard Dragon, a treasure pick can't be above level 7. A pick that would be higher is level 7 instead."
+ ],
+ "Horn of Olympus": [
+  "Mimic has no effect on Horn of Olympus.",
+  "If you have Horn of Olympus, Empress Pea gets double bonuses from all of your Supports."
+ ],
+ "Humpty Dumpty": [
+  "Once Humpty Dumpty dies in a brawl, it's gone for the rest of the game.",
+  "Easter Egg can only be obtained by tripling Humpty Dumpty.",
+  "Phoenix Feather can't summon Humpty Dumpty again. If Humpty Dumpty is your highest-Attack character when it dies, Phoenix Feather's effect is used up and nothing is summoned.",
+  "If Humpty Dumpty dies while it's transformed, such as into a Statue by Medusa or a Pig by Pigomorph, it isn't gone for the rest of the game.",
+  "Humpty Dumpty's death doesn't use up Muerte's ability, since Humpty Dumpty's ability isn't a Last Breath."
+ ],
+ "Hungry Hungry Hippocampus": [
+  "Only Animals you buy from your shop or summon trigger Hungry Hungry Hippocampus's ability. Animals you get in other ways don't."
+ ],
+ "Iggy": [
+  "Iggy is the tutorial hero and isn't available in normal play."
+ ],
+ "It Was All a Dream": [
+  "If you switch to a hero with more than 40 starting health, you don't get extra health.",
+  "If you switch to Beauty while you have Corrupted Heartwood, Beauty's ability still works normally on your Animals and Treants.",
+  "If you switch to Loki, Loki doesn't cast a spell that round.",
+  "If you're playing Loki, Loki can cast It Was All a Dream once you're level 6.",
+  "If you switch to Merlin, the It Was All a Dream you cast to switch doesn't trigger Merlin's ability.",
+  "If you switch to Mihri, King Lion, Royals you upgraded earlier in the game count for Mihri's ability. If you switch away from Mihri, King Lion, your Royals lose the bonus.",
+  "If you switch to Morgan le Fay and your health is 20 or less, you pick a treasure immediately. If it's 5 or less, you pick two.",
+  "If you switch to Peter Pants, you keep your current level but can't level up any more. Your shop characters immediately get +1/+1 for each level you're above 3. If you're already level 6, you start gaining XP again, and your shop characters get +1/+1 for every 3 XP.",
+  "If you switch to Pied Piper or Potion Master, the extra card doesn't appear in your shop until you roll.",
+  "If you switch to The Fates, the next character you buy becomes destined.",
+  "If you switch to The Sphinx, spells you cast before switching are also free, including It Was All a Dream itself."
+ ],
+ "Jack's Giant": [
+  "Jack's Giant's bonus is an aura bonus on your front row. Any character in your front row has it, including one summoned there during a brawl (see Types of bonuses)."
+ ],
+ "Jormungand": [
+  "Jormungand's first ability triggers once for every Slay trigger by your other characters, including each copy of a Slay ability and each extra trigger from Baba Yaga (see Support and Slay stacking). Jormungand's own Slay doesn't count."
+ ],
+ "Juliet": [
+  "Romeo's Last Breath ability only works if Juliet died this brawl. If she didn't, it does nothing.",
+  "If more than one Juliet has died this brawl, Romeo's Last Breath ability summons the Juliet with the highest Attack.",
+  "If Romeo's Last Breath ability triggers more than once, it can summon the same Juliet each time.",
+  "A Juliet brought back by Phoenix Feather doesn't count as dead for Romeo's Last Breath ability.",
+  "The Juliet Romeo summons is upgraded only if that Juliet was upgraded. An upgraded Romeo gives her +14/+14 instead of +7/+7, but doesn't upgrade her."
+ ],
+ "Kidnap": [
+  "The copy Kidnap gives you is added to your hand. If your hand is full, it's added to your shop with a cost of 0 instead (see Shop limit and cards added to your hand).",
+  "Kidnap copies the character with its permanent bonuses, but not bonuses that last this brawl. For example, a Jormungand that slayed doesn't keep the +20/+20 it gained this brawl.",
+  "Kidnap ignores level 1 characters.",
+  "If several enemy characters die at the same time, Kidnap copies the one furthest back in attack order (see Order of effects).",
+  "Because of a bug, the game tries to play an animation when Kidnap resolves, but that animation isn't in the game. The game may seem to stall for a moment while this happens.",
+  "A copy added to your shop this way is lost if you roll, or if you don't lock your shop before the brawl."
+ ],
+ "King Midas": [
+  "Completing a Quest still gives King Midas a treasure.",
+  "If you're playing King Midas, Nian, Sea Terror still needs two copies to upgrade.",
+  "If you're playing King Midas and get Locked Chest, such as from Cinder-Ella's Quest, you still get a treasure when it opens."
+ ],
+ "Kitty Cutpurse": [
+  "The Gold from Kitty Cutpurse's Slay ability is added at the start of the next shop phase."
+ ],
+ "Knighthood": [
+  "Upgrading a character with Knighthood doesn't give you a treasure.",
+  "Knighthood can't be cast on a character that's already upgraded.",
+  "If you have Black Prism and cast Knighthood on a character that isn't upgraded, Black Prism also casts it on your other characters, including ones that are already upgraded. It has no effect on characters that are already upgraded.",
+  "If you're playing Mihri, King Lion, upgrading a Royal with Knighthood counts for Mihri's ability."
+ ],
+ "Krampus": [
+  "Krampus's bonus is an aura bonus, so Evil characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Krampus' Sleigh": [
+  "When Krampus' Sleigh destroys itself, the treasure you pick from your opponent usually fills its slot. You can skip that pick and gain 2 Gold instead.",
+  "Krampus' Sleigh doesn't trigger if your opponent has no treasures.",
+  "Krampus' Sleigh can give you a treasure your hero normally can't be offered, such as Staff of the Old Toad while playing Pan's Shadow.",
+  "Krampus' Sleigh can give you a second copy of a treasure you already have. Two copies of a treasure work the same as Mimic copying it.",
+  "Krampus' Sleigh offers the treasures your opponent had at the start of the brawl, including ones destroyed during it, such as Needle Nose Daggers or Secret Stash.",
+  "Your opponent keeps the treasure you pick with Krampus' Sleigh. You get a copy.",
+  "If you have Corrupted Heartwood and take Crown of Atlas with Krampus' Sleigh, your Animals are both Good and Evil, as if you were playing Beauty. They show as Good."
+ ],
+ "Labyrinth Minotaur": [
+  "Labyrinth Minotaur's bonus is an aura bonus, so your other Evil characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Lancelot": [
+  "Lancelot's Quest counts both permanent bonuses and bonuses that last this brawl, and is checked at any point during a brawl.",
+  "Lancelot's Quest counts his current Health, after any damage dealt to him this brawl, not his maximum Health.",
+  "Once you buy Lancelot, it no longer appears in your shop, even if you sell it."
+ ],
+ "Lightning Bolt": [
+  "If you buy Lightning Bolt, its damage happens at the start of your next brawl (see Order of effects)."
+ ],
+ "Lightning Dragon": [
+  "Lightning Dragon's bonus attack happens after every other start-of-brawl effect (see Order of effects)."
+ ],
+ "Locked Chest": [
+  "If you replace Locked Chest before it unlocks, its count of brawls doesn't continue.",
+  "With Mimic, Locked Chest gives you two picks of level 3 treasures when it opens.",
+  "If you're playing Celestial Tiger, Locked Chest gives you two picks of level 3 treasures when it opens, and both of those treasures are also doubled.",
+  "If you're playing Morgan le Fay and Locked Chest opens in the same shop phase as Morgan le Fay's treasure pick, Locked Chest's pick comes first. So if you pick Treasure Map from Locked Chest, Treasure Map applies to Morgan le Fay's pick.",
+  "If you're playing King Midas, Locked Chest still gives you a treasure when it opens."
+ ],
+ "Loki": [
+  "Each round, Loki casts a random spell. You can't buy spells while playing Loki.",
+  "Loki's spell is cast after characters you get from other effects at the start of the round, such as For Glory!, are added (see Order of effects).",
+  "Loki can cast the same spells as Genie's Wish, following the same rules.",
+  "Loki only casts spells of your level or lower.",
+  "Loki only casts a spell that's cast directly on a character if there's a character on your board or in your hand it can be cast on. The character is chosen at random.",
+  "Loki can't cast Croc Bait, Drink Me Potion, Feed the Kraken, Genie's Wish, Mixawizzle, Shard of the Ice Queen, The End or True Love's Kiss.",
+  "At level 6, Loki doesn't cast spells that give XP, such as Turkish Delight and Wish Upon a Star.",
+  "Loki can cast It Was All a Dream once you're level 6.",
+  "For example, on your first turn your board and hand are empty, so Loki can cast For Glory!, Forbidden Fruit, Free Roll, Roll the Dice or Shrink Drink.",
+  "On your second turn, if you bought a character on your first turn, Loki can also cast Magic Research. It can also cast Sugar and Spice if you have a Good character, and Witch's Brew if you have an Evil character.",
+  "If you're playing Loki and have Boiling Beaker, a spell Loki casts directly on a character triggers Boiling Beaker, even though the character is chosen at random.",
+  "If you're playing Loki, you won't be offered treasures that affect casting spells in the shop: Big Book of Spells, Black Prism, Crystal Ball, Forking Rod, Merlin's Hat, and Wand of Weirding.",
+  "If you're playing Loki and get Forking Rod somehow, such as with Krampus' Sleigh, it doesn't double the spell Loki casts each round.",
+  "If you're playing Loki and get Merlin's Hat somehow, such as with Krampus' Sleigh, it has no effect, since spells never appear in your shop.",
+  "If Loki randomly casts a spell directly on Sleeping Princess, she wakes up.",
+  "If you switch to Loki with It Was All a Dream, Loki doesn't cast a spell that round."
+ ],
+ "Lonely Prince": [
+  "Lonely Prince's ability works while it's in your hand.",
+  "If a copy of Lonely Prince is in your shop when you buy a Royal, that copy transforms too.",
+  "When Lonely Prince transforms into Frog Prince, it keeps all of its permanent bonuses.",
+  "Only a Royal you buy from your shop triggers Lonely Prince's ability. A Royal you get in other ways doesn't.",
+  "Wonder Waddle can combine two Lonely Princes only if at least one of them has already transformed into Frog Prince."
+ ],
+ "Lordy": [
+  "If you have The World Tree, all of your characters count as Dwarves, so Lordy gives each of them +2/+2 this brawl for each character you have."
+ ],
+ "Mad Catter": [
+  "Mad Catter's ability triggers when you pay to roll and when you cast Free Roll, but not when your shop refreshes at the start of a round."
+ ],
+ "Magic Runes": [
+  "Magic Runes applies to your next treasure pick, even if that pick comes right after you obtain Magic Runes.",
+  "A treasure pick can't be above level 7. A pick that would be higher is level 7 instead.",
+  "Magic Runes destroys itself after you use it.",
+  "If you have Mimic or you're playing Celestial Tiger, Magic Runes makes your next treasure pick 2 levels higher instead of 1.",
+  "If you have Mimic and you're playing Celestial Tiger, Magic Runes makes your next treasure pick 3 levels higher instead of 1.",
+  "If you're playing Hoard Dragon and get Magic Runes, such as with Krampus' Sleigh, Magic Runes' bonus adds to Hoard Dragon's. Your next treasure pick is 2 levels higher than normal: 1 from Magic Runes and 1 from Hoard Dragon.",
+  "If you're playing Morgan le Fay, Magic Runes applies to Morgan le Fay's treasure picks."
+ ],
+ "Magic Sword +100": [
+  "Magic Sword +100's bonus is an aura bonus on slot 1. Whichever character is in slot 1 has it, including one summoned there during a brawl (see Types of bonuses)."
+ ],
+ "Mama Bear": [
+  "Mama Bear can't be bought. It's only summoned by Papa Bear.",
+  "The 12/12 Mama Bear that comes from an upgraded Baby Bear isn't upgraded."
+ ],
+ "Mask": [
+  "The spells Mask gives you stay in your hand until you cast them. You can cast one and keep the other.",
+  "Because you don't buy the spells Mask gives you from the shop when you cast them, they're not affected by Forking Rod or Wand of Weirding."
+ ],
+ "Masquerade Ball": [
+  "Masquerade Ball transforms a level 6 character into a different random level 6 character.",
+  "Characters Masquerade Ball transforms keep their bonuses and cost reductions. For example, a character in your shop with +10/+10 from Embiggening Stone that costs 2 less from Lucky becomes a random character one level higher with +10/+10 that costs 2 less."
+ ],
+ "Medusa": [
+  "Medusa is dealt no damage when it attacks a 0/6 Statue, unless the Statue's Attack has been increased.",
+  "After the brawl, the Statue turns back into the original character.",
+  "If Medusa attacks Rotten Appletree, Rotten Appletree's ability still reduces Medusa's Health to 1 before Medusa transforms Rotten Appletree into a Statue.",
+  "A Statue doesn't keep the character's permanent bonuses, bonuses that last this brawl, or stats from its ability. It does get bonuses from its own side's Supports and treasures, so a Statue can sometimes have enough Attack to kill Medusa when it's attacked."
+ ],
+ "Merlin": [
+  "If you switch to Merlin with It Was All a Dream, the It Was All a Dream you cast to switch doesn't trigger Merlin's ability."
+ ],
+ "Merlin's Hat": [
+  "If you're playing Loki and get Merlin's Hat somehow, such as with Krampus' Sleigh, it has no effect, since spells never appear in your shop."
+ ],
+ "Mihri, King Lion": [
+  "Upgrading a Royal with Knighthood or Hand of Midas counts for Mihri's ability.",
+  "Upgrades from Ambrosia and Excalibur don't count for Mihri's ability.",
+  "A Royal loses Mihri's bonus if it transforms.",
+  "Royals that upgrade by completing their Quest count for Mihri's ability.",
+  "If you switch to Mihri, King Lion with It Was All a Dream, Royals you upgraded earlier in the game count for Mihri's ability. If you switch away from Mihri, King Lion, your Royals lose the bonus.",
+  "Mihri's bonus is an aura bonus, so Royals summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Mimic": [
+  "Mimic copies the ability of each of your other treasures once. A treasure that doubles something triples it instead of quadrupling it.",
+  "If you have two Mimics, neither one doubles the other. Each one doubles your third treasure, so with two Mimics and Sting, your first character has +30 Attack.",
+  "Mimic has no effect on Horn of Olympus, Ambrosia, Hand of Midas, Staff of the Old Toad, Pandora's Box, Excalibur, The Holy Grail or The World Tree.",
+  "With Mimic, Big Book of Spells adds two extra spells to your shop instead of one (see Shop limit and cards added to your hand). Your shop can't hold more than 7 cards, so once it shows 5 characters, the second extra spell takes the place of a character.",
+  "With Mimic, Evil Eye makes your Supports apply two extra times (see Support and Slay stacking).",
+  "With Mimic, Forking Rod casts each spell you buy that costs 2 or less three times.",
+  "With Mimic, Locked Chest gives you two picks of level 3 treasures.",
+  "With Mimic, Magic Runes makes your next treasure pick 2 levels higher instead of 1.",
+  "With Mimic, Noble Steed makes treasures from Quest characters 2 levels higher instead of 1.",
+  "With Mimic, Phoenix Feather summons two copies of your highest-Attack character when it dies.",
+  "With Mimic, Piggie Bank's interest is added twice, and the second time includes the Gold from the first.",
+  "With Mimic, Reduplicator summons two exact copies.",
+  "With Mimic, Treasure Map makes your next treasure pick 4 levels higher instead of 2.",
+  "With Mimic, Wand of Weirding casts each spell you buy three times. If you also have Forking Rod, a spell that costs 2 or less is cast five times."
+ ],
+ "Mirror Mirror": [
+  "Your starting characters are the characters on your board when the brawl begins. A character summoned during the brawl isn't a starting character, even if it's in your front row.",
+  "Mirror Mirror doesn't grant your characters a Last Breath ability, so it doesn't work with effects that care about Last Breath, such as Copycat, Muerte or Trophy Hunter.",
+  "Mirror Mirror's 1/1 copy is never upgraded, even if the character that died was."
+ ],
+ "Mixawizzle": [
+  "After the brawl, the character Mixawizzle transformed returns to its original form, unless Croc Bait swallowed it. It keeps its permanent bonuses, including any it gained while it was transformed.",
+  "If Croc Bait swallows a character that Mixawizzle transformed, Captain Croc summons the transformed character when it dies, and the transformation becomes permanent.",
+  "If Mixawizzle transforms Sleeping Princess, she becomes Awoken Princess when the transformation ends."
+ ],
+ "Monkey's Paw": [
+  "Monkey's Paw only checks how many characters you have at the start of the brawl. If you started with fewer than 7, characters summoned during the brawl get the bonus too, even once your board is full (see Types of bonuses)."
+ ],
+ "Monster Book": [
+  "Monster Book can only cast these spells: Earthquake, Falling Stars, Blessing of Athena, Fireball, Lightning Bolt, Ride of the Valkyries, Poison Apple, Shrivel, Pigomorph and Smite.",
+  "Monster Book only casts spells of your level or lower. At level 2, it can still cast Earthquake and Falling Stars.",
+  "Monster Book's slot counts as empty when its spell is cast, so Monster Book doesn't get bonuses if it dies after casting Blessing of Athena.",
+  "Forking Rod doesn't double spells cast by Monster Book.",
+  "If you're playing The Sphinx, spells Monster Book casts for you also become free for the rest of the game.",
+  "A spell Monster Book casts counts as you casting a spell. Because it's cast during a brawl, only your characters that are on the board and alive benefit from it."
+ ],
+ "Moonsong Horn": [
+  "Moonsong Horn's bonus is an aura bonus, so characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Mordred": [
+  "The character Mordred summons follows the normal rules for where summoned characters go.",
+  "If other effects summon characters when one of your characters dies, such as Phoenix Feather or Black Cat's Last Breath, those summons happen first. Then Mordred summons the leftmost character from your hand if there's room.",
+  "If you have Reduplicator, the character Mordred summons counts as a summoned character for Reduplicator.",
+  "A character Mordred summons from your hand keeps bonuses that last this brawl that it got during the shop phase, such as from Dark Contract (see Types of bonuses)."
+ ],
+ "Morgan le Fay": [
+  "If your health drops to 20 or 5 during a brawl, Morgan le Fay's treasure pick happens at the start of your next shop phase and uses your level at that time.",
+  "If your health drops to 20 or 5 during a shop phase, such as from Forbidden Fruit, you pick the treasure immediately, using your current level.",
+  "If your health goes back above 20 or 5 and then drops to that point again, Morgan le Fay's ability triggers again.",
+  "If your health drops to 20 or 5 in a brawl, you gain your XP for the round before you pick the treasure, so if that XP levels you up, the treasure is of your new level.",
+  "Treasure Map and Magic Runes apply to Morgan le Fay's treasure picks.",
+  "If Locked Chest opens in the same shop phase as Morgan le Fay's treasure pick, Locked Chest's pick comes first. So if you pick Treasure Map from Locked Chest, Treasure Map applies to Morgan le Fay's treasure pick.",
+  "If you switch to Morgan le Fay with It Was All a Dream and your health is 20 or less, you pick a treasure immediately. If it's 5 or less, you pick two.",
+  "Health from Secret Stash can bring your health back above 20 or 5, so Morgan le Fay's ability can trigger again."
+ ],
+ "Mrs. Claus": [
+  "Mrs. Claus's bonus is an aura bonus, so Good characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Muerte": [
+  "Muerte's ability is used up by your first Last Breath ability each brawl, even if that ability has no effect, such as a summon with no room or a Romeo with no dead Juliet.",
+  "Muerte doubles a Last Breath ability however it was triggered, including by Copycat."
+ ],
+ "Needle Nose Daggers": [
+  "When you lose a brawl, Needle Nose Daggers is destroyed.",
+  "A draw isn't a loss, so you keep Needle Nose Daggers after a draw.",
+  "Needle Nose Daggers' bonus is an aura bonus, so characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Nian, Sea Terror": [
+  "When Nian, Sea Terror is upgraded with only two copies, you still get a treasure.",
+  "If you're playing King Midas, Nian, Sea Terror still needs two copies to upgrade."
+ ],
+ "Noble Steed": [
+  "Noble Steed can't raise a quest treasure above level 7.",
+  "If you have Mimic or you're playing Celestial Tiger, Noble Steed makes treasures from Quest characters 2 levels higher instead of 1.",
+  "If you have Mimic and you're playing Celestial Tiger, Noble Steed makes treasures from Quest characters 3 levels higher instead of 1.",
+  "Noble Steed's +1/+1 is an aura bonus, so Quest characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Ogre Princess": [
+  "When it's not upgraded, the character Ogre Princess adds to your hand can be any character of your level or lower.",
+  "If your hand is full when Ogre Princess slays, the character is added to your next shop with a cost of 0 instead, in place of a character that would normally appear there (see Shop limit and cards added to your hand). If every character in your next shop has already been replaced this way and the shop is full, the character is lost.",
+  "If Ogre Princess adds Time Flies to your hand during a brawl, Time Flies can be summoned in that same brawl when one of your characters dies.",
+  "Candy Cannon also buffs characters Ogre Princess added to your hand during the previous brawl."
+ ],
+ "Oni Tyrant": [
+  "Oni Tyrant is a Monster, so its ability also triggers when Oni Tyrant itself attacks.",
+  "When one of your Monsters attacks an enemy Rotten Appletree, Oni Tyrant's bonus is applied first. Then Rotten Appletree's ability reduces the Monster's Health to 1."
+ ],
+ "Pan's Shadow": [
+  "If you're playing Pan's Shadow, you won't be offered Staff of the Old Toad, since it does the same thing as Pan's Shadow's ability.",
+  "If you're playing Pan's Shadow and get Staff of the Old Toad somehow, such as with Krampus' Sleigh, it has no additional effect."
+ ],
+ "Pandora's Box": [
+  "Mimic has no effect on Pandora's Box."
+ ],
+ "Papa Bear": [
+  "Papa Bear can't be bought. It's only summoned by Baby Bear.",
+  "The 8/8 Papa Bear from an upgraded Baby Bear isn't upgraded, and neither is the 12/12 Mama Bear it summons."
+ ],
+ "Peter Pants": [
+  "XP from spells counts as leveling for Peter Pants's ability.",
+  "Your first shop always includes at least one level 2 character.",
+  "If you switch to Peter Pants with It Was All a Dream, you keep your current level but can't level up any more. Your shop characters immediately get +1/+1 for each level you're above 3. If you're already level 6, you start gaining XP again, and your shop characters get +1/+1 for every 3 XP.",
+  "If you're playing Peter Pants and have Staff of the Old Toad, your shop only shows characters of your level."
+ ],
+ "Phoenix Angel": [
+  "Phoenix Angel's ability only gives you characters that are naturally Good, so Crown of Atlas, Corrupted Heartwood and The World Tree don't change which characters you can get."
+ ],
+ "Phoenix Feather": [
+  "Phoenix Feather checks which character has the highest Attack at the moment that character dies.",
+  "If several of your characters are tied for the highest Attack, whichever of them dies first is summoned again.",
+  "A Good Boy brought back by Phoenix Feather doesn't get the bonus from its own Last Breath.",
+  "A character brought back by Phoenix Feather no longer counts as dead. Romeo's Last Breath can't summon a Juliet that Phoenix Feather brought back, and The Great Pumpkin doesn't summon a character for an Evil character that Phoenix Feather brought back.",
+  "Phoenix Feather can't summon Humpty Dumpty again. If Humpty Dumpty is your highest-Attack character when it dies, Phoenix Feather's effect is used up and nothing is summoned.",
+  "With Mimic, Phoenix Feather summons two copies of your highest-Attack character when it dies.",
+  "If you're playing Mordred, Phoenix Feather's summon happens before Mordred summons a character from your hand."
+ ],
+ "Pied Piper": [
+  "If you switch to Pied Piper with It Was All a Dream, the extra card doesn't appear in your shop until you roll."
+ ],
+ "Pig": [
+  "Pig can't be bought. It's only created by the Pigomorph spell.",
+  "The 10/10 Pig is never upgraded, even if the character Pigomorph transformed was."
+ ],
+ "Piggie Bank": [
+  "Gold saved with Piggie Bank isn't limited to 12. With enough saved, your Gold at the start of a round can go well above 12.",
+  "Piggie Bank's interest rounds down, and it's added before you get your Gold for the new round.",
+  "Gold from Secret Stash, Fool's Gold and Prized Pig is added after Piggie Bank's interest, so it doesn't earn interest that round.",
+  "With Mimic, Piggie Bank's interest is added twice, and the second time includes the Gold from the first."
+ ],
+ "Pigomorph": [
+  "If you buy Pigomorph, the enemy is transformed at the start of your next brawl (see Order of effects).",
+  "The 10/10 Pig is never upgraded, even if the enemy Pigomorph transformed was."
+ ],
+ "Poison Apple": [
+  "If you buy Poison Apple, its effect happens at the start of your next brawl (see Order of effects)."
+ ],
+ "Polywoggle": [
+  "Polywoggle can't transform into a character above level 6.",
+  "Polywoggle's transformation is permanent.",
+  "If you're playing The Fates and Polywoggle is your destined character, the character it transforms into becomes destined instead. Copies of that character appear in your first shop each round.",
+  "If you're playing The Fates and have a destined Polywoggle, a different Polywoggle slaying and transforming doesn't change which character is destined.",
+  "Polywoggle transforms into a character one level higher than your level at the moment it slays, even if it doesn't transform until your next shop phase.",
+  "If Polywoggle slays and survives, it transforms right away, with its damage healed, and keeps fighting that brawl. If it slays and dies, it transforms at the start of your next shop phase.",
+  "If Baba Yaga supports Polywoggle, Polywoggle's Slay triggers twice, so it transforms twice when it slays. Both times it becomes a random character one level higher than your hero, so the result is the same as transforming once."
+ ],
+ "Potion Master": [
+  "A spell that Genie's Wish casts directly on a character triggers Potion Master's ability, even though the character is chosen at random.",
+  "Potion Master's shop sells one extra spell (see Shop limit and cards added to your hand). If you also have Big Book of Spells, your shop sells three spells in total. Since the shop holds at most 7 cards, from round 7 onward your shop shows 4 characters instead of 5.",
+  "If you switch to Potion Master with It Was All a Dream, the extra card doesn't appear in your shop until you roll."
+ ],
+ "Power Orb": [
+  "Power Orb's bonus is an aura bonus, so characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Princess Peep": [
+  "Princess Peep's Sheep are summoned one at a time (see Summon placement). The first goes into Princess Peep's slot; the rest go into the closest empty slots in the same row, then in the other row.",
+  "The 2/2 Sheep an upgraded Princess Peep summons aren't upgraded."
+ ],
+ "Princess Wight": [
+  "Only Dwarves you buy from your shop count toward Princess Wight's Quest. Dwarves you get in other ways don't count.",
+  "Once you buy Princess Wight, she no longer appears in your shop, even if you sell her.",
+  "A Dwarf you buy keeps Princess Wight's +1/+1 permanently (see Types of bonuses)."
+ ],
+ "Prized Pig": [
+  "The Gold from both of Prized Pig's abilities, including the Gold its Last Breath gives your opponent, is added at the start of the next shop phase.",
+  "If you also have Piggie Bank, Gold from Prized Pig is added after Piggie Bank's interest, so it doesn't earn interest that round."
+ ],
+ "Reduplicator": [
+  "Characters summoned by Time Flies and Mordred count as summoned characters for Reduplicator.",
+  "If there's no room on your board for the copy, Reduplicator doesn't trigger. It triggers the next time you summon a character and there's room for the copy.",
+  "With Mimic, Reduplicator summons two exact copies.",
+  "If the character you summon was already in the brawl and had bonuses that last this brawl, such as a character Phoenix Feather brings back, Reduplicator's exact copy keeps those bonuses too (see Types of bonuses)."
+ ],
+ "Ring of Meteors": [
+  "Ring of Meteors' damage can trigger abilities that care about surviving damage, and can make characters die before the first attack.",
+  "Ring of Meteors' damage happens after start-of-brawl spells, and before Lightning Dragon's bonus attack (see Order of effects)."
+ ],
+ "Riverwish Mermaid": [
+  "Characters Riverwish Mermaid supports are treated as having a Slay ability for every effect that checks for one, such as Cloak of the Assassin and Baba Yaga.",
+  "Each time Riverwish Mermaid's Support applies to a character, that character gets a separate copy of its Slay ability (see Support and Slay stacking). Each copy triggers separately, along with any Slay ability the character already has.",
+  "Evil Eye makes Riverwish Mermaid's Support apply one extra time, even though it doesn't give stats."
+ ],
+ "Robin Wood": [
+  "The strongest enemy is the enemy character with the highest Attack.",
+  "Your weakest character is your character with the lowest Attack.",
+  "If Robin Wood's −7 Attack takes an enemy below 0 Attack, the game keeps track of the negative Attack, even though it shows as 0. Later Attack bonuses are added to the negative value. For example, if Robin Wood gives a 2/10 character −7 Attack, it's really −5/10. If it then gets +2/+1, it's −3/11, which still shows as 0/11.",
+  "If Robin Wood gives an enemy Dubly −7 Attack, Dubly doesn't double it.",
+  "If two of your characters tie for weakest, Robin Wood's +7 Attack goes to the lower-level one. If they're the same level, it goes to the one with the lower base Attack. If that's also a tie, it's chosen at random."
+ ],
+ "Roll the Dice": [
+  "If your hand is full, it's added to your shop with a cost of 0 instead (see Shop limit and cards added to your hand)."
+ ],
+ "Romeo": [
+  "Romeo's Last Breath ability only works if Juliet died this brawl. If she didn't, it does nothing.",
+  "If more than one Juliet has died this brawl, Romeo's Last Breath ability summons the Juliet with the highest Attack.",
+  "If Romeo's Last Breath ability triggers more than once, it can summon the same Juliet each time.",
+  "A Juliet brought back by Phoenix Feather doesn't count as dead for Romeo's Last Breath ability.",
+  "The Juliet Romeo summons is upgraded only if that Juliet was upgraded. An upgraded Romeo gives her +14/+14 instead of +7/+7, but doesn't upgrade her.",
+  "If you're playing Muerte, Muerte's ability is used up by Romeo's Last Breath if it's your first Last Breath ability that brawl, even if no Juliet died and Romeo summons nothing."
+ ],
+ "Rotten Appletree": [
+  "Rotten Appletree's ability also reduces a Ranged attacker's Health to 1.",
+  "If Medusa attacks Rotten Appletree, Rotten Appletree's ability still reduces Medusa's Health to 1 before Medusa transforms Rotten Appletree into a Statue.",
+  "If the attacker gets a bonus when it attacks, such as from Oni Tyrant or Spear of Achilles, the bonus is applied first. Then Rotten Appletree's ability reduces the attacker's Health to 1."
+ ],
+ "Rumplestiltskin": [
+  "Rumplestiltskin's Spinning Gold stays in your hand until you choose to cast it.",
+  "Because you don't buy Rumplestiltskin's Spinning Gold from the shop when you cast it, it's not affected by Forking Rod or Wand of Weirding."
+ ],
+ "Sad Dracula": [
+  "If your opponent also has a first-attack effect (Hermes' Sandals or Hermes' Magic Beans), the player with more of these effects attacks first. If it's a tie, the first attacker is chosen at random.",
+  "Your first character is the character in slot 1.",
+  "Baba Yaga also doubles the Slay ability Sad Dracula grants your first character."
+ ],
+ "Scion of the Storm": [
+  "If Scion of the Storm is summoned during a brawl, such as by Mirror Mirror or Croc Bait, it gets its stats from its ability when it's summoned.",
+  "If Scion of the Storm transforms, it loses the stats from its ability (see Types of bonuses)."
+ ],
+ "Secret Stash": [
+  "Secret Stash triggers before you lose health from the brawl, so its +3 Health can keep you from being eliminated.",
+  "If you also have Piggie Bank, Gold from Secret Stash is added after Piggie Bank's interest, so it doesn't earn interest that round.",
+  "If you're playing Morgan le Fay, Secret Stash's +3 Health can bring your health back above 20 or 5, so her ability can trigger again."
+ ],
+ "Shadow Assassin": [
+  "Shadow Assassin triggers once for every Slay trigger, including each copy of a Slay ability and each extra trigger from Baba Yaga (see Support and Slay stacking)."
+ ],
+ "Shard of the Ice Queen": [
+  "The new character keeps the permanent bonuses of the character Shard of the Ice Queen transformed."
+ ],
+ "Sheep": [
+  "Sheep can't be bought. It's only summoned by Princess Peep.",
+  "Sheep are never upgraded, even when an upgraded Princess Peep summons them as 2/2s."
+ ],
+ "Shepherd's Sling": [
+  "Shepherd's Sling's bonus is an aura bonus, so level 3 and lower characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Shoulder Faeries": [
+  "Shoulder Faeries only counts characters on your board, not in your hand.",
+  "Shoulder Faeries's stats are set when the brawl begins, or, if it's summoned during a brawl (such as by Mirror Mirror or Croc Bait), when it's summoned.",
+  "If you have no Evil character, Shoulder Faeries's Attack is 1. If you have no Good character, its Health is 1.",
+  "If you're playing Beauty, Shoulder Faeries uses the highest Attack and the highest Health among all of your characters.",
+  "If Shoulder Faeries transforms, it loses the stats from its ability (see Types of bonuses)."
+ ],
+ "Shrink Drink": [
+  "Shrink Drink's discount only applies to the characters in your shop when you cast it. Rolling replaces them, and the new characters aren't discounted.",
+  "If you cast Shrink Drink more than once in a round, the cost reductions add together."
+ ],
+ "Shrivel": [
+  "If Shrivel takes an enemy below 0 Attack, the game keeps track of the negative Attack, even though it shows as 0. Later Attack bonuses are added to the negative value.",
+  "If you buy Shrivel, its effect happens at the start of your next brawl (see Order of effects)."
+ ],
+ "Sir Galahad": [
+  "Sir Galahad's ability triggers when you're offered a treasure, even if you skip the pick.",
+  "Locked Chest triggers Sir Galahad's ability twice: once when you get it and once when it opens."
+ ],
+ "Skip's Skipping Stone": [
+  "If you also have Mimic, replacing Skip's Skipping Stone gives you +4 XP and +4 Health."
+ ],
+ "Skip, the Time Skipper": [
+  "\"Skip your first round\" means you have 0 Gold during your first round, so you can only cast spells that cost 0.",
+  "On your second round, your shop always shows only level 3 characters."
+ ],
+ "Sky Castle": [
+  "Wonder Waddle has no additional effect with Sky Castle."
+ ],
+ "Sleeping Princess": [
+  "Once Sleeping Princess wakes up, she stays awake for the rest of the game.",
+  "An upgraded Sleeping Princess wakes up as a 16/16.",
+  "If Genie's Wish or Loki randomly casts a spell directly on Sleeping Princess, she wakes up.",
+  "If Mixawizzle transforms Sleeping Princess, she becomes Awoken Princess when the transformation ends."
+ ],
+ "Smite": [
+  "If you buy Smite, its damage happens at the start of your next brawl (see Order of effects)."
+ ],
+ "Soltak Ancient": [
+  "A character Soltak Ancient protects still deals damage back to a non-Ranged attacker, even though the attacker's damage to it is prevented.",
+  "If a character Soltak Ancient protects takes damage while it isn't attacking, it counts as surviving damage even though the damage is prevented. Effects such as Darkwood Creeper's and Trojan Donkey's trigger."
+ ],
+ "Southern Siren": [
+  "The copy Southern Siren summons keeps the slain character's bonuses that last this brawl, as well as its permanent bonuses.",
+  "The copy Southern Siren summons doesn't keep bonuses the slain character got from your opponent's Supports. Once it's on your board, it gets bonuses from your own Supports like any other character.",
+  "If Southern Siren copies a character that gets its stats from its ability, the copy's stats are worked out from your side (see Types of bonuses). For example, a copy of Scion of the Storm counts the spells you've cast, not your opponent's."
+ ],
+ "Spear of Achilles": [
+  "When one of your characters attacks an enemy Rotten Appletree, Spear of Achilles' bonus is applied first. Then Rotten Appletree's ability reduces the attacker's Health to 1."
+ ],
+ "Spinning Gold": [
+  "Spinning Gold can't be bought. If you're playing Rumplestiltskin, you start with it in your hand."
+ ],
+ "Staff of the Old Toad": [
+  "If you have Staff of the Old Toad at level 3 or lower, such as while playing Peter Pants, your shop only shows characters of your level.",
+  "Characters you get in other ways, such as from Ogre Princess or Hi Ho!, can still be level 2 or 3.",
+  "Mimic has no effect on Staff of the Old Toad.",
+  "If you're playing Pan's Shadow and get Staff of the Old Toad somehow, such as with Krampus' Sleigh, it has no additional effect.",
+  "If you're playing Pan's Shadow, you won't be offered Staff of the Old Toad, since it does the same thing as Pan's Shadow's ability."
+ ],
+ "Statue": [
+  "Statue can't be bought. It's only created by Medusa.",
+  "Medusa is dealt no damage when it attacks a 0/6 Statue, unless the Statue's Attack has been increased.",
+  "After the brawl, the Statue turns back into the original character."
+ ],
+ "Sting": [
+  "Sting's bonus is an aura bonus on slot 1. Whichever character is in slot 1 has it, including one summoned there during a brawl (see Types of bonuses)."
+ ],
+ "Sword of Fire and Ice": [
+  "Sword of Fire and Ice's bonuses are aura bonuses on your front and back rows. Any character in a row has that row's bonus, including one summoned there during a brawl (see Types of bonuses)."
+ ],
+ "Tell Tale Quiver": [
+  "Tell Tale Quiver's bonus is an aura bonus on your back row. Any Ranged character in your back row has it, including one summoned there during a brawl (see Types of bonuses)."
+ ],
+ "The 9th Book of Merlin": [
+  "The Last Breath that The 9th Book of Merlin grants your Mages casts the same spells as Deck of Many Things and Monster Book, of your level or lower."
+ ],
+ "The Chupacabra": [
+  "\"Everywhere\" includes Monsters on your board, in your hand and in your shop.",
+  "The Chupacabra's bonuses are permanent, so they add together when you triple a Monster. Three copies with +1 Attack each become one upgraded character with +3 Attack."
+ ],
+ "The Cursed King": [
+  "Only spells you buy from your shop count for The Cursed King. Spells cast by other effects don't.",
+  "The Cursed King's 3 damage happens at the start of the brawl. If it eliminates you, the brawl still plays out. If you win and your opponent ends up with less health than you, you place higher than them."
+ ],
+ "The End": [
+  "The End can devour an upgraded character. It doesn't give you anything extra for doing so.",
+  "A devoured character doesn't die, so its Last Breath ability doesn't trigger."
+ ],
+ "The Fates": [
+  "If you're playing The Fates, the first character you buy is destined. A copy of it appears in your first shop each round until you upgrade it.",
+  "Only a character you buy can become destined. A character you get another way, such as from Roll the Dice, doesn't.",
+  "A Quest character you buy can't become destined.",
+  "If the first character you buy is a Quest character, such as Cinder-Ella, the next character you buy becomes destined instead.",
+  "If you sell your destined character, it's no longer destined.",
+  "If you sell a different copy of your destined character, the destined one stays destined, and copies of it keep appearing in your first shop each round.",
+  "If your shop is locked, a copy of your destined character is still added to your next shop.",
+  "If your destined character transforms before you upgrade it, such as from Polywoggle's Slay, Shard of the Ice Queen or True Love's Kiss, the new character becomes destined instead. Copies of the new character appear in your first shop each round.",
+  "If your destined character transforms into a Quest character, such as when a destined Polywoggle slays, copies of that Quest character still appear in your first shop each round, even though a Quest character you've bought normally stops appearing in your shop.",
+  "If you have a destined Polywoggle and a different Polywoggle slays and transforms, the destined Polywoggle stays destined.",
+  "If you switch to The Fates with It Was All a Dream, the next character you buy becomes destined.",
+  "The Fates' +3/+3 is an aura bonus, so upgraded characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "The Great Pumpkin": [
+  "Each character summoned by The Great Pumpkin's Last Breath ability is exactly one level lower than the dead Evil character it replaces.",
+  "The Great Pumpkin counts itself as one of your dead Evil characters.",
+  "Each character summoned by The Great Pumpkin's Last Breath ability is summoned into the slot of the dead Evil character it replaces, if that slot is empty.",
+  "If more of your Evil characters have died than there's room for, The Great Pumpkin's Last Breath ability summons characters for the highest-level dead Evil characters first, until your board is full.",
+  "If the dead Evil character was level 2, The Great Pumpkin's Last Breath ability summons a 1/1 Cat in its place.",
+  "Dead level 1 characters don't cause The Great Pumpkin's Last Breath ability to summon anything.",
+  "An Evil character brought back by Phoenix Feather no longer counts as dead, so The Great Pumpkin doesn't summon a character for it.",
+  "The characters an upgraded Great Pumpkin summons are upgraded. This includes the Cat it summons in place of a level 2 character, which is the only way to get an upgraded Cat."
+ ],
+ "The Headless Horseman": [
+  "The Headless Horseman's three Kidnaps stay in your hand until you choose to cast them, and you can cast them in different rounds.",
+  "Because you don't buy The Headless Horseman's Kidnaps from the shop when you cast them, they're not affected by Forking Rod or Wand of Weirding."
+ ],
+ "The Holy Grail": [
+  "The Holy Grail gives you 1,000 Gold after the next brawl, then destroys itself.",
+  "Mimic has no effect on The Holy Grail."
+ ],
+ "The Nutcracker": [
+  "The Nutcracker survives damage only if it's dealt at least 1 damage and doesn't die. Being dealt 0 damage doesn't count toward its Quest.",
+  "Once you buy The Nutcracker, it no longer appears in your shop, even if you sell it."
+ ],
+ "The Round Table": [
+  "The Round Table's effect applies at the start of the brawl (see Order of effects). If The Round Table increases Burn Beard's Attack, Burn Beard also gains that much Health.",
+  "The Round Table sets Echowood's stats before Echowood gains any Attack or Health from other characters' Round Table changes."
+ ],
+ "The Singing Sword": [
+  "The Singing Sword's bonus is an aura bonus on your front row. Any character in your front row has it, including one summoned there during a brawl (see Types of bonuses)."
+ ],
+ "The Sphinx": [
+  "Spells cast for you by Genie's Wish, Monster Book or Deck of Many Things also become free for the rest of the game.",
+  "Once a spell is free, every copy of that spell that appears later is also free.",
+  "If you switch to The Sphinx with It Was All a Dream, spells you cast before switching are also free, including It Was All a Dream itself.",
+  "The Sphinx's extra spell takes up room in your shop (see Shop limit and cards added to your hand). Your shop holds at most 7 cards, so if another effect also adds spells to your shop, such as Big Book of Spells, your shop may show fewer characters."
+ ],
+ "The White Stag": [
+  "If The White Stag is in your back row, no characters are behind it, so its ability does nothing."
+ ],
+ "The World Tree": [
+  "\"All types\" includes both Good and Evil.",
+  "With The World Tree, cards that affect characters of a certain type affect all of your characters. For example, Lordy gives every one of your characters +2/+2 for each character you have, since they all count as Dwarves.",
+  "If you also have Corrupted Heartwood, all of your characters are both Animals and Treants, so they get +2 Attack from it instead of +1.",
+  "Mimic has no effect on The World Tree."
+ ],
+ "Three Big Pigs": [
+  "Three Big Pigs's Pigs are summoned one at a time (see Summon placement). The first goes into Three Big Pigs's slot; the rest go into the closest empty slots in the same row, then in the other row.",
+  "The 6/6 Big Pigs an upgraded Three Big Pigs summons aren't upgraded."
+ ],
+ "Three of Shields": [
+  "Three of Shields' bonus is an aura bonus, so characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Three of Swords": [
+  "Three of Swords' bonus is an aura bonus, so characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Time Flies": [
+  "If you have more than one Time Flies in your hand, each copy can be summoned. They're summoned one at a time, unless there's room for more than one.",
+  "If Ogre Princess adds Time Flies to your hand during a brawl, Time Flies can be summoned in that same brawl when one of your characters dies.",
+  "If you have Reduplicator, Time Flies counts as a summoned character for Reduplicator when it summons itself from your hand."
+ ],
+ "Toil and Trouble": [
+  "Toil and Trouble chooses two random characters from your board when the brawl begins. Characters in your hand can't be chosen."
+ ],
+ "Treasure Map": [
+  "Treasure Map applies to your next treasure pick, even if that pick comes right after you get Treasure Map.",
+  "Treasure Map destroys itself after you use it.",
+  "A treasure pick can't be above level 7. A pick that would be higher is level 7 instead.",
+  "If you have Mimic or you're playing Celestial Tiger, Treasure Map makes your next treasure pick 4 levels higher instead of 2.",
+  "If you have Mimic and you're playing Celestial Tiger, Treasure Map makes your next treasure pick 6 levels higher instead of 2.",
+  "If you're playing Hoard Dragon, Treasure Map's bonus adds to Hoard Dragon's. Your next treasure pick is 3 levels higher than normal: 2 from Treasure Map and 1 from Hoard Dragon.",
+  "If you're playing Morgan le Fay, Treasure Map applies to Morgan le Fay's treasure picks.",
+  "If you're playing Morgan le Fay and pick Treasure Map from Locked Chest in the same shop phase as Morgan le Fay's treasure pick, Treasure Map applies to Morgan le Fay's pick, since Locked Chest's pick comes first."
+ ],
+ "Triply": [
+  "Triply can't be bought. It's made by tripling Dubly."
+ ],
+ "Trojan Donkey": [
+  "The character a non-upgraded Trojan Donkey summons can be any character of your level or lower.",
+  "The character Trojan Donkey summons is never upgraded, even if Trojan Donkey is."
+ ],
+ "Trophy Hunter": [
+  "Trophy Hunter grants each of your Last Breath characters a Slay ability with the same effect as its Last Breath. The Last Breath ability itself doesn't count as a Slay ability.",
+  "Because your Last Breath characters have Slay abilities, effects that care about Slay work with them, such as Cloak of the Assassin, Bad Moon, Shadow Assassin and Baba Yaga.",
+  "If one of your Last Breath characters slays and dies at the same time, both its Last Breath and the Slay ability from Trophy Hunter trigger, so the effect happens twice.",
+  "Trophy Hunter's +2 Attack is an aura bonus, so Last Breath characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "True Love's Kiss": [
+  "True Love's Kiss transforms a level 6 character into a different random level 6 character."
+ ],
+ "Tweedle Dee": [
+  "Tweedle Dum is summoned with Tweedle Dee's Attack as its Health and Tweedle Dee's Health as its Attack.",
+  "Tweedle Dum then gets bonuses from your Supports and treasures itself, on top of the swapped stats. For example, say you have Sting, and a 10/3 Tweedle Dee is in slot 1. Sting gives it +10 Attack, so it's a 20/3. When it dies, Tweedle Dum is summoned into slot 1 with those stats swapped, as a 3/20. Since Tweedle Dum is now in slot 1, Sting gives it +10 Attack too, so it's a 13/20.",
+  "Coin of Charon's bonus is applied after Tweedle Dee's Last Breath, so it doesn't add to Tweedle Dum's stats.",
+  "When Tweedle Dee dies and summons Tweedle Dum, Echowood gains all of Tweedle Dum's Attack and Health.",
+  "The Tweedle Dum that Tweedle Dee summons is never upgraded, even if Tweedle Dee was."
+ ],
+ "Tweedle Dum": [
+  "Tweedle Dum can't be bought. It's only summoned by Tweedle Dee.",
+  "Tweedle Dum is summoned with Tweedle Dee's Attack as its Health and Tweedle Dee's Health as its Attack.",
+  "Tweedle Dum is never upgraded, even if the Tweedle Dee that summoned it was."
+ ],
+ "Ugly Gosling Helm": [
+  "If two of your characters tie for lowest Attack, Ugly Gosling Helm's +10/+10 goes to the lower-level one. If they're the same level, it goes to the one with the lower base Attack. If that's also a tie, it's chosen at random."
+ ],
+ "Wand of Weirding": [
+  "If you also have Mimic, Wand of Weirding casts each spell you buy three times.",
+  "Wand of Weirding doesn't double spells you cast from your hand, such as spells a hero gives you, since those spells aren't bought.",
+  "If you also have Forking Rod, a spell you buy that costs 2 or less is cast three times.",
+  "If you have Forking Rod, Wand of Weirding and Mimic, a spell you buy that costs 2 or less is cast five times.",
+  "If you also have Crystal Ball, it adds a spell to your shop for each cast Wand of Weirding makes, up to the shop's limit of 7 cards (see Shop limit and cards added to your hand).",
+  "Wand of Weirding doesn't double the extra casts Black Prism makes on your other characters."
+ ],
+ "Wombats in Disguise": [
+  "The character Wombats in Disguise summons is chosen at random from characters of your level or lower.",
+  "That character is never a Quest character or another Wombats in Disguise."
+ ],
+ "Wonder Waddle": [
+  "Wonder Waddle can combine two Lonely Princes only if at least one of them has already transformed into Frog Prince.",
+  "Wonder Waddle has no additional effect with Sky Castle.",
+  "Wonder Waddle lets you find the Blind Mice with two copies of Blind Mouse instead of three, so you get a level 4 treasure for upgrading it with two copies."
+ ],
+ "Zebracorn": [
+  "Zebracorn's bonus is an aura bonus, so your other Good characters summoned during a brawl get it too (see Types of bonuses)."
+ ],
+ "Zippee the Zombee": [
+  "Enemies killed in different brawls all count toward Zippee the Zombee's 15.",
+  "If your hand is full, it's added to your shop with a cost of 0 instead (see Shop limit and cards added to your hand). It's lost if you roll before casting it.",
+  "When you cast an Evil Twin from Zippee the Zombee, you can still cast another spell that round. This isn't printed on the card, but it's how Zippee the Zombee works.",
+  "The Evil Twin from Zippee the Zombee stays in your hand until you choose to cast it.",
+  "Because you don't buy the Evil Twin from Zippee the Zombee from the shop when you cast it, it's not affected by Forking Rod, Wand of Weirding or Black Prism.",
+  "If you have Crystal Ball, casting the Evil Twin from Zippee the Zombee on a character triggers it, even though you don't buy the Evil Twin."
+ ]
+}
