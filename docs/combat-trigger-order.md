@@ -449,8 +449,10 @@ Rule:        A Croc's Last Breath summons the character Croc Bait swallowed, int
              the three held, in the order FX_TRIPLECARDS_START names them, and summons it all in that order: the
              first into its slot, the rest in the spawn order from there (TO-021). Croc Bait cast twice (Wand of
              Weirding, Forking Rod) swallows the character, then the Croc it made: a Croc holding a Croc, which comes
-             out as a Croc and gives back the character when it dies in turn. A plain copy of a Croc (Evil Twin)
-             holds nothing, and its Last Breath summons nothing.
+             out as a Croc and gives back the character when it dies in turn. One cast can swallow several of your
+             characters, board and hand, each turned into a Croc holding it (in the log: each card removed, then its
+             Croc made in its place). A plain copy of a Croc (Evil Twin) holds nothing, and its Last Breath summons
+             nothing.
 Evidence:    one played fight (2026-12-09 b, round 17: a golden Wicked Witch of the East swallowed at 208/52 came
              out 208/52 in the Croc's slot; the Croc had been buffed to 11/11 since). Summons in 385 logged fights:
              the `CreateCard` stats are the card's own, and 272 of them change in the next update (auras, buffs).
@@ -465,6 +467,10 @@ Evidence:    one played fight (2026-12-09 b, round 17: a golden Wicked Witch of 
              - 22:25, an opponent's golden Croc in slot 7 gave a Croc, a Scion and a Scion in 7, 5, 4 (6 taken);
                that Croc gave a golden Great Pumpkin.
              Every slot matches TO-021.
+             2026-12-16 round 16 (yours): one Croc Bait cast on a Scion swallowed all eleven characters on the board
+             and in the hand (Black Prism: "When you buy and cast a spell directly on one of your characters, cast it
+             on all of them"), the Scion last. The final fight's Crocs gave back exactly what each one's removal-then-Croc pair
+             said, a golden Croc short of room leaving its last card inside.
 Confidence:  likely; hypothesis for a Croc copied by a card in a fight (Southern Siren, Reduplicator, Phoenix
              Feather with a Mimic: taken to hold the same).
 Validator:   none
@@ -472,7 +478,9 @@ Simulator:   matches (`CaptainCrocLastBreath`, `Character.own_aura_stats`; tests
              A swallowed card is given with the stats the shop showed; at setup the Croc takes away what the side's
              auras give it then (standing in for those at the swallow) and its own aura at the swallow
              (`spells_cast` then), for what a Croc inside holds too (it arrives after setup). The tracker follows
-             your own Crocs from the cast, on the board and in the hand (`log_parser.Crocs`), and learns any Croc
+             your own Crocs from the cast, on the board and in the hand (`log_parser.Crocs`: during a Croc Bait
+             cast, the card removed is held by the Croc made on the next line; until 2026-12-16 it gave the cast's
+             target to the next Croc, which put the wrong card in the first Croc of a cast that swallowed several), and learns any Croc
              from what came out of it (`own_stats`: already its own; the fight replay marks them too, since
              2026-12-14: without it a golden Three Big Pigs seen at 20/20 came out 18/18, the Croc having taken
              away Corrupted Heartwood's and a dead Bearstine's auras from stats that never had them). Your spell count is the log's `CastSpell`

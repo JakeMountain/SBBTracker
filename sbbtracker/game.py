@@ -165,6 +165,8 @@ class Game:
             out.append(Emit("health_update", (state,)))
         elif job == log_parser.JOB_CARDUPDATE:
             out.append(Emit("update_card", (state,)))
+        elif job == log_parser.JOB_CROCS:
+            out.append(Emit("crocs_update", (state,)))
 
     def _player_info(self, player, out):
         if not player.current_player:
