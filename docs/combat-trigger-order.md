@@ -552,6 +552,27 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
              (Pea). One count for stats (`Support.stats_on`), granted abilities and the triggers they give
              (`Support._event_count`). tests/test_supports_and_slay.py.
 
+### TO-043  What a side lends its starting characters is in their stats, conditions on the starting board included
+Rule:        A character on the board when the fight starts shows everything lent to it, from both sides. An aura that
+             depends on how the player started (Monkey's Paw: fewer than 7; Fallen Angel: three Evil, three Good) is
+             lent like any other: a copy or a transform leaves it behind, and what arrives later gets it. A card off
+             the board (your hand, what a Captain Croc swallowed) shows what your own side lent it in the shop: not
+             the opponent's Eye of Ares, which begins with the fight, and nothing that needs a slot or a row (Sting,
+             Sword of Fire and Ice). A hand card counts itself among the characters you start with: with 5 on the
+             board it shows the Paw's +5/+5, with 6 it doesn't (it would be the seventh), though those 6 have it.
+Applies to:  every aura; Monkey's Paw, Fallen Angel, Eye of Ares, Sword of Fire and Ice in particular
+Evidence:    Player-prev.log 2026-12-20. Fight 10: a Baby Bear at 22/22 (Helm 10, Fairy Godmother 4, the Paw 5) was
+             slain by a Southern Siren, and both copies were created 13/13; a Time Flies in the hand at 2/2 beside a
+             board of 6 was created 2/2 and updated to 7/7. Shops of that game: in all 19 updates that changed a hand
+             card by 5/5, it had the 5/5 beside a board of 5 and not beside one of 6. Eye of Ares, the opponent's: corpus 2026-12-10, a Wicked
+             Witch 109/64 in the shop started the fight 114/64; corpus 2026-12-07, a Robin Wood 7/10, then 12/10.
+             Sword of Fire and Ice: corpus 2026-12-07, a Court Wizard (4/2) at 10/4 in the hand, so no +6 Health.
+Confidence:  confirmed for the Paw and for Eye of Ares on the board; hypothesis for Eye of Ares and a copy, a hand card
+             or a Croc's (follows from the rule, no log has had them together), and for a hand card under Fallen Angel
+Validator:   none (fight_replay: Player-prev.log 2026-12-20 fight 10 is clean only with it)
+Simulator:   matches. `count_starting_board` (treasures, heroes), `Player.add_aura(setup=True)`, `Player.aura_stats`,
+             `Aura.stats_in_hand`. tests/test_copies_and_tribes.py, test_hand_summons.py, test_captain_croc.py.
+
 - **What a support gives:** TO-038.
 - Heartwood Elder ("Treant Support: +2/+2 permanently") is a support by its keyword: back row only (slot 6 gave
   slots 2 and 3), Banner of Command acts on it. It's given once as the brawl starts and kept when the supporter leaves
@@ -676,7 +697,8 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
   the board lends it at that moment: a Time Flies shows 5/5 in the hand when a Power Orb or Moonsong Horn lends +3/+3,
   and arrives 5/5, not 8/8. The simulator reads hand cards as shown (`Player.work_out_own_stats` takes the lent
   stats back off, then the board lends them again on arrival, so an aura that has gone by then, or a source that
-  died, is right). Position-based auras (Sting) are not in the shown stats. A tribe-changing aura (The World Tree:
+  died, is right). Position-based auras (Sting) are not in the shown stats, nor the opponent's; one that
+  counts your characters counts the card too (Monkey's Paw: TO-043). A tribe-changing aura (The World Tree:
   "your characters count as all types") is in the shown card's tribes, which is why a hand Time Flies is Good for
   Fairy Godmother. Cards a fight revealed of an opponent's hand are their own stats (`own_stats`), nothing lent.
   Evidence: the Time Flies fights of Player.log 2026-12-16 (World Tree, Godmother, Moonsong Horn; corpus
