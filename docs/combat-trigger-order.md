@@ -336,7 +336,7 @@ Validator:   TO-003
 Simulator:   matches
 
 ### TO-022  Time Flies comes out after Last Breaths that summon, before every other Last Breath, on both sides
-Rule:        When a death brings a Time Flies out of the hand, it takes the first free slot after the Last Breath
+Rule:        When a death brings Time Flies out of the hand (how many: TO-042), each takes the first free slot after the Last Breath
              summons of that death step (a Black Cat's Cat takes the dead character's slot first), and before
              every Last Breath that doesn't summon, on either side. So those Last Breaths can reach it: a Last
              Breath that gives to a group of "your characters" (Good Boy: "your other Good characters") includes
@@ -355,6 +355,25 @@ Confidence:  likely
 Validator:   none
 Simulator:   matches (engine: `action._death_priority` moves every Last Breath of the death step that isn't
              `OnDeath.summons` to just after a pending hand summon that `arrives_before_other_last_breaths`)
+
+### TO-042  Every Time Flies in the hand answers the same death, while there is room
+Rule:        A death brings out all the Time Flies in its owner's hand, golden or not, one after the other in the order
+             of the hand (section 5, "Which hand card comes out first"), each into the first free slot of the spawn
+             order from the dead character's slot (TO-021). Room is any free slot on the board, not only the one the
+             death freed, counted after the Last Breath summons (TO-022). A Time Flies with no room stays in the hand
+             and answers the next death (a Time Flies' own death too).
+Evidence:    Player.log 2026-12-21 fight 28 (round 15), line 134191: a Baby Bear in slot 2 died with slots 3 and 4
+             empty; Papa Bear took slot 2, and two golden Time Flies came out into slots 3 and 4. The third, a regular
+             one, waited through two deaths whose Bears filled the freed slot, and came out when a Mama Bear left one.
+             It replaces "one per death", which rested on fights where a death left room for one only: in all the
+             other logged deaths that brought one out with more waiting (10 fights of the logs at hand, either side),
+             the board was full again right after it. No logged death brought one out and left both a free slot and a
+             Time Flies waiting. Several characters dying together with two or more in the hand: no log; the simulator
+             lets the first death of the step (the highest slot, attacking side first) bring them all out, once every
+             dead character has left (*hypothesis*).
+Confidence:  likely (one fight with room for two; the others fit both rules)
+Validator:   none (the replay corpus)
+Simulator:   matches (`TimeFliesFromHand`: each card in the hand has its own trigger, `Player._hand_aura`)
 
 ### Still to settle
 - Whether Friendly Spirit's pick can be the Time Flies that came out with it (one sighting: it picked another
@@ -683,8 +702,10 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
   Evidence: the Time Flies fights of Player.log 2026-12-16 (World Tree, Godmother, Moonsong Horn; corpus
   2026-12-16). Likely. Code: `Player.__init__` (`own_stats` marks the other kind), test_hand_summons.py.
 
-- **Which hand card comes out first.** The one that has been in the hand longest. Hypothesis, one sighting (a Time
-  Flies taken off the board into hand slot 2 came out before the one bought into slot 1; corpus 2026-12-16).
+- **Which hand card comes out first.** The one that has been in the hand longest, not the leftmost and not a golden one
+  first. Two sightings: a Time Flies taken off the board into hand slot 2 came out before the one bought into slot 1
+  (corpus 2026-12-16); a regular one in slot 4 came out before a golden one in slot 1 that had been merged after it
+  arrived (croc-bait-eleven fight 14). Likely.
   The tracker also follows a card moved from the board (or shop) into the hand: the game only sends the move
   (`HandTracker`; a card taken back off the board used to vanish). Checked on the fixture logs: every card the
   tracker holds at a fight is in the hand the next round lists, none invented.

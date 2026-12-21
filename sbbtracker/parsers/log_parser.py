@@ -787,8 +787,8 @@ class HandTracker:
         for playerid, board in brawldt.items():
             if any(card.zone == 'Hand' for card in board):
                 continue
-            # (In the order the game takes them: the card that has been in the hand longest comes out first. Hypothesis,
-            # one sighting: a Time Flies taken off the board, slot 2, came out before the one bought into slot 1.)
+            # (In the order the game takes them: the card that has been in the hand longest comes out first,
+            # not the leftmost or a golden one: "Which hand card comes out first" in docs/combat-trigger-order.md.)
             for uid, card in sorted(self.cards.get(playerid, {}).items(), key=lambda item: self.age.get(item[0], 0)):
                 card = copy.copy(card)
                 card.task = TASK_GETROUNDGATHER
