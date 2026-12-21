@@ -115,8 +115,9 @@ class SimulatorTest(unittest.TestCase):
         cls = registry[TIME_FLIES]
         self.assertEqual((cls._attack, cls._health, cls._level), (2, 2, 4))
 
-    def test_one_time_flies_per_death_at_the_dead_slot(self):
-        p = player([char(position=1), char(position=2)],
+    def test_on_a_full_board_each_death_makes_room_for_one_time_flies_at_the_dead_slot(self):
+        # (With more free slots one death brings out more: TO-042, the simulator's tests/test_hand_summons.py.)
+        p = player([char(position=slot) for slot in range(1, 8)],
                    hand=[char(TIME_FLIES, position=1, attack=2, health=2),
                          char(TIME_FLIES, position=2, attack=2, health=2)])
         p.despawn(p.characters[1], reason=ActionReason.DAMAGE_WHILE_DEFENDING)
