@@ -360,7 +360,8 @@ Simulator:   matches (engine: `action._death_priority` moves every Last Breath o
 - Whether Friendly Spirit's pick can be the Time Flies that came out with it (one sighting: it picked another
   character), whether a summoning Last Breath on the *other* side also comes before the Time Flies (no log; the
   simulator keeps it first), and whether Mordred's summon also comes before the other Last Breaths (hypothesis:
-  the simulator leaves Mordred after them).
+  the simulator leaves Mordred after them). The one logged Mordred summon (Player.log 2026-12-21, round 13) came
+  after the other side's Baby Bear's Last Breath, which summons; no log has him beside one that doesn't.
 - Summoning Last Breaths before the others in every death step, Time Flies or not: now adopted (TO-040 a), with
   ~20 logged steps for it; it also explains the Princess Peep before Friendly Spirit exception below.
 - Mordred with an empty hand or a full board (the simulator spends the trigger, and the card stays in hand): no log.
@@ -688,10 +689,19 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
   (`HandTracker`; a card taken back off the board used to vanish). Checked on the fixture logs: every card the
   tracker holds at a fight is in the hand the next round lists, none invented.
 
-- **What a fight reveals of an opponent's hand.** The log never shows an opponent's hand; a fight shows a Time Flies
-  when it comes out, with the stats it had in the hand (it may have been buffed in the shop). The first card the
-  fight took is the leftmost. Seeing a golden one implies its three regular copies were merged away. The tracker
-  uses this in Fight Replay and in the after-fight re-run and later fights of the game (`RevealedHands`). What an
+- **What a fight reveals of an opponent's hand.** The log never shows an opponent's hand; a fight shows a card
+  that comes out of it: one that summons itself (Time Flies) or the one Mordred summons. It is created with the stats
+  it had in the hand (it may have been buffed in the shop); what the board adds comes as an update after it (Mordred
+  brought out a golden Southern Siren at 20/20, then 30/20 with Boom Hilda's support: Player.log 2026-12-21, round
+  13). What says it came from the hand is what caused the arrival, not which card it is: a Time Flies can also be a
+  copy (Southern Siren's Slay, seen: same log, round 10; Mirror Mirror, Phoenix Feather, Reduplicator), a random
+  summon (Wombats in Disguise, Trojan Donkey), a Polywoggle's transform, or what a Captain Croc held (seen). How the
+  log tells them apart: data-sources.md, *Where a new character came from*. The first card the fight took is the
+  leftmost. Seeing a golden one implies its three regular copies were merged away. The card is still in the hand
+  after the fight (seen for Time Flies; hypothesis for Mordred's card, no log has a second fight against one). The
+  tracker uses this in Fight Replay and in the after-fight re-run and later fights of the game (`FightArrivals`,
+  `RevealedHands`), until one more of the card is on that player's board. A Captain Croc from a hand is not used: what
+  it holds isn't known. What an
   opponent's Captain Croc swallowed is likewise only known from its Last Breath (yours from the Croc Bait cast:
   TO-035). Hypothesis apart from the stats, which the log shows.
 

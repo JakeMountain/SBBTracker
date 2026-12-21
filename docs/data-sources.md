@@ -197,13 +197,22 @@ fight through the simulator. What it relies on, checked on 0.74.16 logs:
   several targets at once (Falling Stars, Earthquake) lists them all, separated by commas. Damage from treasures and
   spells is credited to the owner's hero in `ActionDealDamage`, but the `PlayFX` before it names the treasure or spell.
 - **Deaths:** `ActionDeath` for each character that dies, before its Last Breath effects.
+- **Where a new character came from:** its `ActionCreateCard` doesn't say. The effect shown on it right after does, for
+  Mordred (`FX_UNIQUE_MORDRED_SUMMON Mordred --> the card`), Captain Croc, Mirror Mirror, Phoenix Feather, Romeo and
+  The Great Pumpkin (`FX_UNIQUE_<NAME>_SUMMON`), Trojan Donkey (`FX_GENERIC_SUMMON_JUMPING`, also Princess Peep's Sheep
+  and the Pigs) and Polywoggle (`FX_GENERIC_TRANSFORMATION Polywoggle --> the card`). Every other summon shows
+  `FX_GENERIC_SUMMON` (now and then nothing), and the line before it tells: `FX_GENERIC_LASTBREATH` or
+  `FX_GENERIC_SLAY` from the card that summons (a golden Southern Siren's two copies follow one Slay effect; a Slay
+  triggered twice shows it twice). A Time Flies from the hand has nothing that announces it, and neither has the
+  Reduplicator's copy, which comes right after the first summon. `log_parser.FightArrivals` reads this.
 - **The end:** `ActionBrawlComplete`, then the damage to the loser's hero (an `ActionDealDamage` from the winner's
   hero), which belongs to no fight step.
 
 ### What the log does *not* give
 
 - **Opponents' hands and shops.** Opponents' cards appear only on their fight boards. The tracker infers part of a
-  hand from what a fight reveals, for example a Time Flies summoned from the hand (`RevealedHands`).
+  hand from what a fight reveals: a Time Flies that summoned itself from it, or the card Mordred summoned
+  (`RevealedHands`).
 - **What a Captain Croc holds.** A fight board shows only the Croc. `log_parser.Crocs` follows your Crocs from the
   Croc Bait cast (each card it removes, then the Croc made in its place; one cast can swallow several, and the
   `ActionCastSpell` target is only one of them), through triples and upgrades, matches them to the fight board by slot or hand place, and
