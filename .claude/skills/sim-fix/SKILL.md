@@ -12,7 +12,7 @@ before touching simulator code (they are maintained; don't work from memory of t
   family sweep, how to test, how to validate, the checklist. **Read it in full every time.**
 - `docs/combat-trigger-order.md` — the order rules (TO-ids). Large: grep it for card names, keywords, TO-ids.
 - `docs/simfix/scout.md` and `docs/simfix/fixer.md` — the briefs agents get in the pipeline below.
-- `tools/simfix/validate.sh` — all validation in one command (~40 s).
+- `tools/simfix/validate.sh` — all validation in one command (~25 s, checks in parallel).
 
 Why this matters: a divergence means the simulator's model of some *mechanic* is wrong. A flag, a new
 `ActionReason` or an `if id == ...` plus a test that rebuilds the exact board makes one fight pass and leaves the
