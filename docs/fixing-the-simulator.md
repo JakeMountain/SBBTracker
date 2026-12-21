@@ -185,6 +185,9 @@ What you learned about how the game works is worth more than the fix. Put it whe
 
 ## Working with agents
 
+In Claude Code, the `sim-fix` skill ([.claude/skills/sim-fix](../.claude/skills/sim-fix/SKILL.md)) runs this
+pipeline as the coordinator: worktree setup, the scout and fixer prompts, the checks on a fixer's work, corpus and PRs.
+
 What worked best in trials on real divergences (2026-12-10, four bugs, Haiku, Sonnet and Opus compared, cost weighted by
 model price):
 
