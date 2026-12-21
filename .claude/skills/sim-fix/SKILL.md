@@ -38,21 +38,24 @@ Logs: `%USERPROFILE%/AppData/LocalLow/Good Luck Games/Storybook Brawl/Player.log
 scratchpad so it doesn't change under you, then:
 
 ```
-venv/Scripts/python tools/fight_replay.py <log>
-venv/Scripts/python tools/fight_replay.py <log> --fight N   # one fight in full
+venv/Scripts/python tools/fight_replay.py <log> | grep -E "diverged|fights:"
+venv/Scripts/python tools/fight_replay.py <log> --fight N | head -8   # the first divergence, enough to group
 ```
 
-Keep your own reading shallow: you only need enough to group fights.
+Keep your own reading shallow: everything you print stays in your context for the whole run. List only the newest few
+logs (`ls -t | head`), and leave the whole fight and the briefs to the agents. "The latest replays" means Player.log and
+Player-prev.log. If a simfix PR is open, replay the log on its branch too, in case it already fixes some of them.
 
 ### 2. Group the diverging fights by mechanic
 
 Group by the likely shared cause (same card family, same shape of error, same step type), not by fight. Fights
 that are only "left to chance" or note-only aren't divergences. One group = one scout + one fixer = one
-branch pair. When unsure whether two fights share a cause, keep them separate; the fixer can merge findings.
+branch pair. When unsure whether two fights share a cause, scout them separately (scouts are cheap) and decide again
+from the packets, before any fixer starts (step 4).
 
-### 3. A worktree pair per group
+### 3. A worktree pair per fixer
 
-Each group gets a tracker worktree with its own simulator branch inside it. About three of every four past bugs
+Make these once the packets are in: scouts only read and use the main checkout. Each fixer gets a tracker worktree with its own simulator branch inside it. About three of every four past bugs
 involved what the tracker sends the simulator, so fixers always get both. Run each as a separate command (no `cd`,
 no `&&` chains: each prompts the user):
 
@@ -70,8 +73,12 @@ git -C <root>/wt/<name>/sbbtracker/SBBBattleSim switch -c simfix-<name> origin/m
 ### 4. Scouts (cheap model, all groups in parallel)
 
 Spawn one agent per group with `model: haiku`. Prompt: the brief path (`docs/simfix/scout.md`, absolute), the log
-path, the fight indices and what fight_replay said diverged, the worktree pair, and where to write the packet
+path, the fight indices and what fight_replay said diverged, the main checkout, and where to write the packet
 (scratchpad `simfix/PACKET-<name>.md`). Scouts change no code.
+
+Regroup from their summaries (don't read the packets): packets that blame the same code or concept go to one fixer.
+Check a "second cause" or an exception in one packet against the other packets first. On 2026-12-21 a scout's
+"phantom" hand card was another group's bug, carried over from an earlier fight against the same opponent.
 
 Scouts can stop at the wrong level (one blamed Celestial Tiger's doubling when the opponent was a knocked-out ghost
 with no hero). That's fine: the fixer spot-checks the packet.
@@ -90,7 +97,8 @@ The fixer commits on both branches (docs included), doesn't push, and reports in
 
 ### 6. Check each fixer's work
 
-Don't just relay the report. Check:
+Don't just relay the report. Read the code diff (`git show HEAD -- sbbtracker`, `-- sbbbattlesim`), not the tests
+and docs in full. Check:
 
 - **Level and shape**: no card id checks in shared code, no new tag that exists only to tell one card apart, no
   test named after a fight or asserting internals (event counts, `reason`s). The guide's warning signs list is the
@@ -99,17 +107,19 @@ Don't just relay the report. Check:
   board, and no "suspects" list of cards seen on earlier boards. The simulator takes it as an input with a safe
   default; the tracker learns it from what the fight showed (`with_what_the_fight_showed`, `RevealedHands`).
 - **Docs**: the rule is in `combat-trigger-order.md` (new or corrected TO-id), and anything disproved is corrected.
-- **Validation**: run validate.sh yourself. No corpus regression; every simcheck change explained by the mechanic.
+- **Validation**: run validate.sh yourself, once, on the combined branch (step 7). No corpus regression; every simcheck change explained by the mechanic.
 
 Send it back to the same fixer (SendMessage) for a real gap rather than patching it yourself.
 
 ### 7. Corpus, PRs, report
 
+- With several fixers, combine their branches into one pair (`simfix-<date>`) and open one PR pair: fixes often need
+  each other for a fight to come out clean, and every group edits the same docs and corpus baseline.
 - Add the real fights to the corpus in the tracker worktree: `tools/make_fixture_log.py <log>
   tests/fixtures/logs/corpus/<name>.log.gz --games 99`, read the result (nothing may identify anyone), then
   `tools/replay_corpus.py --update`, and commit. Never commit a raw log.
 - Push both branches and open paired PRs: the SBBBattleSim fork PR first, then the SBBTracker PR that bumps the
-  submodule to it and carries tests, docs and corpus. When groups stack, merge pairwise, sim first. Merging and
+  submodule to it and carries tests, docs and corpus. Merging and
   releasing are the user's call unless they've said otherwise.
 - Tell the user, per bug, in one or two plain sentences: what was wrong (a missing card, a misunderstood
   interaction, the tracker sending the wrong count, ...) and how it was fixed. Then the replay score before → after
