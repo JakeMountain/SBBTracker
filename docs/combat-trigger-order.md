@@ -210,6 +210,10 @@ Evidence:    Player.log 2026-12-16 fights 14 and 15 (corpus 2026-12-16-merlin): 
              order of abilities with extra triggers. Slot holding: a Southern Siren (no Last Breath) that died slaying
              summoned its copy into its own slot on a full board (2026-12-14 fight 10), while a Princess Peep (a Last
              Breath) put her slay Sheep around her slot (TO-010).
+             The slay watchers of the side ("when one of your characters triggers a Slay": Jormungand, Shadow
+             Assassin, Bad Moon) see it as it plays, those the ability itself brought in included, though a dead
+             slayer has left the board: a golden Southern Siren died slaying a golden Jormungand, and both copies got
+             +40/+40 for her slay (2026-12-11 fight 17).
 Confidence:  likely
 Validator:   none (the replay corpus covers the fights)
 Simulator:   matches (`combat._slay`: one executor per ability, so an ability's reactions come right after it;
@@ -793,13 +797,16 @@ Simulator:   matches
   (5 of 5 casts in the logs). Only the pick is steered in a replay (`fight_replay._PICKS_NAMED_FIRST`).
 - "Reduce a stat to 1" (Poison Apple and Rotten Appletree for Health, Fog for Attack): the stat as it is *now* becomes 1,
   damage already taken and buffs included (2026-12-10 log: Scion of the Storm 238/213, hit for 10, Poison Apple leaves
-  it 238/1). The simulator lowers max Health by current Health less 1 and keeps the damage. Hypothesis: the game stores
-  it the same way; a later heal or a lost support/aura bonus (`_lose_max_health`) would tell. One log hints at it: a
-  Southern Siren's copy of a golden Medusa that an Appletree had left 25/1, with +3 Health lent by her side's Easter
-  Egg, came out 19/1 and then 19/4 under its new side's Sword of Fire and Ice (+6 Health): its own Health was 1 - 3 =
-  -2, shown as 1 until the Sword's +6. So the Appletree's reduction is to max Health, carried by a copy (its update
-  line has no damage bracket, though an `ActionDealDamage` comes with it); the simulator no longer floors a copy's
-  own stats (see "What a copy takes along"). Shared game, round 16, now replays past it.
+  it 238/1). For Health the damage goes too: every hit on a hurt character drops the damage bracket (Tweedle Dee
+  55/14(-27) -> 55/1, 7 of 7 in the corpus), and max Health is 1: that Dee, golden, then died and made a 2/110 Dum
+  (2026-12-11-b fight 14). Later buffs add to the 1 (27/1 -> 28/2 -> 29/3). A bonus the character already had that
+  ends afterwards differs by card. Rotten Appletree: it comes off the 1 and can kill (a Court Wizard 81/1 lost Fairy
+  Godmother's +4/+4: 77/-3, dead; 2026-12-16 fight 29). Poison Apple ("this brawl"): Health stays 1 (The Nutcracker
+  4/1 lost a Lady of the Lake's +4 Health and stayed 4/1; 2026-12-14 fight 9). Hypothesis: the card makes the
+  difference, not Support vs aura (no log has the other pairings). Code: `Character.reduce_health_to_one`. The
+  Southern Siren copy below shows the same "stats below 1" display: a copy of a golden Medusa that an Appletree had
+  left 25/1, with +3 Health lent by her side's Easter Egg, came out 19/1 and then 19/4 under its new side's Sword of
+  Fire and Ice (+6 Health): its own Health was 1 - 3 = -2, shown as 1 until the Sword's +6 (shared game, round 16).
 - Shrivel ("-12/-12 this brawl"): -12 Attack, and -12 taken off *current* Health. Every Shrivel in the logs (40-odd)
   shows the Health as damage taken, `0/19(-12)`, with no `ActionDealDamage` line. So max Health stays (a heal gives it
   back, a copy doesn't take it, Tweedle Dee's Last Breath reads the max). Confirmed by the copy case above (game.log

@@ -134,7 +134,7 @@ class Step:
     # for steering random choices: characters the step's effects picked (in order), and card ids that appeared
     hints: list = field(default_factory=list)  # (key, source card id) of single-target effects (PlayFX, CastSpell)
     hint_ids: list = field(default_factory=list)  # (the cards created: summons, and spells cast at random)
-    swallowed: list = field(default_factory=list)  # (player, card id, golden, attack, health) of what a Captain Croc's Last Breath summoned
+    swallowed: list = field(default_factory=list)  # (player, card id, golden, attack, health, Croc's slot) of what a Captain Croc's Last Breath summoned
     casts: list = field(default_factory=list)  # (caster, or None if the log doesn't say; spell; the card picked's owner)
     causes: dict = field(default_factory=dict)  # key -> card ids that targeted it with an effect (PlayFX)
     events: list = field(default_factory=list)  # (simulator only) what happened, as tuples for sim_event_text()
@@ -198,6 +198,7 @@ class _FightReader:
         self.steps = [Step(0, beats=[Beat('start')])]
         self._before = self.snapshot()  # (the stats at the end of the last beat kept)
         self.extra_attacks = set()  # uids shown making a bonus attack (FX_GENERIC_ATTACK_EXTRA) since the last attack
+        self.croc_breathing = None  # the Captain Croc whose Last Breath played last: what it summons is what it held
 
     def _card(self, uid):
         return self.cards.get(uid)
@@ -309,11 +310,17 @@ class _FightReader:
                 self._effect(src['uid'], source_id, 'Spell' if kind == 'ActionCastSpell' else
                              _effect_word(fx, source_id), line_no)
             step = self.steps[-1]
+            if kind == 'ActionPlayFX' and fx == 'FX_GENERIC_LASTBREATH':
+                card = self._card(src['uid'])
+                if card is not None and card.id == CAPTAIN_CROC:
+                    self.croc_breathing = card
             if kind == 'ActionPlayFX' and fx == 'FX_UNIQUE_CAPTAINCROC_SUMMON':
                 swallowed = self._card(src['uid'])  # (the character the Croc swallowed, as it comes out)
                 if swallowed is not None:
+                    # (the Croc: the one whose Last Breath line came before it; Crocs don't change slots)
+                    croc = self.croc_breathing
                     step.swallowed.append((swallowed.player, swallowed.id, swallowed.golden,
-                                           swallowed.attack, swallowed.health))
+                                           swallowed.attack, swallowed.health, croc.slot if croc else None))
             if kind == 'ActionPlayFX' and fx == 'FX_GENERIC_ATTACK_EXTRA':
                 self.extra_attacks.add(src['uid'])
             if kind == 'ActionPlayFX' and fx == 'FX_UNIQUE_PIGOMORPH':
@@ -815,17 +822,25 @@ def with_what_the_fight_showed(fight: LoggedFight, data: dict) -> dict:
             for position, card in enumerate(board['hand']):
                 card['position'] = position
                 card['own_stats'] = True  # (only reveals: an opponent's hand is never logged)
-        swallowed = [card for step in fight.steps for owner, *card in step.swallowed if owner == player]
         crocs = [char for char in board['characters'] if char['id'] == CAPTAIN_CROC and 'swallowed' not in char]
-        if swallowed and crocs:
-            # What a Croc swallowed is never logged, only what its Last Breath summoned. (With several Crocs on a
-            # side, all of it goes to the first one.) Its stats as it came out (its CreateCard, before the side's
-            # auras are lent to it) are its own: the Croc must not take auras away from them (log_parser.Crocs._own
-            # marks them the same way for later fights).
-            crocs[0]['swallowed'] = [{'id': card_id_, 'attack': attack, 'health': health, 'golden': golden,
-                                      'cost': 0, 'tribes': card_tribes(card_id_), 'quest_counter': 0,
-                                      'own_stats': True}
-                                     for card_id_, golden, attack, health in swallowed]
+        if crocs:
+            # What a Croc swallowed is never logged, only what its Last Breath summoned, after its Last Breath line
+            # (the reader pairs them by the Croc's slot; one it can't place goes to the first Croc). Its stats as it
+            # came out (its CreateCard, before the side's auras are lent to it) are its own: the Croc must not take
+            # auras away from them (log_parser.Crocs._own marks them the same way for later fights). A Croc that the
+            # fight never shows releasing anything holds nothing as far as the replay goes: while the replay follows
+            # the log, what it held never comes out (the tracker's live odds still refuse an unknown Croc).
+            held = {char['position']: [] for char in crocs}
+            for step in fight.steps:
+                for owner, card_id_, golden, attack, health, slot in step.swallowed:
+                    if owner != player:
+                        continue
+                    position = slot + 1 if slot is not None and slot + 1 in held else crocs[0]['position']
+                    held[position].append({'id': card_id_, 'attack': attack, 'health': health, 'golden': golden,
+                                           'cost': 0, 'tribes': card_tribes(card_id_), 'quest_counter': 0,
+                                           'own_stats': True})
+            for char in crocs:
+                char['swallowed'] = held[char['position']]
         treasures = board['treasures']
         if 'SBB_TREASURE_COMPACTMIRROR' in treasures:
             # casts without the Rod: the Wand of Weirding's (and the Mimic's) are not the Rod's doing

@@ -347,7 +347,7 @@ class WhatTheFightShowedTest(unittest.TestCase):
         self.assertEqual(self.hand_after([False, False], [(False, 7, 7)]), [(False, 7), (False, 2)])
 
     def test_a_captains_croc_gets_what_its_last_breath_summoned(self):
-        step = fr.Step(0, swallowed=[('Them', 'SBB_CHARACTER_WICKEDWITCHOFTHEWEST', True, 208, 52)])
+        step = fr.Step(0, swallowed=[('Them', 'SBB_CHARACTER_WICKEDWITCHOFTHEWEST', True, 208, 52, 3)])
         fight = fr.LoggedFight('x', 0, 1, 'Me', {}, [step])
         croc = {'id': fr.CAPTAIN_CROC, 'attack': 11, 'health': 11, 'golden': False, 'position': 4}
         data = {'Me': {'treasures': [], 'hand': [], 'characters': []},
@@ -356,6 +356,21 @@ class WhatTheFightShowedTest(unittest.TestCase):
         self.assertEqual([(c['id'], c['golden'], c['attack'], c['health']) for c in swallowed],
                          [('SBB_CHARACTER_WICKEDWITCHOFTHEWEST', True, 208, 52)])
 
+    def test_each_croc_gets_what_its_own_last_breath_summoned_and_one_never_seen_holds_nothing(self):
+        # Two Crocs on a side, each releasing one card (shared game, round 17: a Baby Bear from the Croc in slot 3, the
+        # Three Big Pigs from the one in slot 5). All of it went to the first Croc, and the second, "unknown", stopped
+        # the replay. A third that never released anything holds nothing as far as the replay goes.
+        step = fr.Step(0, swallowed=[('Them', 'SBB_CHARACTER_BABYBEAR', False, 4, 4, 2),
+                                     ('Them', 'SBB_CHARACTER_THREEBIGPIGS', False, 11, 11, 4)])
+        fight = fr.LoggedFight('x', 0, 1, 'Me', {}, [step])
+        crocs = [{'id': fr.CAPTAIN_CROC, 'attack': 14, 'health': 14, 'golden': False, 'position': position}
+                 for position in (3, 5, 7)]
+        data = {'Me': {'treasures': [], 'hand': [], 'characters': []},
+                'Them': {'treasures': [], 'hand': [], 'characters': crocs}}
+        shown = fr.with_what_the_fight_showed(fight, data)['Them']['characters']
+        self.assertEqual([[c['id'] for c in croc['swallowed']] for croc in shown],
+                         [['SBB_CHARACTER_BABYBEAR'], ['SBB_CHARACTER_THREEBIGPIGS'], []])
+
     def test_what_a_croc_was_seen_to_hold_comes_out_with_those_stats_and_the_sides_auras_on_top(self):
         # What came out of a Croc is logged before the side's auras are lent to it (CreateCard 20/20, then 21/20
         # with Corrupted Heartwood's +1 Attack: game.log 2026-12-14, round 14). Those stats are its own: the Croc
@@ -363,7 +378,7 @@ class WhatTheFightShowedTest(unittest.TestCase):
         from sbbbattlesim import fight as sim_fight
         from sbbbattlesim.player import Player
 
-        step = fr.Step(0, swallowed=[('Them', 'SBB_CHARACTER_THREEBIGPIGS', True, 20, 20)])
+        step = fr.Step(0, swallowed=[('Them', 'SBB_CHARACTER_THREEBIGPIGS', True, 20, 20, None)])
         fight = fr.LoggedFight('x', 0, 1, 'Me', {}, [step])
         croc = {'id': fr.CAPTAIN_CROC, 'attack': 11, 'health': 1, 'golden': False, 'position': 1,
                 'tribes': ['evil', 'animal'], 'cost': 6}
