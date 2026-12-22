@@ -73,7 +73,7 @@ Pull everything else only when a question needs it:
 (Full tracker tests, when you change the tracker: `$PY -m pytest <tracker worktree>/tests -q -p no:cacheprovider`.)
 
 Prints: sim unit tests; real-fight replay corpus vs baseline (no regression allowed); simcheck (fixed-seed boards
-against the simulator you started from; explain every change); tracker sim tests; the log's diverging fights. ~40 s.
+against the simulator you started from; explain every change); tracker sim tests; the log's diverging fights. ~25 s, checks in parallel.
 
 ## Finishing
 
