@@ -234,6 +234,9 @@ Characters that die at the same moment (both fighters of an attack, the targets 
    included: Ancient Sarcophagus, Queen of Hearts, Water Wraith, Ring of Thunder (TO-008, TO-009, TO-012).
 4. The dead characters' Last Breaths (TO-001), each followed by what it summons (TO-003).
 
+An attacker with an "after I attack" ability (Copycat) splits steps 3 and 4 in two: its own death's part, the ability,
+then the rest (TO-044).
+
 Also, from SBBBattleSim#12 (143 death steps in the saved logs; no validator for these): Phoenix Feather, Charon and
 Coin of Charon come first; Mordred comes after the Last Breaths, and Time Flies after those that summon but before the rest (TO-022); at equal priority watchers come before
 Last Breaths; a dead character keeps the stats it died with. Last Breath order between characters: TO-040 (the
@@ -378,6 +381,30 @@ Evidence:    Player.log 2026-12-21 fight 28 (round 15), line 134191: a Baby Bear
 Confidence:  likely (one fight with room for two; the others fit both rules)
 Validator:   none (the replay corpus)
 Simulator:   matches (`TimeFliesFromHand`: each card in the hand has its own trigger, `Player._hand_aura`)
+
+### TO-044  "After I attack" plays after what the attacker's own death sets off, before what its target's death does
+Rule:        Copycat's ability ("After I attack, trigger the Last Breath abilities of the characters behind me") plays
+             once its own death, if it died, has played out: the effects watching for it (Ring of Thunder, Bearded
+             Vulture) and what comes out of the hand (Time Flies, Mordred's character). Whatever its target's death
+             sets off (Last Breath, Water Wraith, Ring of Thunder) comes after the ability.
+Evidence:    all the Copycat attacks in this machine's, the corpus and the shared logs (2026-12-22).
+             Its own death first: Player.log 2026-12-22 fight 11 (round 12), line 72169 (corpus 2026-12-22): on a full
+             board a Copycat in slot 1 died, Ring of Thunder and the Vulture answered, Time Flies took slot 1, and the
+             Three Big Pigs' Last Breath it then triggered found no room (the simulator had a Pig there); same fight,
+             line 72209, and shared log s986d9bf6 line 12769 (Ring of Thunder before the Pigs); same day's
+             Player-prev.log line 37103 (Mordred's character before a Friendly Spirit and a Wretched Mummy).
+             Before the target's: 5 steps where the target's Last Breath came after the ones Copycat triggered (The Great
+             Pumpkin, Three Big Pigs, Princess Peep, Friendly Spirit, Monster Book), one
+             with a Water Wraith's buff and one with a Ring of Thunder's also after them. Counterexamples: none.
+             Open: when the target leaves the board. Its Death line comes before the ability in 6 steps where Copycat
+             lived, but after it in 2 others, and in all 3 where both died and Copycat's ability showed in the log.
+             A target dead but not yet logged so was not hit by the spells the ability cast. The simulator takes both
+             off the board first (TO-002). What happens when both die and both deaths set something off: no log;
+             the simulator plays the attacker's, the ability, the target's (*hypothesis*).
+Confidence:  likely
+Validator:   none (the replay corpus)
+Simulator:   matches (`combat.attack` hands `OnPostAttack` to `action.die_together` as `after_death_of`;
+             test_after_attack_order.py). It used to play with the slays, before every death effect.
 
 ### Still to settle
 - Whether Friendly Spirit's pick can be the Time Flies that came out with it (one sighting: it picked another
