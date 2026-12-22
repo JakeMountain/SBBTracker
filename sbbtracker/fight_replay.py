@@ -78,7 +78,6 @@ def sim_card_id(content_id: str) -> str:
     return _ALIASES.get(content_id, content_id)
 
 
-TIME_FLIES = 'SBB_CHARACTER_LEAPFROG'
 CAPTAIN_CROC = 'SBB_CHARACTER_CAPTAINCROC'
 
 
@@ -136,7 +135,6 @@ class Step:
     hints: list = field(default_factory=list)  # (key, source card id) of single-target effects (PlayFX, CastSpell)
     hint_ids: list = field(default_factory=list)  # (the cards created: summons, and spells cast at random)
     swallowed: list = field(default_factory=list)  # (player, card id, golden, attack, health, Croc's slot) of what a Captain Croc's Last Breath summoned
-    from_hand: list = field(default_factory=list)  # (player, golden, attack, health) of each Time Flies that came out of a hand, with the stats it had in it
     casts: list = field(default_factory=list)  # (caster, or None if the log doesn't say; spell; the card picked's owner)
     causes: dict = field(default_factory=dict)  # key -> card ids that targeted it with an effect (PlayFX)
     events: list = field(default_factory=list)  # (simulator only) what happened, as tuples for sim_event_text()
@@ -151,6 +149,8 @@ class LoggedFight:
     me: Optional[str]
     data: dict  # the simulator's input (sim_input.to_sim_input)
     steps: list  # [Step]
+    # player id -> the cards that came out of its hand, in that order (log_parser.FightArrivals), as simulator input
+    from_hand: dict = field(default_factory=dict, kw_only=True)
     winner: Optional[str] = None  # player id, None for a draw
     damage: int = 0
     result: Optional[str] = None  # 'win', 'tie', 'loss' from your side, None if the log has none
@@ -179,6 +179,7 @@ class _FightReader:
     """Follows one fight's events in the log, keeping every card's player, slot and stats, and cuts it into steps."""
 
     def __init__(self, boards: dict, start_line: str):
+        self.arrivals = log_parser.FightArrivals(boards)
         self.cards = {}
         for player, cards in boards.items():
             for card in cards:
@@ -234,6 +235,8 @@ class _FightReader:
             self.steps[-1].hints.append((key, source_id))
 
     def event(self, kind: str, text: str, line_no: int):
+        for action in log_parser.parse([f'[RECV] @0 [{kind}] {text}\n']):
+            self.arrivals.observe(action)
         step = self.steps[-1]
         if kind == 'ActionAttack':
             m = _ARROW.match(text)
@@ -261,9 +264,6 @@ class _FightReader:
                 if zone == 'Char':
                     step.summons.append(card.key())
                     step.beats[-1].summons.append(card.key())
-                    if card.id == TIME_FLIES:
-                        step.from_hand.append((card.player, 'Flags:+G' in text,
-                                               int(m['attack'] or 0), int(m['health'] or 0)))
             else:
                 card.zone, card.slot = zone, slot
             if m['attack'] is not None:
@@ -354,13 +354,14 @@ class _FightReader:
         return {card.key(): (card.attack, card.health) for card in self.cards.values()
                 if card.zone == 'Char' and card.alive}
 
-    def finish(self):
+    def finish(self, fight: 'LoggedFight', end_line: int = 0):
+        """Gives the fight what was read of it."""
         self._close_beat()
         self.steps[-1].stats = self.snapshot()
-        return self.steps
-
-    def owners(self) -> dict:
-        return {uid: card.player for uid, card in self.cards.items()}
+        fight.steps, fight.end_line = self.steps, end_line
+        fight.owners = {uid: card.player for uid, card in self.cards.items()}
+        hands = {player: log_parser.assumed_cards(player, cards) for player, cards in self.arrivals.from_hands().items()}
+        fight.from_hand = {player: board['hand'] for player, board in sim_input.to_sim_input(hands).items()}
 
 
 _RECV = re.compile(r'^\[RECV\] @\d+ \[(Action\w+)\] ?(.*)$')
@@ -419,19 +420,16 @@ def read_fights_text(text: str, name: str = '') -> list:
                     fights[-1].damage = result.damage
         if reader is not None and recv:
             if recv.group(1) == log_parser.EVENT_BRAWLCOMPLETE:
-                fights[-1].steps, fights[-1].owners = reader.finish(), reader.owners()
-                fights[-1].end_line = line_no
+                reader.finish(fights[-1], line_no)
                 reader = None
             elif recv.group(1) in (log_parser.EVENT_ENTERSHOPPHASE, log_parser.EVENT_CONNINFO,
                                    log_parser.EVENT_ENTERBRAWLPHASE):
-                fights[-1].steps, fights[-1].owners = reader.finish(), reader.owners()  # (cut off: no BrawlComplete)
-                fights[-1].end_line = line_no - 1
+                reader.finish(fights[-1], line_no - 1)  # (cut off: no BrawlComplete)
                 reader = None
             else:
                 reader.event(recv.group(1), recv.group(2), line_no)
     if reader is not None:
-        fights[-1].steps, fights[-1].owners = reader.finish(), reader.owners()
-        fights[-1].end_line = len(lines)
+        reader.finish(fights[-1], len(lines))
     return fights
 
 
@@ -452,9 +450,9 @@ def fight_from_lines(boards: dict, lines: list, board_end: int, me: str, result)
         if recv.group(1) == log_parser.EVENT_BRAWLCOMPLETE:
             break
         reader.event(recv.group(1), recv.group(2), line_no)
-    fight = LoggedFight('', 0, 0, me, sim_input.to_sim_input(boards), reader.finish(), winner=None if result.draw
+    fight = LoggedFight('', 0, 0, me, sim_input.to_sim_input(boards), [], winner=None if result.draw
                         else result.winner, damage=result.damage, result=_result(result), lines=lines)
-    fight.owners = reader.owners()
+    reader.finish(fight)
     return fight
 
 
@@ -809,35 +807,21 @@ def compare(fight: LoggedFight, sim_steps: list, win_id, damage):
 
 def with_what_the_fight_showed(fight: LoggedFight, data: dict) -> dict:
     """
-    The boards plus what only the fight itself reveals: an opponent's hand is never logged, so each Time Flies that
-    came out of it is put there; and a discount can bring a spell under Forking Rod's cost of 2, so a dearer spell
+    The boards plus what only the fight itself reveals: an opponent's hand is never logged, so each card that came
+    out of it is put there; and a discount can bring a spell under Forking Rod's cost of 2, so a dearer spell
     that was cast twice is marked as doubled. `data` isn't changed.
     """
     data = copy.deepcopy(data)
     for player, board in data.items():
         if player != fight.me:
-            # The cards the fight took out of the hand, as they came out (stats the hand card had, in the order the
+            # The cards the fight took out of the hand, as they came out (the stats the hand card had, in the order the
             # game took them: the leftmost first), then whatever else is known to be in it.
-            shown = [(golden, attack, health) for step in fight.steps
-                     for owner, golden, attack, health in step.from_hand if owner == player]
-            hand = board.setdefault('hand', [])
-            others = [card for card in hand if card['id'] != TIME_FLIES]
-            flies = [card for card in hand if card['id'] == TIME_FLIES]
-            first = []
-            for golden, attack, health in shown:
-                like = next((card for card in flies if card['golden'] == golden), None)
-                if like is not None:
-                    flies.remove(like)
-                if golden:  # made of three regular ones (see RevealedHands.without_merged)
-                    for regular in [card for card in flies if not card['golden']][:3]:
-                        flies.remove(regular)
-                first.append({'id': TIME_FLIES, 'attack': attack, 'health': health, 'golden': golden, 'cost': 4,
-                              'position': 0, 'tribes': ['animal'], 'quest_counter': 0})
-            board['hand'] = others + first + flies
-            for card in board['hand']:  # (only reveals: an opponent's hand is never logged, and these came out of it)
-                card['own_stats'] = True
+            shown = copy.deepcopy(fight.from_hand.get(player, []))
+            board['hand'] = shown + log_parser.without_merged(board.get('hand', []), shown,
+                                                              lambda card: (card['id'], card['golden']))
             for position, card in enumerate(board['hand']):
                 card['position'] = position
+                card['own_stats'] = True  # (only reveals: an opponent's hand is never logged)
         crocs = [char for char in board['characters'] if char['id'] == CAPTAIN_CROC and 'swallowed' not in char]
         if crocs:
             # What a Croc swallowed is never logged, only what its Last Breath summoned, after its Last Breath line

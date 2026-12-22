@@ -249,6 +249,38 @@ class TheirCrocTest(unittest.TestCase):
 class PlayedFightTest(unittest.TestCase):
     """The corpus game of 2026-12-09 (b): a golden Wicked Witch of the East swallowed in round 17's shop."""
 
+    def test_one_cast_that_swallows_several_gives_each_croc_the_card_in_its_place(self):
+        # One Croc Bait can swallow several of your cards, board and hand: each is removed and its Croc made in its
+        # place on the next line. The cast's target is only one of them, here the last (as on 2026-12-16).
+        scion = create('ScionoftheStorm', '0000a002', 'Char', 1, '40/30', flags='M')
+        lordy = create('Lordy', '0000a003', 'Hand', 0, '25/25', flags='M')
+        updates = run([SHOP, MY_WITCH, scion, lordy,
+                       f"[RECV] @0 [ActionCastSpell] CrocBait<0000ba17> --> {WITCH}",
+                       "[RECV] @0 [ActionMoveCard] CrocBait<0000ba17> --> Spell[0]",
+                       "[RECV] @0 [ActionRemoveCard] ScionoftheStorm<0000a002>",
+                       create('CaptainCroc', '0000c001', 'Char', 1, '10/10', flags='M'),
+                       "[RECV] @0 [ActionRemoveCard] Lordy<0000a003>",
+                       create('CaptainCroc', '0000c002', 'Hand', 0, '10/10', flags='M'),
+                       f"[RECV] @0 [ActionRemoveCard] {WITCH}",
+                       create('CaptainCroc', '0000c003', 'Char', 3, '10/10', flags='M'),
+                       *fight([create('CaptainCroc', 'f0000001', 'Char', 1, '10/10'),
+                               create('CaptainCroc', 'f0000002', 'Hand', 0, '10/10'),
+                               create('CaptainCroc', 'f0000003', 'Char', 3, '10/10')])])
+        self.assertEqual(crocs(boards(updates)[0]), {'1': [('ScionoftheStorm', 40, 30, False)],
+                                                     '0': [('Lordy', 25, 25, False)],
+                                                     '3': [('WickedWitchoftheEast', 208, 52, True)]})
+
+    def test_a_card_removed_without_a_croc_right_after_is_not_swallowed(self):
+        # (a card sold while the cast is still the last spell: the next Croc made isn't holding it)
+        scion = create('ScionoftheStorm', '0000a002', 'Char', 1, '40/30', flags='M')
+        updates = run([SHOP, MY_WITCH, scion, *cast_croc_bait(WITCH, '0000c001', 3),
+                       "[RECV] @0 [ActionRemoveCard] ScionoftheStorm<0000a002>",
+                       create('Lordy', '0000a003', 'Hand', 0, '25/25', flags='M'),
+                       create('CaptainCroc', '0000c002', 'Char', 1, '10/10', flags='M'),
+                       *fight([create('CaptainCroc', 'f0000001', 'Char', 3, '10/10'),
+                               create('CaptainCroc', 'f0000002', 'Char', 1, '10/10')])])
+        self.assertEqual(crocs(boards(updates)[0]), {'3': [('WickedWitchoftheEast', 208, 52, True)], '1': None})
+
     def test_the_croc_holds_the_witch(self):
         path = Path(__file__).parent / 'fixtures' / 'logs' / 'corpus' / '2026-12-09-b.log.gz'
         with gzip.open(path, 'rt', encoding='utf-8', errors='replace') as log:
@@ -306,6 +338,59 @@ class RecordedGameTest(unittest.TestCase):
         # (and the fight can be simulated: no Croc is unknown)
         from sbbbattlesim.simulate import simulate_brawl
         self.assertEqual(len(simulate_brawl(sim_input.to_sim_input(board), 2)), 2)
+
+
+    def test_the_cast_that_swallowed_eleven(self):
+        # 2026-12-16 round 16: one Croc Bait on a Scion swallowed all eleven cards on the board and in the hand (the
+        # Scion last), then three triples made golden Crocs. The final fight gave back what each held (slot 5's
+        # golden Croc had no room for its Time Flies).
+        path = Path(__file__).parent / 'fixtures' / 'logs' / 'croc-bait-eleven.log.gz'
+        with gzip.open(path, 'rt', encoding='utf-8', errors='replace') as log:
+            updates = run(line.rstrip('\n') for line in log)
+        last = [crocs(board) for board in boards(updates) if crocs(board)][-1]
+        names = {slot: [name + (' golden' if golden else '') for name, _, _, golden in held]
+                 for slot, held in last.items()}
+        self.assertEqual(names, {'0': ['ScionoftheStorm'], '1': ['TimeFlies golden'],
+                                 '3': ['BabaYaga', 'SpellWeaver', 'Aon golden'],
+                                 '5': ['ScionoftheStorm golden', 'Lordy', 'TimeFlies'],
+                                 '6': ['CaptainCroc golden', 'BabaYaga', 'Lordy golden']})
+
+
+class ShopViewTest(unittest.TestCase):
+    """What the overlay is told of your Crocs in the shop (JOB_CROCS): by where each is, what it holds."""
+
+    @staticmethod
+    def views(lines):
+        return [update.state for update in run(lines) if update.job == log_parser.JOB_CROCS]
+
+    def test_your_croc_and_what_it_holds_by_its_place(self):
+        views = self.views([SHOP, MY_WITCH, *cast_croc_bait(WITCH, '0000c001', 3),
+                            "[RECV] @0 [ActionMoveCard] CaptainCroc<0000c001> --> Hand[2]"])
+        witch = {'id': 'WickedWitchoftheEast', 'golden': True, 'attack': 208, 'health': 52, 'own_stats': False,
+                 'held': []}
+        self.assertEqual(views[-2:], [{('Char', 3): [witch]}, {('Hand', 2): [witch]}])
+
+    def test_a_croc_inside_says_what_it_holds(self):
+        views = self.views([SHOP, MY_WITCH, *cast_croc_bait(WITCH, '0000c001', 3),
+                            "[RECV] @0 [ActionRemoveCard] CaptainCroc<0000c001>",
+                            create('CaptainCroc', '0000c002', 'Char', 3, '10/10', flags='M')])
+        (inner,) = views[-1][('Char', 3)]
+        self.assertEqual((inner['id'], [held['id'] for held in inner['held']]),
+                         ('CaptainCroc', ['WickedWitchoftheEast']))
+
+    def test_a_croc_whose_contents_are_unknown_says_so(self):
+        # (made before the tracker was watching: no cast seen)
+        views = self.views([SHOP, create('CaptainCroc', '0000c001', 'Char', 2, '10/10', flags='M')])
+        self.assertEqual(views[-1], {('Char', 2): None})
+
+    def test_nothing_during_a_fight_and_back_in_the_next_shop(self):
+        views = self.views([SHOP, MY_WITCH, *cast_croc_bait(WITCH, '0000c001', 3),
+                            *fight([create('CaptainCroc', 'f0000001', 'Char', 3, '10/10')]), SHOP])
+        self.assertEqual([list(view) for view in views], [[('Char', 3)], [], [('Char', 3)]])
+
+    def test_nothing_before_the_shop(self):
+        # (the board is shown only in the shop: before the first one there is nothing to point at)
+        self.assertEqual(self.views([MY_WITCH, *cast_croc_bait(WITCH, '0000c001', 3)]), [])
 
 
 class NotesTest(unittest.TestCase):

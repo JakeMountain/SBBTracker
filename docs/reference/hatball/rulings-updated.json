@@ -1,0 +1,483 @@
+{
+ "cards": 119,
+ "date": "Dec 14, 2026",
+ "list": [
+  [
+   "Mimic",
+   9
+  ],
+  [
+   "It Was All a Dream",
+   5
+  ],
+  [
+   "Loki",
+   5
+  ],
+  [
+   "The Fates",
+   5
+  ],
+  [
+   "Forking Rod",
+   4
+  ],
+  [
+   "Evil Twin",
+   3
+  ],
+  [
+   "Noble Steed",
+   3
+  ],
+  [
+   "Baba Yaga",
+   2
+  ],
+  [
+   "Black Prism",
+   2
+  ],
+  [
+   "Celestial Tiger",
+   2
+  ],
+  [
+   "Crown of Atlas",
+   2
+  ],
+  [
+   "Crystal Ball",
+   2
+  ],
+  [
+   "Echowood",
+   2
+  ],
+  [
+   "Kidnap",
+   2
+  ],
+  [
+   "Magic Runes",
+   2
+  ],
+  [
+   "Princess Peep",
+   2
+  ],
+  [
+   "The Great Pumpkin",
+   2
+  ],
+  [
+   "Three Big Pigs",
+   2
+  ],
+  [
+   "Treasure Map",
+   2
+  ],
+  [
+   "Wand of Weirding",
+   2
+  ],
+  [
+   "Zippee the Zombee",
+   2
+  ],
+  [
+   "Ambrosia",
+   1
+  ],
+  [
+   "Ashwood Elm",
+   1
+  ],
+  [
+   "Awoken Princess",
+   1
+  ],
+  [
+   "Baby Bear",
+   1
+  ],
+  [
+   "Bad Moon",
+   1
+  ],
+  [
+   "Bearstein",
+   1
+  ],
+  [
+   "Big Bad Wolf",
+   1
+  ],
+  [
+   "Big Book of Spells",
+   1
+  ],
+  [
+   "Big Pig",
+   1
+  ],
+  [
+   "Black Cat",
+   1
+  ],
+  [
+   "Bossy",
+   1
+  ],
+  [
+   "Bounty Board",
+   1
+  ],
+  [
+   "Captain Croc",
+   1
+  ],
+  [
+   "Cat",
+   1
+  ],
+  [
+   "Cloak of the Assassin",
+   1
+  ],
+  [
+   "Coin of Charon",
+   1
+  ],
+  [
+   "Corrupted Heartwood",
+   1
+  ],
+  [
+   "Crafty",
+   1
+  ],
+  [
+   "Croc Bait",
+   1
+  ],
+  [
+   "Dancing Sword",
+   1
+  ],
+  [
+   "Darkwood Creeper",
+   1
+  ],
+  [
+   "Deepstone Mine",
+   1
+  ],
+  [
+   "Dragon Nest",
+   1
+  ],
+  [
+   "Easter Egg",
+   1
+  ],
+  [
+   "Empress Pea",
+   1
+  ],
+  [
+   "Evella",
+   1
+  ],
+  [
+   "Evil Eye",
+   1
+  ],
+  [
+   "Eye of Ares",
+   1
+  ],
+  [
+   "Fairy Godmother",
+   1
+  ],
+  [
+   "Fairy Queen's Wand",
+   1
+  ],
+  [
+   "Fairy Tail",
+   1
+  ],
+  [
+   "Fallen Angel",
+   1
+  ],
+  [
+   "Feasting Dragon",
+   1
+  ],
+  [
+   "Fountain of Youth",
+   1
+  ],
+  [
+   "Gingerbread Party",
+   1
+  ],
+  [
+   "Gloves of Thieving",
+   1
+  ],
+  [
+   "Grandmother",
+   1
+  ],
+  [
+   "Gwen",
+   1
+  ],
+  [
+   "Haunted Helm",
+   1
+  ],
+  [
+   "Jack's Giant",
+   1
+  ],
+  [
+   "Jormungand",
+   1
+  ],
+  [
+   "Juliet",
+   1
+  ],
+  [
+   "King Midas",
+   1
+  ],
+  [
+   "Krampus",
+   1
+  ],
+  [
+   "Labyrinth Minotaur",
+   1
+  ],
+  [
+   "Lightning Dragon",
+   1
+  ],
+  [
+   "Locked Chest",
+   1
+  ],
+  [
+   "Magic Sword +100",
+   1
+  ],
+  [
+   "Mama Bear",
+   1
+  ],
+  [
+   "Merlin's Hat",
+   1
+  ],
+  [
+   "Mihri, King Lion",
+   1
+  ],
+  [
+   "Mirror Mirror",
+   1
+  ],
+  [
+   "Monkey's Paw",
+   1
+  ],
+  [
+   "Moonsong Horn",
+   1
+  ],
+  [
+   "Mordred",
+   1
+  ],
+  [
+   "Morgan le Fay",
+   1
+  ],
+  [
+   "Mrs. Claus",
+   1
+  ],
+  [
+   "Needle Nose Daggers",
+   1
+  ],
+  [
+   "Ogre Princess",
+   1
+  ],
+  [
+   "Pan's Shadow",
+   1
+  ],
+  [
+   "Papa Bear",
+   1
+  ],
+  [
+   "Phoenix Feather",
+   1
+  ],
+  [
+   "Pig",
+   1
+  ],
+  [
+   "Pigomorph",
+   1
+  ],
+  [
+   "Polywoggle",
+   1
+  ],
+  [
+   "Potion Master",
+   1
+  ],
+  [
+   "Power Orb",
+   1
+  ],
+  [
+   "Princess Wight",
+   1
+  ],
+  [
+   "Reduplicator",
+   1
+  ],
+  [
+   "Ring of Meteors",
+   1
+  ],
+  [
+   "Riverwish Mermaid",
+   1
+  ],
+  [
+   "Robin Wood",
+   1
+  ],
+  [
+   "Roll the Dice",
+   1
+  ],
+  [
+   "Romeo",
+   1
+  ],
+  [
+   "Scion of the Storm",
+   1
+  ],
+  [
+   "Secret Stash",
+   1
+  ],
+  [
+   "Shadow Assassin",
+   1
+  ],
+  [
+   "Sheep",
+   1
+  ],
+  [
+   "Shepherd's Sling",
+   1
+  ],
+  [
+   "Shoulder Faeries",
+   1
+  ],
+  [
+   "Soltak Ancient",
+   1
+  ],
+  [
+   "Southern Siren",
+   1
+  ],
+  [
+   "Staff of the Old Toad",
+   1
+  ],
+  [
+   "Sting",
+   1
+  ],
+  [
+   "Sword of Fire and Ice",
+   1
+  ],
+  [
+   "Tell Tale Quiver",
+   1
+  ],
+  [
+   "The Round Table",
+   1
+  ],
+  [
+   "The Singing Sword",
+   1
+  ],
+  [
+   "The Sphinx",
+   1
+  ],
+  [
+   "Three of Shields",
+   1
+  ],
+  [
+   "Three of Swords",
+   1
+  ],
+  [
+   "Trojan Donkey",
+   1
+  ],
+  [
+   "Trophy Hunter",
+   1
+  ],
+  [
+   "Tweedle Dee",
+   1
+  ],
+  [
+   "Tweedle Dum",
+   1
+  ],
+  [
+   "Ugly Gosling Helm",
+   1
+  ],
+  [
+   "Wonder Waddle",
+   1
+  ],
+  [
+   "Zebracorn",
+   1
+  ]
+ ],
+ "rulings": 160
+}

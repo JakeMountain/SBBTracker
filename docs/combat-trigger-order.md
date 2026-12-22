@@ -340,7 +340,7 @@ Validator:   TO-003
 Simulator:   matches
 
 ### TO-022  Time Flies comes out after Last Breaths that summon, before every other Last Breath, on both sides
-Rule:        When a death brings a Time Flies out of the hand, it takes the first free slot after the Last Breath
+Rule:        When a death brings Time Flies out of the hand (how many: TO-042), each takes the first free slot after the Last Breath
              summons of that death step (a Black Cat's Cat takes the dead character's slot first), and before
              every Last Breath that doesn't summon, on either side. So those Last Breaths can reach it: a Last
              Breath that gives to a group of "your characters" (Good Boy: "your other Good characters") includes
@@ -360,11 +360,31 @@ Validator:   none
 Simulator:   matches (engine: `action._death_priority` moves every Last Breath of the death step that isn't
              `OnDeath.summons` to just after a pending hand summon that `arrives_before_other_last_breaths`)
 
+### TO-042  Every Time Flies in the hand answers the same death, while there is room
+Rule:        A death brings out all the Time Flies in its owner's hand, golden or not, one after the other in the order
+             of the hand (section 5, "Which hand card comes out first"), each into the first free slot of the spawn
+             order from the dead character's slot (TO-021). Room is any free slot on the board, not only the one the
+             death freed, counted after the Last Breath summons (TO-022). A Time Flies with no room stays in the hand
+             and answers the next death (a Time Flies' own death too).
+Evidence:    Player.log 2026-12-21 fight 28 (round 15), line 134191: a Baby Bear in slot 2 died with slots 3 and 4
+             empty; Papa Bear took slot 2, and two golden Time Flies came out into slots 3 and 4. The third, a regular
+             one, waited through two deaths whose Bears filled the freed slot, and came out when a Mama Bear left one.
+             It replaces "one per death", which rested on fights where a death left room for one only: in all the
+             other logged deaths that brought one out with more waiting (10 fights of the logs at hand, either side),
+             the board was full again right after it. No logged death brought one out and left both a free slot and a
+             Time Flies waiting. Several characters dying together with two or more in the hand: no log; the simulator
+             lets the first death of the step (the highest slot, attacking side first) bring them all out, once every
+             dead character has left (*hypothesis*).
+Confidence:  likely (one fight with room for two; the others fit both rules)
+Validator:   none (the replay corpus)
+Simulator:   matches (`TimeFliesFromHand`: each card in the hand has its own trigger, `Player._hand_aura`)
+
 ### Still to settle
 - Whether Friendly Spirit's pick can be the Time Flies that came out with it (one sighting: it picked another
   character), whether a summoning Last Breath on the *other* side also comes before the Time Flies (no log; the
   simulator keeps it first), and whether Mordred's summon also comes before the other Last Breaths (hypothesis:
-  the simulator leaves Mordred after them).
+  the simulator leaves Mordred after them). The one logged Mordred summon (Player.log 2026-12-21, round 13) came
+  after the other side's Baby Bear's Last Breath, which summons; no log has him beside one that doesn't.
 - Summoning Last Breaths before the others in every death step, Time Flies or not: now adopted (TO-040 a), with
   ~20 logged steps for it; it also explains the Princess Peep before Friendly Spirit exception below.
 - Mordred with an empty hand or a full board (the simulator spends the trigger, and the card stays in hand): no log.
@@ -453,8 +473,10 @@ Rule:        A Croc's Last Breath summons the character Croc Bait swallowed, int
              the three held, in the order FX_TRIPLECARDS_START names them, and summons it all in that order: the
              first into its slot, the rest in the spawn order from there (TO-021). Croc Bait cast twice (Wand of
              Weirding, Forking Rod) swallows the character, then the Croc it made: a Croc holding a Croc, which comes
-             out as a Croc and gives back the character when it dies in turn. A plain copy of a Croc (Evil Twin)
-             holds nothing, and its Last Breath summons nothing.
+             out as a Croc and gives back the character when it dies in turn. One cast can swallow several of your
+             characters, board and hand, each turned into a Croc holding it (in the log: each card removed, then its
+             Croc made in its place). A plain copy of a Croc (Evil Twin) holds nothing, and its Last Breath summons
+             nothing.
 Evidence:    one played fight (2026-12-09 b, round 17: a golden Wicked Witch of the East swallowed at 208/52 came
              out 208/52 in the Croc's slot; the Croc had been buffed to 11/11 since). Summons in 385 logged fights:
              the `CreateCard` stats are the card's own, and 272 of them change in the next update (auras, buffs).
@@ -469,6 +491,10 @@ Evidence:    one played fight (2026-12-09 b, round 17: a golden Wicked Witch of 
              - 22:25, an opponent's golden Croc in slot 7 gave a Croc, a Scion and a Scion in 7, 5, 4 (6 taken);
                that Croc gave a golden Great Pumpkin.
              Every slot matches TO-021.
+             2026-12-16 round 16 (yours): one Croc Bait cast on a Scion swallowed all eleven characters on the board
+             and in the hand (Black Prism: "When you buy and cast a spell directly on one of your characters, cast it
+             on all of them"), the Scion last. The final fight's Crocs gave back exactly what each one's removal-then-Croc pair
+             said, a golden Croc short of room leaving its last card inside.
 Confidence:  likely; hypothesis for a Croc copied by a card in a fight (Southern Siren, Reduplicator, Phoenix
              Feather with a Mimic: taken to hold the same).
 Validator:   none
@@ -476,7 +502,9 @@ Simulator:   matches (`CaptainCrocLastBreath`, `Character.own_aura_stats`; tests
              A swallowed card is given with the stats the shop showed; at setup the Croc takes away what the side's
              auras give it then (standing in for those at the swallow) and its own aura at the swallow
              (`spells_cast` then), for what a Croc inside holds too (it arrives after setup). The tracker follows
-             your own Crocs from the cast, on the board and in the hand (`log_parser.Crocs`), and learns any Croc
+             your own Crocs from the cast, on the board and in the hand (`log_parser.Crocs`: during a Croc Bait
+             cast, the card removed is held by the Croc made on the next line; until 2026-12-16 it gave the cast's
+             target to the next Croc, which put the wrong card in the first Croc of a cast that swallowed several), and learns any Croc
              from what came out of it (`own_stats`: already its own; the fight replay marks them too, since
              2026-12-14: without it a golden Three Big Pigs seen at 20/20 came out 18/18, the Croc having taken
              away Corrupted Heartwood's and a dead Bearstine's auras from stats that never had them). Your spell count is the log's `CastSpell`
@@ -547,6 +575,27 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
              `Treasure.extra_support_applications`: Evil Eye `times(1)`) + `Character.extra_support_applications`
              (Pea). One count for stats (`Support.stats_on`), granted abilities and the triggers they give
              (`Support._event_count`). tests/test_supports_and_slay.py.
+
+### TO-043  What a side lends its starting characters is in their stats, conditions on the starting board included
+Rule:        A character on the board when the fight starts shows everything lent to it, from both sides. An aura that
+             depends on how the player started (Monkey's Paw: fewer than 7; Fallen Angel: three Evil, three Good) is
+             lent like any other: a copy or a transform leaves it behind, and what arrives later gets it. A card off
+             the board (your hand, what a Captain Croc swallowed) shows what your own side lent it in the shop: not
+             the opponent's Eye of Ares, which begins with the fight, and nothing that needs a slot or a row (Sting,
+             Sword of Fire and Ice). A hand card counts itself among the characters you start with: with 5 on the
+             board it shows the Paw's +5/+5, with 6 it doesn't (it would be the seventh), though those 6 have it.
+Applies to:  every aura; Monkey's Paw, Fallen Angel, Eye of Ares, Sword of Fire and Ice in particular
+Evidence:    Player-prev.log 2026-12-20. Fight 10: a Baby Bear at 22/22 (Helm 10, Fairy Godmother 4, the Paw 5) was
+             slain by a Southern Siren, and both copies were created 13/13; a Time Flies in the hand at 2/2 beside a
+             board of 6 was created 2/2 and updated to 7/7. Shops of that game: in all 19 updates that changed a hand
+             card by 5/5, it had the 5/5 beside a board of 5 and not beside one of 6. Eye of Ares, the opponent's: corpus 2026-12-10, a Wicked
+             Witch 109/64 in the shop started the fight 114/64; corpus 2026-12-07, a Robin Wood 7/10, then 12/10.
+             Sword of Fire and Ice: corpus 2026-12-07, a Court Wizard (4/2) at 10/4 in the hand, so no +6 Health.
+Confidence:  confirmed for the Paw and for Eye of Ares on the board; hypothesis for Eye of Ares and a copy, a hand card
+             or a Croc's (follows from the rule, no log has had them together), and for a hand card under Fallen Angel
+Validator:   none (fight_replay: Player-prev.log 2026-12-20 fight 10 is clean only with it)
+Simulator:   matches. `count_starting_board` (treasures, heroes), `Player.add_aura(setup=True)`, `Player.aura_stats`,
+             `Aura.stats_in_hand`. tests/test_copies_and_tribes.py, test_hand_summons.py, test_captain_croc.py.
 
 - **What a support gives:** TO-038.
 - Heartwood Elder ("Treant Support: +2/+2 permanently") is a support by its keyword: back row only (slot 6 gave
@@ -672,22 +721,34 @@ Simulator:   matches. `Support.applications(char)` = 1 + `Player.extra_support_a
   the board lends it at that moment: a Time Flies shows 5/5 in the hand when a Power Orb or Moonsong Horn lends +3/+3,
   and arrives 5/5, not 8/8. The simulator reads hand cards as shown (`Player.work_out_own_stats` takes the lent
   stats back off, then the board lends them again on arrival, so an aura that has gone by then, or a source that
-  died, is right). Position-based auras (Sting) are not in the shown stats. A tribe-changing aura (The World Tree:
+  died, is right). Position-based auras (Sting) are not in the shown stats, nor the opponent's; one that
+  counts your characters counts the card too (Monkey's Paw: TO-043). A tribe-changing aura (The World Tree:
   "your characters count as all types") is in the shown card's tribes, which is why a hand Time Flies is Good for
   Fairy Godmother. Cards a fight revealed of an opponent's hand are their own stats (`own_stats`), nothing lent.
   Evidence: the Time Flies fights of Player.log 2026-12-16 (World Tree, Godmother, Moonsong Horn; corpus
   2026-12-16). Likely. Code: `Player.__init__` (`own_stats` marks the other kind), test_hand_summons.py.
 
-- **Which hand card comes out first.** The one that has been in the hand longest. Hypothesis, one sighting (a Time
-  Flies taken off the board into hand slot 2 came out before the one bought into slot 1; corpus 2026-12-16).
+- **Which hand card comes out first.** The one that has been in the hand longest, not the leftmost and not a golden one
+  first. Two sightings: a Time Flies taken off the board into hand slot 2 came out before the one bought into slot 1
+  (corpus 2026-12-16); a regular one in slot 4 came out before a golden one in slot 1 that had been merged after it
+  arrived (croc-bait-eleven fight 14). Likely.
   The tracker also follows a card moved from the board (or shop) into the hand: the game only sends the move
   (`HandTracker`; a card taken back off the board used to vanish). Checked on the fixture logs: every card the
   tracker holds at a fight is in the hand the next round lists, none invented.
 
-- **What a fight reveals of an opponent's hand.** The log never shows an opponent's hand; a fight shows a Time Flies
-  when it comes out, with the stats it had in the hand (it may have been buffed in the shop). The first card the
-  fight took is the leftmost. Seeing a golden one implies its three regular copies were merged away. The tracker
-  uses this in Fight Replay and in the after-fight re-run and later fights of the game (`RevealedHands`). What an
+- **What a fight reveals of an opponent's hand.** The log never shows an opponent's hand; a fight shows a card
+  that comes out of it: one that summons itself (Time Flies) or the one Mordred summons. It is created with the stats
+  it had in the hand (it may have been buffed in the shop); what the board adds comes as an update after it (Mordred
+  brought out a golden Southern Siren at 20/20, then 30/20 with Boom Hilda's support: Player.log 2026-12-21, round
+  13). What says it came from the hand is what caused the arrival, not which card it is: a Time Flies can also be a
+  copy (Southern Siren's Slay, seen: same log, round 10; Mirror Mirror, Phoenix Feather, Reduplicator), a random
+  summon (Wombats in Disguise, Trojan Donkey), a Polywoggle's transform, or what a Captain Croc held (seen). How the
+  log tells them apart: data-sources.md, *Where a new character came from*. The first card the fight took is the
+  leftmost. Seeing a golden one implies its three regular copies were merged away. The card is still in the hand
+  after the fight (seen for Time Flies; hypothesis for Mordred's card, no log has a second fight against one). The
+  tracker uses this in Fight Replay and in the after-fight re-run and later fights of the game (`FightArrivals`,
+  `RevealedHands`), until one more of the card is on that player's board. A Captain Croc from a hand is not used: what
+  it holds isn't known. What an
   opponent's Captain Croc swallowed is likewise only known from its Last Breath (yours from the Croc Bait cast:
   TO-035). Hypothesis apart from the stats, which the log shows.
 

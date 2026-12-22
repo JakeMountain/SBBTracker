@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from os.path import exists
 from pathlib import Path
 from queue import Queue
-from typing import Optional
+from typing import NamedTuple, Optional
 
 from pygtail import Pygtail
 from sbbtracker.paths import logfile, offsetfile
@@ -103,6 +103,7 @@ JOB_MATCHMAKING = "StateMatchmaking"
 JOB_CARDUPDATE = "CardUpdate"
 JOB_HERODISCOVER = "HeroDiscover"
 JOB_HINDSIGHT = "Hindsight"  # (fight boards with what the fight revealed, {'hand'/'croc': revealed counts})
+JOB_CROCS = "Crocs"  # in the shop: what each of your Captain Crocs holds, by where it is (Crocs.shop_view)
 JOB_FIGHTRESULT = "FightResult"  # an ActionBrawlComplete: who won the fight just shown (every fight has one)
 
 
@@ -786,125 +787,238 @@ class HandTracker:
         for playerid, board in brawldt.items():
             if any(card.zone == 'Hand' for card in board):
                 continue
-            # (In the order the game takes them: the card that has been in the hand longest comes out first. Hypothesis,
-            # one sighting: a Time Flies taken off the board, slot 2, came out before the one bought into slot 1.)
+            # (In the order the game takes them: the card that has been in the hand longest comes out first,
+            # not the leftmost or a golden one: "Which hand card comes out first" in docs/combat-trigger-order.md.)
             for uid, card in sorted(self.cards.get(playerid, {}).items(), key=lambda item: self.age.get(item[0], 0)):
                 card = copy.copy(card)
                 card.task = TASK_GETROUNDGATHER
                 board.append(card)
 
 
+class HandCard(NamedTuple):
+    """A card in a hand known from a fight that brought it out: as it was created, which is with its own stats, before
+    what its side's auras, supports and treasures add on arrival (those come as updates after it)."""
+    content_id: str
+    golden: bool
+    attack: Optional[int]
+    health: Optional[int]
+    cost: str = '0'
+    subtypes: Optional[tuple] = None  # (None: the card's usual ones, as on a card line)
+    counter: object = -1
+
+    @property
+    def kind(self):
+        return self.content_id, self.golden
+
+
+CROC = 'CaptainCroc'  # (the log's names)
+MORDRED_SUMMON = 'FX_UNIQUE_MORDRED_SUMMON'
+
+
+@dataclass(eq=False)
+class _Arrival:
+    """A character created on a board during a fight."""
+    card: Card
+    moment: int  # counts the fight's attacks and deaths: arrivals with none between them share a moment
+    accounted_for: bool  # an announced ability (FightArrivals.ANNOUNCED) made it
+    replaced: bool  # made in place of a character just removed (Medusa's Statue): not a summon
+    fx: Optional[str] = None  # the effect shown on it as it arrived
+
+    @property
+    def summoned(self):
+        return not self.replaced and 'TRANSFORM' not in (self.fx or '')
+
+
+class FightArrivals:
+    """
+    Which of a fight's new characters came out of a hand. The log doesn't say where a card came from, so it is worked
+    out from what caused the arrival, never from which card it is: a Time Flies can also be a copy, a random summon
+    or a transform.
+
+    - Mordred ("summon the leftmost character from your hand") has an effect of his own, FX_UNIQUE_MORDRED_SUMMON,
+      on whatever card he brought out.
+    - A card that summons itself from the hand (SUMMONS_ITSELF: Time Flies is the only one) shows the plain
+      FX_GENERIC_SUMMON, or no effect at all, and nothing announces it. So one came out of the hand when nothing else
+      accounts for it. What else can make one:
+        - an effect of its own kind on the new card: a Captain Croc's swallowed character, Mirror Mirror, Phoenix
+          Feather, The Great Pumpkin (FX_UNIQUE_..._SUMMON), a Trojan Donkey's summon (FX_GENERIC_SUMMON_JUMPING), a
+          Polywoggle's transform (FX_GENERIC_TRANSFORMATION);
+        - an ability announced just before (ANNOUNCED), whose summons show the plain effect too: Southern Siren's Slay
+          copies the slain character, Wombats in Disguise's Last Breath summons a random one;
+        - the Reduplicator, which shows nothing: the next of the same card right after its side's first summon.
+    """
+    SUMMONS_ITSELF = {'TimeFlies'}
+    # The cards whose announced ability can summon any character, not a fixed one: {name: the effect that
+    # announces it}
+    ANNOUNCED = {'SouthernSiren': 'FX_GENERIC_SLAY', 'WombatsinDisguise': 'FX_GENERIC_LASTBREATH'}
+
+    def __init__(self, boards):
+        self.cards = {card.card_uid: card for board in boards.values() for card in board if card.card_uid}
+        self.copies = {}  # playerid -> how many copies its Reduplicator makes of its first summon
+        for playerid, board in boards.items():
+            treasures = [card.content_id for card in board if card.zone == 'Treasure']
+            if 'Reduplicator' in treasures:
+                self.copies[playerid] = 1 + ('Mimic' in treasures)
+        self.arrivals = []
+        self.moment = 0
+        self.announced = []  # [playerid, the card's name or None for any, how many are still to come]
+        self.removed = False  # the last line removed a card
+
+    def observe(self, action):
+        removed, self.removed = self.removed, action.task == TASK_REMOVECARD
+        if action.action_type in (EVENT_ATTACK, EVENT_DEATH):
+            self.moment += 1
+            self.announced = []
+        elif isinstance(action, Card) and action.task == TASK_GETROUNDGATHER:
+            self.cards[action.card_uid] = action
+            if action.zone == 'Char':
+                self.arrivals.append(_Arrival(action, self.moment, self._was_announced(action), removed))
+        elif isinstance(action, CardEffect) and action.fx and action.source:
+            self._effect(action)
+
+    def _was_announced(self, card) -> bool:
+        for expected in self.announced:
+            playerid, name, count = expected
+            if count and playerid == card.playerid and name in (None, card.content_id):
+                expected[2] -= 1
+                return True
+        return False
+
+    def _effect(self, effect):
+        name, uid = effect.source
+        if effect.fx == self.ANNOUNCED.get(name) and uid in self.cards:
+            source = self.cards[uid]
+            if effect.fx == FX_LAST_BREATH:
+                self.announced.append([source.playerid, None, 1])
+            elif effect.targets:  # (a golden Siren's two copies follow one effect; triggered twice, it shows twice)
+                self.announced.append([source.playerid, effect.targets[0][0], 2 if source.is_golden else 1])
+        elif 'SUMMON' in effect.fx or 'TRANSFORM' in effect.fx:
+            uids = {uid, *(target for _, target in effect.targets)}
+            for arrival in reversed(self.arrivals):
+                if arrival.card.card_uid in uids:
+                    arrival.fx = arrival.fx or effect.fx
+                    break
+
+    def _reduplicated(self) -> set:
+        """The arrivals that are a Reduplicator's copies of their side's first summon."""
+        found = set()
+        for playerid, copies in self.copies.items():
+            summons = [arrival for arrival in self.arrivals if arrival.card.playerid == playerid and arrival.summoned]
+            alike = [arrival for arrival in summons[1:] if arrival.moment == summons[0].moment
+                     and arrival.card.content_id == summons[0].card.content_id
+                     and arrival.card.is_golden == summons[0].card.is_golden]
+            found.update(alike[:copies])
+        return found
+
+    def from_hands(self) -> dict:
+        """{playerid: [HandCard]}: what came out of each player's hand, in that order. Not a Captain Croc: what it
+        holds isn't known, and the simulator can't take one without (a hand not known is better than no odds)."""
+        copies = self._reduplicated()
+        hands = defaultdict(list)
+        for arrival in self.arrivals:
+            card = arrival.card
+            itself = (card.content_id in self.SUMMONS_ITSELF and arrival.fx in (None, 'FX_GENERIC_SUMMON')
+                      and not arrival.accounted_for and not arrival.replaced and arrival not in copies)
+            if (arrival.fx == MORDRED_SUMMON or itself) and card.content_id != CROC:
+                hands[card.playerid].append(HandCard(card.content_id, bool(card.is_golden), card.cardattack,
+                                                     card.cardhealth, card.cost,
+                                                     tuple(card.subtypes) if card.subtypes else None, card.counter))
+        return dict(hands)
+
+
+def without_merged(hand, seen, kind=lambda card: card.kind):
+    """`hand` less the cards that `seen` replaces: a card of the same kind ((id, golden)), and for a golden seen the
+    three regular copies it was made of (fight 28 of the 2026-12-10 log: the golden Time Flies came out, and when it
+    died no second one followed: the regular one an earlier fight had shown had been merged into it)."""
+    rest = list(hand)
+    for card in seen:
+        content_id, golden = kind(card)
+        for gone in [(content_id, golden)] + [(content_id, False)] * (3 if golden else 0):
+            like = next((k for k in rest if kind(k) == gone), None)
+            if like is not None:
+                rest.remove(like)
+    return rest
+
+
 class RevealedHands:
     """
-    What a fight showed of an opponent's hand. The log never shows an opponent's hand, but a Time Flies that comes
-    out of it during a fight is logged when it is summoned, with the stats it had in the hand (it may have been
-    buffed in the shop). The card stays in the hand afterwards (the summoned one is a copy), so it is assumed there
-    for the rest of the game, until one appears on that player's board (played). These are only what was seen: a
-    copy that never came out stays unknown.
+    What a fight showed of an opponent's hand. The log never shows an opponent's hand, but a card that comes out of it
+    during a fight is logged when it is summoned (FightArrivals tells which those are), with the stats it had in the
+    hand (it may have been buffed in the shop). The card stays in the hand after the fight, as every character is back
+    after a fight (seen for Time Flies; for Mordred's card it is a hypothesis), so it is assumed there for the rest of
+    the game, until one more of it appears on that player's board (played, or merged into a golden one). These are
+    only what was seen: a card that never came out stays unknown.
 
-    Cards are kept as hand cards, (content_id, golden, attack, health), in the order the fight summoned them: the
-    game takes the one it summoned first, so what a later fight (or the re-run of this one) assumes puts it first.
+    Cards are kept (HandCard) in the order the fight summoned them: the game takes the leftmost first, so what a later
+    fight (or the re-run of this one) assumes puts it first.
     """
-    FROM_HAND = {'TimeFlies'}
 
     def __init__(self):
         self.reset()
 
     def reset(self):
-        self.known = defaultdict(list)  # playerid -> [(content_id, golden, attack, health)], leftmost first
-        self.fight = None  # playerid -> [hand card], in the order summoned, while a fight is on
-        self.assumed = {}  # playerid -> [hand card] added to this fight's board
+        self.known = defaultdict(list)  # playerid -> [HandCard], leftmost first
+        self.on_board = {}  # playerid -> Counter of the kinds of characters on its board in the last fight seen
+        self.arrivals = None  # FightArrivals, while a fight is on
+        self.assumed = {}  # playerid -> [HandCard] added to this fight's board
         self.board = None
 
     @staticmethod
     def _real_hand(board):
         return any(card.zone == 'Hand' and not getattr(card, 'assumed', False) for card in board)
 
-    @staticmethod
-    def without_merged(hand, seen):
-        """`hand` less the ones `seen` replaces: a card of the same kind, and for a golden seen the three regular
-        copies it was made of (fight 28 of the 2026-12-10 log: the golden Time Flies came out, and when it died no
-        second one followed: the regular one an earlier fight had shown had been merged into it)."""
-        rest = list(hand)
-        for card in seen:
-            like = next((k for k in rest if k[:2] == card[:2]), None)
-            if like is not None:
-                rest.remove(like)
-            if card[1]:
-                for _ in range(3):
-                    regular = next((k for k in rest if k[:2] == (card[0], False)), None)
-                    if regular is not None:
-                        rest.remove(regular)
-        return rest
-
-    @staticmethod
-    def _kinds(cards):
-        return Counter((content_id, golden) for content_id, golden, _, _ in cards)
-
     def start_fight(self, brawldt):
         """Add what is known of each opponent's hand to the fight's boards (marked `assumed`)."""
-        self.fight = {playerid: [] for playerid in brawldt}
+        self.arrivals = FightArrivals(brawldt)
         self.assumed = {}
         self.board = brawldt
         for playerid, board in brawldt.items():
             if self._real_hand(board):
                 continue  # the local player's hand is known exactly
-            known = list(self.known[playerid])
-            for card in board:  # one on the board was probably played from the hand
-                if card.zone == 'Char':
-                    played = next((k for k in known if k[:2] == (card.content_id, bool(card.is_golden))), None)
-                    if played is not None:
-                        known.remove(played)
+            kinds = Counter((card.content_id, bool(card.is_golden)) for card in board if card.zone == 'Char')
+            # one that wasn't on the board last time was probably played from the hand
+            new = kinds - self.on_board.get(playerid, Counter())
+            played = [HandCard(*kind, None, None) for kind in new.elements()]
+            self.on_board[playerid] = kinds
+            known = without_merged(self.known[playerid], played)
             self.known[playerid] = known
             self.assumed[playerid] = list(known)
             board.extend(assumed_cards(playerid, known))
 
     def observe(self, action):
-        """During a fight: note the hand cards summoned. Returns (boards, revealed) when a fight that revealed more
-        than was assumed ends, else None."""
-        if self.fight is None:
-            return None
-        if action.task == TASK_GETROUNDGATHER:
-            if action.zone == 'Char' and action.content_id in self.FROM_HAND and action.playerid in self.fight:
-                self.fight[action.playerid].append((action.content_id, bool(action.is_golden),
-                                                    action.cardattack, action.cardhealth))
+        """During a fight: follow what arrives. Returns (boards, revealed) when a fight that revealed more than was
+        assumed ends, else None."""
+        if self.arrivals is None:
             return None
         if action.action_type == EVENT_BRAWLCOMPLETE or action.task in (TASK_GATHERIDS, TASK_GETROUND, TASK_NEWGAME):
             return self.end_fight()
+        self.arrivals.observe(action)
         return None
 
     def end_fight(self):
-        fight, board, self.fight, self.board = self.fight, self.board, None, None
-        revealed = {}
-        for playerid, seen in fight.items():
-            if playerid not in self.assumed:
-                continue  # (the local player)
-            assumed = self.assumed[playerid]
-            more = Counter(seen) - Counter(assumed)  # (a card with other stats than assumed counts as more)
-            if more:
-                revealed[playerid] = self._kinds(more.elements())
-            # what was seen comes first, in the order it was summoned, replacing what was assumed of the same kind
-            self.known[playerid] = seen + self.without_merged(self.known[playerid], seen)
-        if not revealed:
-            return None
-        hindsight = {}
+        fight, board, self.arrivals, self.board = self.arrivals.from_hands(), self.board, None, None
+        revealed, hindsight = {}, {}
         for playerid, cards in board.items():
             cards = [card for card in cards if not getattr(card, 'assumed', False)]
-            if playerid in self.assumed:
-                cards += assumed_cards(playerid, fight[playerid] + self.without_merged(self.assumed[playerid],
-                                                                                         fight[playerid]))
+            if playerid in self.assumed:  # (not the local player)
+                seen, assumed = fight.get(playerid, []), self.assumed[playerid]
+                more = Counter(seen) - Counter(assumed)  # (a card with other stats than assumed counts as more)
+                if more:
+                    revealed[playerid] = Counter(card.kind for card in more.elements())
+                # what was seen comes first, in the order it was summoned, replacing what was assumed of the same kind
+                self.known[playerid] = seen + without_merged(assumed, seen)
+                cards += assumed_cards(playerid, self.known[playerid])
             hindsight[playerid] = cards
-        return hindsight, revealed
+        return (hindsight, revealed) if revealed else None
 
 
 def assumed_cards(playerid, hand):
-    """Stand-ins for hand cards known only from what a fight revealed: [(content_id, golden, attack, health)]."""
-    cards = []
-    for slot, (content_id, golden, attack, health) in enumerate(hand):
-        cards.append(Card(action_type=EVENT_CREATECARD, playerid=playerid, content_id=content_id, zone='Hand',
-                          slot=str(slot), cardattack=attack, cardhealth=health, is_golden=golden,
-                          cost='4', subtypes=['Animal'], counter=-1, assumed=True))
-    return cards
+    """Stand-ins for hand cards known only from what a fight revealed ([HandCard])."""
+    return [Card(action_type=EVENT_CREATECARD, playerid=playerid, content_id=card.content_id, zone='Hand',
+                 slot=str(slot), cardattack=card.attack, cardhealth=card.health, is_golden=card.golden,
+                 cost=card.cost, subtypes=list(card.subtypes) if card.subtypes else None, counter=card.counter,
+                 assumed=True)
+            for slot, card in enumerate(hand)]
 
 
 class EverywhereBonuses:
@@ -993,13 +1107,20 @@ class EverywhereBonuses:
         return hindsight, {ids.get(p, p): bonus for p, bonus in replay.everywhere_shown.items()}
 
 
-CROC = 'CaptainCroc'  # (the log's names)
 CROC_BAIT = 'CrocBait'
 EVIL_TWIN = 'EvilTwin'
 FX_LAST_BREATH = 'FX_GENERIC_LASTBREATH'
 FX_CROC_SUMMON = 'FX_UNIQUE_CAPTAINCROC_SUMMON'
 FX_TRIPLE = 'FX_TRIPLECARDS_START'
 _UNKNOWN = object()
+
+
+def _held_view(card) -> dict:
+    """A card a Croc holds, for Crocs.shop_view."""
+    return {'id': card.content_id, 'golden': str(card.is_golden).lower() == 'true',
+            'attack': int(card.cardattack or 0), 'health': int(card.cardhealth or 0),
+            'own_stats': bool(getattr(card, 'own_stats', False)),
+            'held': [_held_view(inside) for inside in card.swallowed or ()] if card.content_id == CROC else []}
 
 
 @dataclass(eq=False)
@@ -1018,8 +1139,9 @@ class Crocs:
     place; the Croc's Last Breath summons that character (a golden Croc: all it holds). A fight board shows only the
     Croc, so the simulator is told what is inside (`Card.swallowed`), when it is known:
 
-    - Your own Crocs are followed through the shop by card uid. The cast names the character swallowed; the Croc made
-      next holds it, with the stats it had then and the spells you had cast by then (its own stats stay as they
+    - Your own Crocs are followed through the shop by card uid. While Croc Bait is being cast, each of your cards
+      removed is swallowed by the Croc made on the very next line, in its place (one cast can swallow several: the
+      cast's target is only one of them, and not always the first), with the stats it had then and the spells you had cast by then (its own stats stay as they
       were while it is inside: the played Croc gave back a golden 208/52 Witch swallowed at 208/52; what auras gave
       it, its own included, is worked out again when it comes out: TO-035). Three Crocs combined (FX_TRIPLECARDS_START names them) or one
       upgraded (Knighthood, Hand of Midas: an ActionTransformCard and a new card) hold all that theirs held, in that
@@ -1048,7 +1170,7 @@ class Crocs:
         self.place = {}  # uid of one of your Crocs -> (zone, slot) on the board or in the hand, or None
         self.pending = None  # what the next Croc of yours is made with (a cast, a triple, an upgrade)
         self.casting = None  # the last spell you cast, until the next one or a triple: what its repeats do
-        self.bait_croc = None  # the uid of the Croc the Croc Bait being cast made last
+        self.swallowing = None  # what the Croc made by the very next line holds: a card Croc Bait just removed
         self.fight = None  # fight uid -> _FightCroc, while a fight is on
         self.created = {}  # fight uid -> the card's CreateCard line, during the fight
         self.last_breath = None  # the uid of the character whose Last Breath played last, during the fight
@@ -1059,16 +1181,18 @@ class Crocs:
         """Follow one action. Returns end_fight()'s result when a fight ends, else None."""
         if self.fight is not None:
             return self._observe_fight(action)
+        swallowing, self.swallowing = self.swallowing, None  # (only the line right after the removal makes its Croc)
         if isinstance(action, Card):
             if not action.current_player or action.zone not in ('Char', 'Hand'):
                 return None
             uid = action.card_uid
-            if action.task == TASK_GETROUNDGATHER and self.pending is not None:
+            if action.task == TASK_GETROUNDGATHER and action.content_id == CROC and swallowing is not None:
+                if swallowing is not _UNKNOWN:
+                    self.held[uid] = swallowing
+            elif action.task == TASK_GETROUNDGATHER and self.pending is not None:
                 pending, self.pending = self.pending, None  # (whatever the next card is: a Shard of the Ice
                 if action.content_id == CROC and pending is not _UNKNOWN:  # Queen turns a Croc into another card)
                     self.held[uid] = pending
-                if action.content_id == CROC and self.casting == CROC_BAIT:
-                    self.bait_croc = uid
             elif action.task == TASK_GETROUNDGATHER and action.content_id == CROC and self.casting == EVIL_TWIN:
                 self.held[uid] = []  # (a plain copy: nothing in it)
             self.cards[uid] = action
@@ -1077,8 +1201,11 @@ class Crocs:
         elif isinstance(action, CardMove):
             if action.card_uid in self.place:
                 self.place[action.card_uid] = self._place(action)
-            if action.task == TASK_REMOVECARD and action.card_uid == self.bait_croc and self.casting == CROC_BAIT:
-                self.pending = self._swallowing(action.card_uid)  # (Croc Bait cast again swallows the Croc it made)
+            if action.task == TASK_REMOVECARD and self.casting == CROC_BAIT and action.card_uid in self.cards:
+                # Croc Bait swallowing one of your cards: the Croc made next, in its place, holds it. A cast can
+                # swallow several, each removed and then its Croc made (Black Prism casts it on all your characters:
+                # 2026-12-16, eleven, the target last), and a cast repeated swallows the Croc the first one made (Wand of Weirding)
+                self.swallowing = self._swallowing(action.card_uid)
         elif isinstance(action, CardEffect):
             self._effect(action)
         return None
@@ -1086,10 +1213,8 @@ class Crocs:
     def _effect(self, effect):
         if effect.action_type == EVENT_CASTSPELL:
             self.spells_cast += 1
-            self.casting, self.bait_croc = (effect.source[0] if effect.source else None), None
-        if effect.action_type == EVENT_CASTSPELL and effect.source and effect.source[0] == CROC_BAIT:
-            self.pending = self._swallowing(effect.targets[0][1] if effect.targets else None)
-        elif effect.action_type == EVENT_TRANSFORMCARD and effect.source and effect.source[0] == CROC:
+            self.casting = effect.source[0] if effect.source else None
+        if effect.action_type == EVENT_TRANSFORMCARD and effect.source and effect.source[0] == CROC:
             self.pending = self.held.get(effect.source[1], _UNKNOWN)
         elif effect.fx == FX_TRIPLE:
             self.casting = None
@@ -1117,6 +1242,21 @@ class Crocs:
         target.spells_cast = self.spells_cast - 1  # (before this cast)
         return [target]
 
+    def shop_view(self) -> dict:
+        """
+        What your Crocs on the board and in the hand hold, by where they are: {('Char' or 'Hand', slot): [held, in the
+        order they come out] or None when it isn't known}, each held card {'id': its log name, 'golden', 'attack',
+        'health', 'own_stats', 'held': what a Croc inside holds}. For the overlay's hover over your Croc.
+        """
+        view = {}
+        for uid, place in self.place.items():
+            card = self.cards.get(uid)
+            if place is None or card is None or card.content_id != CROC:  # (Shard of the Ice Queen: not a Croc now)
+                continue
+            held = self.held.get(uid)
+            view[(place[0], int(place[1]))] = None if held is None else [_held_view(inside) for inside in held]
+        return view
+
     # -- a fight -------------------------------------------------------------------------------------------------
 
     @staticmethod
@@ -1142,7 +1282,7 @@ class Crocs:
     def start_fight(self, brawldt):
         """Give each Croc on the fight's boards what it holds, when that is known, and watch the fight for the rest."""
         self.fight, self.created, self.last_breath = {}, {}, None
-        self.casting = self.bait_croc = None
+        self.casting = self.swallowing = None
         for playerid, board in brawldt.items():
             for card in board:  # (a Croc in the hand counts too: a card can summon from there)
                 if card.zone not in ('Char', 'Hand') or card.content_id != CROC:
@@ -1381,6 +1521,8 @@ class LogState:
         self.brawldt = None
         self.brawl_levels = {}
         self.character_slots = None
+        self.in_shop = False  # the shop is on screen: from a round's start to the next fight
+        self.croc_view = {}  # the last JOB_CROCS sent (the overlay forgets its Crocs with a new game)
 
     def read(self, lines):
         """The log's lines, passed on as they are read: the fight's are kept, to learn from (EverywhereBonuses)."""
@@ -1393,10 +1535,19 @@ class LogState:
         out = []
         try:
             self._handle(action, out)
+            self._crocs_shown(out)
         except Exception:
             # skip the one event; the lines after it are still read
             log_error_limited(f'handling {getattr(action, "task", None)}', 'Skipped a game event')
         return out
+
+    def _crocs_shown(self, out):
+        """JOB_CROCS when what your Crocs in the shop hold, or where they are, changed. Empty outside the shop: in a
+        fight the board is elsewhere on the screen, and the Crocs are copies that may die."""
+        view = self.crocs.shop_view() if self.in_shop and self.crocs.fight is None else {}
+        if view != self.croc_view:
+            self.croc_view = view
+            out.append(Update(JOB_CROCS, view))
 
     def _handle(self, action, out):
         if action.task == TASK_NEWGAME:
@@ -1406,6 +1557,7 @@ class LogState:
             return
         self.players.resolve(action)
         if action.task == TASK_ENDGAME:
+            self.in_shop = False
             out.append(Update(JOB_ENDGAME, action))
             return
 
@@ -1436,12 +1588,14 @@ class LogState:
         elif action.task == TASK_ADDPLAYER:
             out.append(Update(JOB_PLAYERINFO if self.updating_players else JOB_HEALTHUPDATE, action))
         elif action.task == TASK_GATHERIDS:
+            self.in_shop = False
             self.me = action.player1 if action.you[0] else action.player2 if action.you[1] else self.me
             self.inbrawl = True
             self.brawldt = {action.player1: [], action.player2: []}
             self.brawl_levels = action.levels
             self.character_slots = defaultdict(set)
         elif action.task == TASK_GETROUND:
+            self.in_shop = True
             out.append(Update(JOB_ROUNDINFO, action))
             # The post-combat player snapshot follows the shop phase start. In ranked the turn timer (ENDCOMBAT)
             # fires before it, but against bots it fires after, so re-arm player updates here too.

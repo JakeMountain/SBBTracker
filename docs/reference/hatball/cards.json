@@ -1,0 +1,3872 @@
+[
+ {
+  "name": "Big Pig",
+  "kind": "Character",
+  "image": "Big Pig.png",
+  "level": 1,
+  "attack": 3,
+  "health": 3,
+  "upAttack": 6,
+  "upHealth": 6,
+  "alignment": "Evil",
+  "tribes": [
+   "Animal"
+  ],
+  "special": true,
+  "obtained": "Summoned by Three Big Pigs",
+  "upImage": "Big Pig upgraded.png"
+ },
+ {
+  "name": "Cat",
+  "kind": "Character",
+  "image": "Cat.png",
+  "level": 1,
+  "attack": 1,
+  "health": 1,
+  "upAttack": 2,
+  "upHealth": 2,
+  "alignment": "Evil",
+  "tribes": [
+   "Animal"
+  ],
+  "special": true,
+  "obtained": "Summoned by Black Cat",
+  "upImage": "Cat upgraded.png"
+ },
+ {
+  "name": "Mama Bear",
+  "kind": "Character",
+  "image": "Mama Bear.png",
+  "level": 1,
+  "attack": 6,
+  "health": 6,
+  "upAttack": 12,
+  "upHealth": 12,
+  "alignment": "Good",
+  "tribes": [
+   "Animal"
+  ],
+  "special": true,
+  "obtained": "Summoned by Papa Bear",
+  "upImage": "Mama Bear upgraded.png"
+ },
+ {
+  "name": "Papa Bear",
+  "kind": "Character",
+  "image": "Papa Bear.png",
+  "level": 1,
+  "attack": 4,
+  "health": 4,
+  "upAttack": 8,
+  "upHealth": 8,
+  "alignment": "Good",
+  "tribes": [
+   "Animal"
+  ],
+  "special": true,
+  "obtained": "Summoned by Baby Bear",
+  "text": "Last Breath: Summon a 6/6 Mama Bear.",
+  "upText": "Last Breath: Summon a 12/12 Mama Bear.",
+  "keywords": [
+   "Last Breath"
+  ],
+  "themes": [
+   "Summoner"
+  ],
+  "upImage": "Papa Bear upgraded.png"
+ },
+ {
+  "name": "Pig",
+  "kind": "Character",
+  "image": "Pig.png",
+  "level": 1,
+  "attack": 10,
+  "health": 10,
+  "upAttack": 20,
+  "upHealth": 20,
+  "alignment": "Neutral",
+  "tribes": [
+   "Animal"
+  ],
+  "special": true,
+  "obtained": "Created by the Pigomorph spell",
+  "upImage": "Pig upgraded.png"
+ },
+ {
+  "name": "Sheep",
+  "kind": "Character",
+  "image": "Sheep.png",
+  "level": 1,
+  "attack": 1,
+  "health": 1,
+  "upAttack": 2,
+  "upHealth": 2,
+  "alignment": "Good",
+  "tribes": [
+   "Animal"
+  ],
+  "special": true,
+  "obtained": "Summoned by Princess Peep",
+  "upImage": "Sheep upgraded.png"
+ },
+ {
+  "name": "Statue",
+  "kind": "Character",
+  "image": "Statue.png",
+  "level": 1,
+  "attack": 0,
+  "health": 6,
+  "upAttack": 0,
+  "upHealth": 12,
+  "alignment": "Neutral",
+  "special": true,
+  "obtained": "Created by Medusa",
+  "upImage": "Statue upgraded.png"
+ },
+ {
+  "name": "Tweedle Dum",
+  "kind": "Character",
+  "image": "Tweedle Dum.png",
+  "level": 1,
+  "attack": 0,
+  "health": 0,
+  "upAttack": 0,
+  "upHealth": 0,
+  "alignment": "Neutral",
+  "tribes": [
+   "Dwarf"
+  ],
+  "special": true,
+  "obtained": "Summoned by Tweedle Dee",
+  "upImage": "Tweedle Dum upgraded.png"
+ },
+ {
+  "name": "B-a-a-d Billy Gruff",
+  "kind": "Character",
+  "image": "B-a-a-d Billy Gruff.png",
+  "level": 2,
+  "attack": 2,
+  "health": 3,
+  "upAttack": 4,
+  "upHealth": 6,
+  "alignment": "Evil",
+  "tribes": [
+   "Animal"
+  ],
+  "upImage": "B-a-a-d Billy Gruff upgraded.png"
+ },
+ {
+  "name": "Baby Dragon",
+  "kind": "Character",
+  "image": "Baby Dragon.png",
+  "level": 2,
+  "attack": 3,
+  "health": 2,
+  "upAttack": 6,
+  "upHealth": 4,
+  "alignment": "Neutral",
+  "tribes": [
+   "Dragon"
+  ],
+  "text": "Flying",
+  "keywords": [
+   "Flying"
+  ],
+  "upImage": "Baby Dragon upgraded.png"
+ },
+ {
+  "name": "Baby Puff Puff",
+  "kind": "Character",
+  "image": "Baby Puff Puff.png",
+  "level": 2,
+  "attack": 1,
+  "health": 1,
+  "upAttack": 2,
+  "upHealth": 2,
+  "alignment": "Good",
+  "tribes": [
+   "Puff Puff"
+  ],
+  "special": true,
+  "obtained": "Starting character for the hero Puffy",
+  "text": "Puff Puffs don't triple. Last Breath: Give all your Puff Puffs everywhere +1/+1 permanently.",
+  "upText": "Last Breath: Give all your Puff Puffs everywhere +2/+2 permanently.",
+  "keywords": [
+   "Last Breath"
+  ],
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Puff Puff"
+  ],
+  "upImage": "Baby Puff Puff upgraded.png"
+ },
+ {
+  "name": "Baby Root",
+  "kind": "Character",
+  "image": "Baby Root.png",
+  "level": 2,
+  "attack": 0,
+  "health": 3,
+  "upAttack": 0,
+  "upHealth": 6,
+  "alignment": "Good",
+  "tribes": [
+   "Treant"
+  ],
+  "text": "Support: +3 Health",
+  "upText": "Support: +6 Health",
+  "keywords": [
+   "Support"
+  ],
+  "upImage": "Baby Root upgraded.png"
+ },
+ {
+  "name": "Black Cat",
+  "kind": "Character",
+  "image": "Black Cat.png",
+  "level": 2,
+  "attack": 1,
+  "health": 1,
+  "upAttack": 2,
+  "upHealth": 2,
+  "alignment": "Evil",
+  "tribes": [
+   "Animal"
+  ],
+  "text": "Last Breath: Summon a 1/1 Cat.",
+  "upText": "Last Breath: Summon a 2/2 Cat.",
+  "keywords": [
+   "Last Breath"
+  ],
+  "themes": [
+   "Summoner"
+  ],
+  "upImage": "Black Cat upgraded.png"
+ },
+ {
+  "name": "Blind Mouse",
+  "kind": "Character",
+  "image": "Blind Mouse.png",
+  "level": 2,
+  "attack": 2,
+  "health": 2,
+  "upAttack": 4,
+  "upHealth": 4,
+  "alignment": "Neutral",
+  "tribes": [
+   "Animal"
+  ],
+  "text": "Find 3 Blind Mice to get a level 4 treasure instead of level 2.",
+  "upText": "(No text)",
+  "upImage": "Blind Mouse upgraded.png"
+ },
+ {
+  "name": "Bossy",
+  "kind": "Character",
+  "image": "Bossy.png",
+  "level": 2,
+  "attack": 2,
+  "health": 2,
+  "upAttack": 4,
+  "upHealth": 4,
+  "alignment": "Neutral",
+  "tribes": [
+   "Dwarf"
+  ],
+  "text": "Your other Dwarves have +1/+1.",
+  "upText": "Your other Dwarves have +2/+2.",
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Dwarf"
+  ],
+  "upImage": "Bossy upgraded.png"
+ },
+ {
+  "name": "Cinder-Ella",
+  "kind": "Character",
+  "image": "Cinder-Ella.png",
+  "level": 2,
+  "attack": 2,
+  "health": 2,
+  "upAttack": 4,
+  "upHealth": 4,
+  "alignment": "Neutral",
+  "tribes": [
+   "Royal",
+   "Mage"
+  ],
+  "text": "Quest: Cast 4 spells.",
+  "keywords": [
+   "Quest"
+  ],
+  "themes": [
+   "Spell synergy"
+  ],
+  "upImage": "Cinder-Ella upgraded.png"
+ },
+ {
+  "name": "Crafty",
+  "kind": "Character",
+  "image": "Crafty.png",
+  "level": 2,
+  "attack": 2,
+  "health": 2,
+  "upAttack": 4,
+  "upHealth": 4,
+  "alignment": "Neutral",
+  "tribes": [
+   "Dwarf"
+  ],
+  "text": "+2/+2 for each Treasure you have.",
+  "upText": "+4/+4 for each Treasure you have.",
+  "upImage": "Crafty upgraded.png"
+ },
+ {
+  "name": "Frog Prince",
+  "kind": "Character",
+  "image": "Frog Prince.png",
+  "level": 2,
+  "attack": 5,
+  "health": 5,
+  "upAttack": 10,
+  "upHealth": 10,
+  "alignment": "Good",
+  "tribes": [
+   "Animal",
+   "Royal"
+  ],
+  "special": true,
+  "obtained": "Lonely Prince transforms into him",
+  "upImage": "Frog Prince upgraded.png"
+ },
+ {
+  "name": "Golden Chicken",
+  "kind": "Character",
+  "image": "Golden Chicken.png",
+  "level": 2,
+  "attack": 2,
+  "health": 2,
+  "upAttack": 4,
+  "upHealth": 4,
+  "alignment": "Neutral",
+  "tribes": [
+   "Animal"
+  ],
+  "text": "I sell for 2 Gold.",
+  "upText": "I sell for 4 Gold.",
+  "upImage": "Golden Chicken upgraded.png"
+ },
+ {
+  "name": "Happy Little Tree",
+  "kind": "Character",
+  "image": "Happy Little Tree.png",
+  "level": 2,
+  "attack": 1,
+  "health": 1,
+  "upAttack": 2,
+  "upHealth": 2,
+  "alignment": "Good",
+  "tribes": [
+   "Treant"
+  ],
+  "text": "I gain +2 Health permanently each round.",
+  "upText": "I gain +4 Health permanently each round.",
+  "upImage": "Happy Little Tree upgraded.png"
+ },
+ {
+  "name": "Humpty Dumpty",
+  "kind": "Character",
+  "image": "Humpty Dumpty.png",
+  "level": 2,
+  "attack": 7,
+  "health": 7,
+  "upAttack": 14,
+  "upHealth": 14,
+  "alignment": "Good",
+  "tribes": [
+   "Egg"
+  ],
+  "text": "When I die, I can't be put back together again.",
+  "upImage": "Humpty Dumpty upgraded.png"
+ },
+ {
+  "name": "Kitty Cutpurse",
+  "kind": "Character",
+  "image": "Kitty Cutpurse.png",
+  "level": 2,
+  "attack": 1,
+  "health": 1,
+  "upAttack": 2,
+  "upHealth": 2,
+  "alignment": "Evil",
+  "tribes": [
+   "Animal"
+  ],
+  "text": "Slay: +1 Gold",
+  "upText": "Slay: +2 Gold",
+  "keywords": [
+   "Slay"
+  ],
+  "upImage": "Kitty Cutpurse upgraded.png"
+ },
+ {
+  "name": "Labyrinth Minotaur",
+  "kind": "Character",
+  "image": "Labyrinth Minotaur.png",
+  "level": 2,
+  "attack": 5,
+  "health": 1,
+  "upAttack": 10,
+  "upHealth": 2,
+  "alignment": "Evil",
+  "tribes": [
+   "Monster"
+  ],
+  "text": "Your other Evil characters have +1 Attack.",
+  "upText": "Your other Evil characters have +2 Attack.",
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Evil"
+  ],
+  "upImage": "Labyrinth Minotaur upgraded.png"
+ },
+ {
+  "name": "Lonely Prince",
+  "kind": "Character",
+  "image": "Lonely Prince.png",
+  "level": 2,
+  "attack": 1,
+  "health": 1,
+  "upAttack": 2,
+  "upHealth": 2,
+  "alignment": "Good",
+  "tribes": [
+   "Royal"
+  ],
+  "text": "When you buy another Royal, it kisses me and I transform into a 5/5 Frog Prince.",
+  "upText": "When you buy another Royal, it kisses me and I transform into a 10/10 Frog Prince.",
+  "themes": [
+   "Transforms",
+   "Type synergy"
+  ],
+  "synergy": [
+   "Royal"
+  ],
+  "upImage": "Lonely Prince upgraded.png"
+ },
+ {
+  "name": "Mad Mim",
+  "kind": "Character",
+  "image": "Mad Mim.png",
+  "level": 2,
+  "attack": 0,
+  "health": 3,
+  "upAttack": 0,
+  "upHealth": 6,
+  "alignment": "Evil",
+  "tribes": [
+   "Mage"
+  ],
+  "text": "Support: +3 Attack",
+  "upText": "Support: +6 Attack",
+  "keywords": [
+   "Support"
+  ],
+  "upImage": "Mad Mim upgraded.png"
+ },
+ {
+  "name": "Polywoggle",
+  "kind": "Character",
+  "image": "Polywoggle.png",
+  "level": 2,
+  "attack": 1,
+  "health": 1,
+  "upAttack": 2,
+  "upHealth": 2,
+  "alignment": "Neutral",
+  "tribes": [
+   "Animal"
+  ],
+  "text": "Slay: I transform into a character that is one level higher than your hero.",
+  "upText": "Slay: I transform into an Upgraded character that is one level higher than your hero.",
+  "keywords": [
+   "Slay"
+  ],
+  "themes": [
+   "Transforms"
+  ],
+  "upImage": "Polywoggle upgraded.png"
+ },
+ {
+  "name": "Sherwood Sureshot",
+  "kind": "Character",
+  "image": "Sherwood Sureshot.png",
+  "level": 2,
+  "attack": 2,
+  "health": 1,
+  "upAttack": 4,
+  "upHealth": 2,
+  "alignment": "Good",
+  "tribes": [
+   "Royal"
+  ],
+  "text": "Ranged",
+  "keywords": [
+   "Ranged"
+  ],
+  "upImage": "Sherwood Sureshot upgraded.png"
+ },
+ {
+  "name": "Tiny",
+  "kind": "Character",
+  "image": "Tiny.png",
+  "level": 2,
+  "attack": 6,
+  "health": 1,
+  "upAttack": 12,
+  "upHealth": 2,
+  "alignment": "Neutral",
+  "tribes": [
+   "Dwarf"
+  ],
+  "upImage": "Tiny upgraded.png"
+ },
+ {
+  "name": "Wizard's Familiar",
+  "kind": "Character",
+  "image": "Wizards Familiar.png",
+  "level": 2,
+  "attack": 1,
+  "health": 1,
+  "upAttack": 2,
+  "upHealth": 2,
+  "alignment": "Neutral",
+  "tribes": [
+   "Animal",
+   "Mage"
+  ],
+  "text": "When you cast a spell, I gain +1/+1 permanently.",
+  "upText": "When you cast a spell, I gain +2/+2 permanently.",
+  "themes": [
+   "Spell synergy"
+  ],
+  "upImage": "Wizards Familiar upgraded.png"
+ },
+ {
+  "name": "Zebracorn",
+  "kind": "Character",
+  "image": "Zebracorn.png",
+  "level": 2,
+  "attack": 1,
+  "health": 5,
+  "upAttack": 2,
+  "upHealth": 10,
+  "alignment": "Good",
+  "tribes": [
+   "Animal"
+  ],
+  "text": "Your other Good characters have +1 Health.",
+  "upText": "Your other Good characters have +2 Health.",
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Good"
+  ],
+  "upImage": "Zebracorn upgraded.png"
+ },
+ {
+  "name": "Awoken Princess",
+  "kind": "Character",
+  "image": "Awoken Princess.png",
+  "level": 3,
+  "attack": 8,
+  "health": 8,
+  "upAttack": 16,
+  "upHealth": 16,
+  "alignment": "Good",
+  "tribes": [
+   "Royal"
+  ],
+  "special": true,
+  "upImage": "Awoken Princess upgraded.png"
+ },
+ {
+  "name": "Brave Princess",
+  "kind": "Character",
+  "image": "Brave Princess.png",
+  "level": 3,
+  "attack": 5,
+  "health": 3,
+  "upAttack": 10,
+  "upHealth": 6,
+  "alignment": "Good",
+  "tribes": [
+   "Royal"
+  ],
+  "text": "Quest: I Slay 3 enemies.",
+  "keywords": [
+   "Slay",
+   "Quest"
+  ],
+  "upImage": "Brave Princess upgraded.png"
+ },
+ {
+  "name": "Darkwood Creeper",
+  "kind": "Character",
+  "image": "Darkwood Creeper.png",
+  "level": 3,
+  "attack": 0,
+  "health": 3,
+  "upAttack": 0,
+  "upHealth": 6,
+  "alignment": "Evil",
+  "tribes": [
+   "Treant"
+  ],
+  "text": "When one of your characters survives damage, give it +1 Attack permanently.",
+  "upText": "When one of your characters survives damage, give it +2 Attack permanently.",
+  "themes": [
+   "Survives damage"
+  ],
+  "upImage": "Darkwood Creeper upgraded.png"
+ },
+ {
+  "name": "Dubly",
+  "kind": "Character",
+  "image": "Dubly.png",
+  "level": 3,
+  "attack": 2,
+  "health": 2,
+  "upAttack": 4,
+  "upHealth": 4,
+  "alignment": "Neutral",
+  "tribes": [
+   "Dwarf"
+  ],
+  "text": "Double bonuses to my Attack and Health.",
+  "upText": "Becomes Triply when upgraded",
+  "upImage": "Triply upgraded.png"
+ },
+ {
+  "name": "Triply",
+  "kind": "Character",
+  "image": "Triply upgraded.png",
+  "level": 3,
+  "attack": 4,
+  "health": 4,
+  "alignment": "Neutral",
+  "tribes": [
+   "Dwarf"
+  ],
+  "special": true,
+  "obtained": "Made by tripling Dubly",
+  "text": "Triple bonuses to my Attack and Health."
+ },
+ {
+  "name": "Good Witch of the South",
+  "kind": "Character",
+  "image": "Good Witch of the South.png",
+  "level": 3,
+  "attack": 2,
+  "health": 3,
+  "upAttack": 4,
+  "upHealth": 6,
+  "alignment": "Good",
+  "tribes": [
+   "Mage"
+  ],
+  "text": "Good Support: +2/+3",
+  "upText": "Good Support: +4/+6",
+  "keywords": [
+   "Support"
+  ],
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Good"
+  ],
+  "upImage": "Good Witch of the South upgraded.png"
+ },
+ {
+  "name": "Lucky",
+  "kind": "Character",
+  "image": "Lucky.png",
+  "level": 3,
+  "attack": 3,
+  "health": 2,
+  "upAttack": 6,
+  "upHealth": 4,
+  "alignment": "Neutral",
+  "tribes": [
+   "Dwarf"
+  ],
+  "text": "Last Breath: Reduce the cost of a random character in your next shop by 2.",
+  "upText": "Last Breath: Reduce the cost of a random character in your next shop by 4.",
+  "keywords": [
+   "Last Breath"
+  ],
+  "upImage": "Lucky upgraded.png"
+ },
+ {
+  "name": "Ogre Princess",
+  "kind": "Character",
+  "image": "Ogre Princess.png",
+  "level": 3,
+  "attack": 4,
+  "health": 2,
+  "upAttack": 8,
+  "upHealth": 4,
+  "alignment": "Good",
+  "tribes": [
+   "Royal",
+   "Monster"
+  ],
+  "text": "Slay: Add a random character to your hand.",
+  "upText": "Slay: Add a random character of your level to your hand.",
+  "keywords": [
+   "Slay"
+  ],
+  "upImage": "Ogre Princess upgraded.png"
+ },
+ {
+  "name": "Princess Peep",
+  "kind": "Character",
+  "image": "Princess Peep.png",
+  "level": 3,
+  "attack": 1,
+  "health": 1,
+  "upAttack": 2,
+  "upHealth": 2,
+  "alignment": "Good",
+  "tribes": [
+   "Royal"
+  ],
+  "text": "Last Breath: Summon three 1/1 Sheep.",
+  "upText": "Last Breath: Summon three 2/2 Sheep.",
+  "keywords": [
+   "Last Breath"
+  ],
+  "themes": [
+   "Summoner"
+  ],
+  "upImage": "Princess Peep upgraded.png"
+ },
+ {
+  "name": "Princess Wight",
+  "kind": "Character",
+  "image": "Princess Wight.png",
+  "level": 3,
+  "attack": 3,
+  "health": 5,
+  "upAttack": 6,
+  "upHealth": 10,
+  "alignment": "Evil",
+  "tribes": [
+   "Royal"
+  ],
+  "text": "Dwarves in your shop have +1/+1. Quest: Buy 7 Dwarves.",
+  "upText": "Dwarves in your shop have +2/+2. Quest: Buy 7 Dwarves.",
+  "keywords": [
+   "Quest"
+  ],
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Dwarf"
+  ],
+  "upImage": "Princess Wight upgraded.png"
+ },
+ {
+  "name": "Prized Pig",
+  "kind": "Character",
+  "image": "Prized Pig.png",
+  "level": 3,
+  "attack": 3,
+  "health": 6,
+  "upAttack": 6,
+  "upHealth": 12,
+  "alignment": "Neutral",
+  "tribes": [
+   "Animal"
+  ],
+  "text": "When I survive a brawl, +2 Gold. Last Breath: Give your opponent +1 Gold.",
+  "upText": "When I survive a brawl, +4 Gold. Last Breath: Give your opponent +2 Gold.",
+  "keywords": [
+   "Last Breath"
+  ],
+  "upImage": "Prized Pig upgraded.png"
+ },
+ {
+  "name": "Queen of Hearts",
+  "kind": "Character",
+  "image": "Queen of Hearts.png",
+  "level": 3,
+  "attack": 1,
+  "health": 1,
+  "upAttack": 2,
+  "upHealth": 2,
+  "alignment": "Evil",
+  "tribes": [
+   "Royal"
+  ],
+  "text": "When one of your Evil characters dies, I gain +2/+2 this brawl.",
+  "upText": "When one of your Evil characters dies, I gain +4/+4 this brawl.",
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Evil"
+  ],
+  "upImage": "Queen of Hearts upgraded.png"
+ },
+ {
+  "name": "Romeo",
+  "kind": "Character",
+  "image": "Romeo.png",
+  "level": 3,
+  "attack": 5,
+  "health": 3,
+  "upAttack": 10,
+  "upHealth": 6,
+  "alignment": "Good",
+  "tribes": [
+   "Royal"
+  ],
+  "text": "Last Breath: If Juliet is dead, summon her and give her +7/+7 this brawl.",
+  "upText": "Last Breath: If Juliet is dead, summon her and give her +14/+14 this brawl.",
+  "keywords": [
+   "Last Breath"
+  ],
+  "themes": [
+   "Summoner"
+  ],
+  "upImage": "Romeo upgraded.png"
+ },
+ {
+  "name": "Shadow Assassin",
+  "kind": "Character",
+  "image": "Shadow Assassin.png",
+  "level": 3,
+  "attack": 2,
+  "health": 4,
+  "upAttack": 4,
+  "upHealth": 8,
+  "alignment": "Evil",
+  "tribes": [
+   "Monster"
+  ],
+  "text": "Ranged. When one of your characters triggers a Slay ability, I gain +1 Attack permanently.",
+  "upText": "Ranged. When one of your characters triggers a Slay ability, I gain +2 Attack permanently.",
+  "keywords": [
+   "Ranged"
+  ],
+  "themes": [
+   "Slay synergy"
+  ],
+  "upImage": "Shadow Assassin upgraded.png"
+ },
+ {
+  "name": "Sleeping Princess",
+  "kind": "Character",
+  "image": "Sleeping Princess.png",
+  "level": 3,
+  "attack": 0,
+  "health": 8,
+  "upAttack": 0,
+  "upHealth": 16,
+  "alignment": "Good",
+  "tribes": [
+   "Royal"
+  ],
+  "text": "I wake up when you cast a spell directly on me. (8/8)",
+  "upText": "I wake up when you cast a spell directly on me. (+16 Attack)",
+  "themes": [
+   "Spell synergy",
+   "Transforms"
+  ],
+  "upImage": "Sleeping Princess upgraded.png"
+ },
+ {
+  "name": "Spell Weaver",
+  "kind": "Character",
+  "image": "Spell Weaver.png",
+  "level": 3,
+  "attack": 1,
+  "health": 3,
+  "upAttack": 2,
+  "upHealth": 6,
+  "alignment": "Evil",
+  "tribes": [
+   "Mage"
+  ],
+  "text": "Ranged. When you cast a spell, I gain +1 Attack permanently.",
+  "upText": "Ranged. When you cast a spell, I gain +2 Attack permanently.",
+  "keywords": [
+   "Ranged"
+  ],
+  "themes": [
+   "Spell synergy"
+  ],
+  "upImage": "Spell Weaver upgraded.png"
+ },
+ {
+  "name": "The White Stag",
+  "kind": "Character",
+  "image": "The White Stag.png",
+  "level": 3,
+  "attack": 3,
+  "health": 3,
+  "upAttack": 6,
+  "upHealth": 6,
+  "alignment": "Good",
+  "tribes": [
+   "Animal"
+  ],
+  "text": "When I attack, give the characters behind me +3/+3 this brawl.",
+  "upText": "When I attack, give the characters behind me +6/+6 this brawl.",
+  "upImage": "The White Stag upgraded.png"
+ },
+ {
+  "name": "Trojan Donkey",
+  "kind": "Character",
+  "image": "Trojan Donkey.png",
+  "level": 3,
+  "attack": 2,
+  "health": 6,
+  "upAttack": 4,
+  "upHealth": 12,
+  "alignment": "Good",
+  "tribes": [
+   "Animal"
+  ],
+  "text": "When I survive damage, summon a random character.",
+  "upText": "When I survive damage, summon a random character of your level.",
+  "themes": [
+   "Summoner",
+   "Survives damage"
+  ],
+  "upImage": "Trojan Donkey upgraded.png"
+ },
+ {
+  "name": "Vain-Pire",
+  "kind": "Character",
+  "image": "Vain-Pire.png",
+  "level": 3,
+  "attack": 4,
+  "health": 4,
+  "upAttack": 8,
+  "upHealth": 8,
+  "alignment": "Evil",
+  "tribes": [
+   "Monster"
+  ],
+  "text": "Slay: +1/+1 permanently.",
+  "upText": "Slay: +2/+2 permanently.",
+  "keywords": [
+   "Slay"
+  ],
+  "upImage": "Vain-Pire upgraded.png"
+ },
+ {
+  "name": "Water Wraith",
+  "kind": "Character",
+  "image": "Water Wraith.png",
+  "level": 3,
+  "attack": 3,
+  "health": 3,
+  "upAttack": 6,
+  "upHealth": 6,
+  "alignment": "Evil",
+  "tribes": [
+   "Monster"
+  ],
+  "text": "When a character next to me dies, I gain +1/+1 permanently.",
+  "upText": "When a character next to me dies, I gain +2/+2 permanently.",
+  "upImage": "Water Wraith upgraded.png"
+ },
+ {
+  "name": "Wicked Witch of the East",
+  "kind": "Character",
+  "image": "Wicked Witch of the East.png",
+  "level": 3,
+  "attack": 3,
+  "health": 2,
+  "upAttack": 6,
+  "upHealth": 4,
+  "alignment": "Evil",
+  "tribes": [
+   "Mage"
+  ],
+  "text": "Evil Support: +3/+2",
+  "upText": "Evil Support: +6/+4",
+  "keywords": [
+   "Support"
+  ],
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Evil"
+  ],
+  "upImage": "Wicked Witch of the East upgraded.png"
+ },
+ {
+  "name": "Wretched Mummy",
+  "kind": "Character",
+  "image": "Wretched Mummy.png",
+  "level": 3,
+  "attack": 3,
+  "health": 1,
+  "upAttack": 6,
+  "upHealth": 2,
+  "alignment": "Evil",
+  "tribes": [
+   "Monster"
+  ],
+  "text": "Last Breath: Deal damage equal to my Attack to a random enemy.",
+  "upText": "Last Breath: Deal damage equal to double my Attack to a random enemy.",
+  "keywords": [
+   "Last Breath"
+  ],
+  "upImage": "Wretched Mummy upgraded.png"
+ },
+ {
+  "name": "Amy",
+  "kind": "Character",
+  "image": "Amy.png",
+  "level": 4,
+  "attack": 6,
+  "health": 6,
+  "upAttack": 12,
+  "upHealth": 12,
+  "alignment": "Neutral",
+  "tribes": [
+   "Dwarf"
+  ],
+  "text": "Ranged",
+  "keywords": [
+   "Ranged"
+  ],
+  "upImage": "Amy upgraded.png"
+ },
+ {
+  "name": "Bearded Vulture",
+  "kind": "Character",
+  "image": "Bearded Vulture.png",
+  "level": 4,
+  "attack": 3,
+  "health": 3,
+  "upAttack": 6,
+  "upHealth": 6,
+  "alignment": "Evil",
+  "tribes": [
+   "Animal"
+  ],
+  "text": "When one of your Animals dies, I gain +3/+3 this brawl.",
+  "upText": "When one of your Animals dies, I gain +6/+6 this brawl.",
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Animal"
+  ],
+  "upImage": "Bearded Vulture upgraded.png"
+ },
+ {
+  "name": "Copycat",
+  "kind": "Character",
+  "image": "Copycat.png",
+  "level": 4,
+  "attack": 2,
+  "health": 10,
+  "upAttack": 4,
+  "upHealth": 20,
+  "alignment": "Neutral",
+  "tribes": [
+   "Animal"
+  ],
+  "text": "After I attack, trigger the Last Breath abilities of the characters behind me.",
+  "upText": "After I attack, trigger the Last Breath abilities of the characters behind me twice.",
+  "upImage": "Copycat upgraded.png"
+ },
+ {
+  "name": "Court Wizard",
+  "kind": "Character",
+  "image": "Court Wizard.png",
+  "level": 4,
+  "attack": 4,
+  "health": 2,
+  "upAttack": 8,
+  "upHealth": 4,
+  "alignment": "Good",
+  "tribes": [
+   "Mage"
+  ],
+  "text": "Ranged. When one of your Royals is attacked and killed, I make a bonus attack.",
+  "keywords": [
+   "Ranged"
+  ],
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Royal"
+  ],
+  "upImage": "Court Wizard upgraded.png"
+ },
+ {
+  "name": "Fairy Godmother",
+  "kind": "Character",
+  "image": "Fairy Godmother.png",
+  "level": 4,
+  "attack": 4,
+  "health": 4,
+  "upAttack": 8,
+  "upHealth": 8,
+  "alignment": "Good",
+  "tribes": [
+   "Fairy",
+   "Mage"
+  ],
+  "text": "Your other Good characters have +2/+2.",
+  "upText": "Your other Good characters have +4/+4.",
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Good"
+  ],
+  "upImage": "Fairy Godmother upgraded.png"
+ },
+ {
+  "name": "Fanny",
+  "kind": "Character",
+  "image": "Fanny.png",
+  "level": 4,
+  "attack": 4,
+  "health": 4,
+  "upAttack": 8,
+  "upHealth": 8,
+  "alignment": "Neutral",
+  "tribes": [
+   "Dwarf"
+  ],
+  "text": "Dwarf Support: +4/+4",
+  "upText": "Dwarf Support: +8/+8",
+  "keywords": [
+   "Support"
+  ],
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Dwarf"
+  ],
+  "upImage": "Fanny upgraded.png"
+ },
+ {
+  "name": "Feasting Dragon",
+  "kind": "Character",
+  "image": "Feasting Dragon.png",
+  "level": 4,
+  "attack": 6,
+  "health": 8,
+  "upAttack": 12,
+  "upHealth": 16,
+  "alignment": "Neutral",
+  "tribes": [
+   "Dragon"
+  ],
+  "text": "Slay: For the rest of the game, characters in your shop have +1/+1.",
+  "upText": "Slay: For the rest of the game, characters in your shop have +2/+2.",
+  "keywords": [
+   "Slay"
+  ],
+  "upImage": "Feasting Dragon upgraded.png"
+ },
+ {
+  "name": "Friendly Spirit",
+  "kind": "Character",
+  "image": "Friendly Spirit.png",
+  "level": 4,
+  "attack": 3,
+  "health": 4,
+  "upAttack": 6,
+  "upHealth": 8,
+  "alignment": "Good",
+  "tribes": [
+   "Monster"
+  ],
+  "text": "Last Breath: Give my Attack and Health to one of your other characters this brawl.",
+  "upText": "Last Breath: Give double my Attack and Health to one of your other characters this brawl.",
+  "keywords": [
+   "Last Breath"
+  ],
+  "upImage": "Friendly Spirit upgraded.png"
+ },
+ {
+  "name": "Gingerbread Knight",
+  "kind": "Character",
+  "image": "Gingerbread Knight.png",
+  "level": 4,
+  "attack": 7,
+  "health": 7,
+  "upAttack": 14,
+  "upHealth": 14,
+  "alignment": "Good",
+  "tribes": [
+   "Royal"
+  ],
+  "text": "+7/+7 if you have 20 or less health.",
+  "upText": "+14/+14 if you have 20 or less health.",
+  "upImage": "Gingerbread Knight upgraded.png"
+ },
+ {
+  "name": "Greedy",
+  "kind": "Character",
+  "image": "Greedy.png",
+  "level": 4,
+  "attack": 5,
+  "health": 9,
+  "upAttack": 10,
+  "upHealth": 18,
+  "alignment": "Neutral",
+  "tribes": [
+   "Dwarf"
+  ],
+  "text": "When I survive damage, +1 Gold.",
+  "upText": "When I survive damage, +2 Gold.",
+  "themes": [
+   "Survives damage"
+  ],
+  "upImage": "Greedy upgraded.png"
+ },
+ {
+  "name": "Heartwood Guardian",
+  "kind": "Character",
+  "image": "Heartwood Guardian.png",
+  "level": 4,
+  "attack": 5,
+  "health": 7,
+  "upAttack": 10,
+  "upHealth": 14,
+  "alignment": "Good",
+  "tribes": [
+   "Treant"
+  ],
+  "text": "Treant Support: At the start of each brawl, +2/+2 permanently.",
+  "upText": "Treant Support: At the start of each brawl, +4/+4 permanently.",
+  "keywords": [
+   "Support"
+  ],
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Treant"
+  ],
+  "upImage": "Heartwood Guardian upgraded.png"
+ },
+ {
+  "name": "Hungry Hungry Hippocampus",
+  "kind": "Character",
+  "image": "Hungry Hungry Hippocampus.png",
+  "level": 4,
+  "attack": 10,
+  "health": 1,
+  "upAttack": 20,
+  "upHealth": 2,
+  "alignment": "Good",
+  "tribes": [
+   "Animal"
+  ],
+  "text": "When you buy or summon an Animal, I gain +2 Health permanently.",
+  "upText": "When you buy or summon an Animal, I gain +4 Health permanently.",
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Animal"
+  ],
+  "upImage": "Hungry Hungry Hippocampus upgraded.png"
+ },
+ {
+  "name": "Juliet",
+  "kind": "Character",
+  "image": "Juliet.png",
+  "level": 4,
+  "attack": 7,
+  "health": 7,
+  "upAttack": 14,
+  "upHealth": 14,
+  "alignment": "Good",
+  "tribes": [
+   "Royal"
+  ],
+  "upImage": "Juliet upgraded.png"
+ },
+ {
+  "name": "King Arthur",
+  "kind": "Character",
+  "image": "King Arthur.png",
+  "level": 4,
+  "attack": 5,
+  "health": 5,
+  "upAttack": 10,
+  "upHealth": 10,
+  "alignment": "Good",
+  "tribes": [
+   "Royal"
+  ],
+  "text": "At the start of each brawl, give your Upgraded Royals +2/+2 permanently.",
+  "upText": "At the start of each brawl, give your Upgraded Royals +4/+4 permanently.",
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Royal"
+  ],
+  "upImage": "King Arthur upgraded.png"
+ },
+ {
+  "name": "Lady of the Lake",
+  "kind": "Character",
+  "image": "Lady of the Lake.png",
+  "level": 4,
+  "attack": 2,
+  "health": 2,
+  "upAttack": 4,
+  "upHealth": 4,
+  "alignment": "Good",
+  "tribes": [
+   "Mage"
+  ],
+  "text": "Ranged. Support: +4 Health",
+  "upText": "Ranged. Support: +8 Health",
+  "keywords": [
+   "Support",
+   "Ranged"
+  ],
+  "upImage": "Lady of the Lake upgraded.png"
+ },
+ {
+  "name": "Lightning Dragon",
+  "kind": "Character",
+  "image": "Lightning Dragon.png",
+  "level": 4,
+  "attack": 10,
+  "health": 1,
+  "upAttack": 20,
+  "upHealth": 2,
+  "alignment": "Neutral",
+  "tribes": [
+   "Dragon"
+  ],
+  "text": "Flying. At the start of each brawl, I make a bonus attack.",
+  "keywords": [
+   "Flying"
+  ],
+  "upImage": "Lightning Dragon upgraded.png"
+ },
+ {
+  "name": "Medusa",
+  "kind": "Character",
+  "image": "Medusa.png",
+  "level": 4,
+  "attack": 3,
+  "health": 3,
+  "upAttack": 6,
+  "upHealth": 6,
+  "alignment": "Evil",
+  "tribes": [
+   "Monster"
+  ],
+  "text": "When I attack a character, first transform it into a 0/6 Statue.",
+  "upText": "When I attack a character, first transform it into a 0/3 Statue.",
+  "themes": [
+   "Transforms"
+  ],
+  "upImage": "Medusa upgraded.png"
+ },
+ {
+  "name": "Monster Book",
+  "kind": "Character",
+  "image": "Monster Book.png",
+  "level": 4,
+  "attack": 7,
+  "health": 3,
+  "upAttack": 14,
+  "upHealth": 6,
+  "alignment": "Evil",
+  "tribes": [
+   "Monster"
+  ],
+  "text": "Last Breath: Cast a random spell.",
+  "upText": "Last Breath: Cast two random spells.",
+  "keywords": [
+   "Last Breath"
+  ],
+  "themes": [
+   "Spell synergy"
+  ],
+  "upImage": "Monster Book upgraded.png"
+ },
+ {
+  "name": "Puff Puff",
+  "kind": "Character",
+  "image": "Puff Puff.png",
+  "level": 4,
+  "attack": 7,
+  "health": 7,
+  "upAttack": 14,
+  "upHealth": 14,
+  "alignment": "Good",
+  "tribes": [
+   "Puff Puff"
+  ],
+  "text": "Puff Puffs don't triple. Last Breath: Give all your Puff Puffs everywhere +1/+1 permanently.",
+  "upText": "Last Breath: Give all your Puff Puffs everywhere +2/+2 permanently.",
+  "keywords": [
+   "Last Breath"
+  ],
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Puff Puff"
+  ],
+  "upImage": "Puff Puff upgraded.png"
+ },
+ {
+  "name": "Riverwish Mermaid",
+  "kind": "Character",
+  "image": "Riverwish Mermaid.png",
+  "level": 4,
+  "attack": 4,
+  "health": 8,
+  "upAttack": 8,
+  "upHealth": 16,
+  "alignment": "Good",
+  "tribes": [
+   "Royal"
+  ],
+  "text": "Support: Give characters in front of me \"Slay: +1/+1 permanently.\"",
+  "upText": "Support: Give characters in front of me \"Slay: +2/+2 permanently.\"",
+  "keywords": [
+   "Support"
+  ],
+  "themes": [
+   "Slay synergy"
+  ],
+  "upImage": "Riverwish Mermaid upgraded.png"
+ },
+ {
+  "name": "Soltak Ancient",
+  "kind": "Character",
+  "image": "Soltak Ancient.png",
+  "level": 4,
+  "attack": 0,
+  "health": 20,
+  "upAttack": 0,
+  "upHealth": 40,
+  "alignment": "Good",
+  "tribes": [
+   "Treant"
+  ],
+  "text": "Prevent all damage to characters behind me, except for when they are attacking.",
+  "upImage": "Soltak Ancient upgraded.png"
+ },
+ {
+  "name": "Sporko",
+  "kind": "Character",
+  "image": "Sporko.png",
+  "level": 4,
+  "attack": 2,
+  "health": 2,
+  "upAttack": 4,
+  "upHealth": 4,
+  "alignment": "Evil",
+  "tribes": [
+   "Mage"
+  ],
+  "text": "Ranged. Support: +4 Attack",
+  "upText": "Ranged. Support: +8 Attack",
+  "keywords": [
+   "Support",
+   "Ranged"
+  ],
+  "upImage": "Sporko upgraded.png"
+ },
+ {
+  "name": "The Chupacabra",
+  "kind": "Character",
+  "image": "The Chupacabra.png",
+  "level": 4,
+  "attack": 8,
+  "health": 6,
+  "upAttack": 16,
+  "upHealth": 12,
+  "alignment": "Evil",
+  "tribes": [
+   "Monster"
+  ],
+  "text": "Slay: Give all your Monsters everywhere +1 Attack permanently.",
+  "upText": "Slay: Give all your Monsters everywhere +2 Attack permanently.",
+  "keywords": [
+   "Slay"
+  ],
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Monster"
+  ],
+  "upImage": "The Chupacabra upgraded.png"
+ },
+ {
+  "name": "The Nutcracker",
+  "kind": "Character",
+  "image": "The Nutcracker.png",
+  "level": 4,
+  "attack": 4,
+  "health": 10,
+  "upAttack": 8,
+  "upHealth": 20,
+  "alignment": "Good",
+  "tribes": [
+   "Royal",
+   "Treant"
+  ],
+  "text": "Quest: I survive damage 4 times.",
+  "keywords": [
+   "Quest"
+  ],
+  "themes": [
+   "Survives damage"
+  ],
+  "upImage": "The Nutcracker upgraded.png"
+ },
+ {
+  "name": "Time Flies",
+  "kind": "Character",
+  "image": "Time Flies.png",
+  "level": 4,
+  "attack": 2,
+  "health": 2,
+  "upAttack": 4,
+  "upHealth": 4,
+  "alignment": "Neutral",
+  "tribes": [
+   "Animal"
+  ],
+  "text": "When one of your characters dies, summon me from your hand.",
+  "themes": [
+   "Summoner"
+  ],
+  "upImage": "Time Flies upgraded.png"
+ },
+ {
+  "name": "Angry",
+  "kind": "Character",
+  "image": "Angry.png",
+  "level": 5,
+  "attack": 10,
+  "health": 15,
+  "upAttack": 20,
+  "upHealth": 30,
+  "alignment": "Neutral",
+  "tribes": [
+   "Dwarf"
+  ],
+  "text": "When I survive damage, give all your Dwarves +2/+2 this brawl.",
+  "upText": "When I survive damage, give all your Dwarves +4/+4 this brawl.",
+  "themes": [
+   "Survives damage",
+   "Type synergy"
+  ],
+  "synergy": [
+   "Dwarf"
+  ],
+  "upImage": "Angry upgraded.png"
+ },
+ {
+  "name": "Aon",
+  "kind": "Character",
+  "image": "Aon.png",
+  "level": 5,
+  "attack": 6,
+  "health": 12,
+  "upAttack": 12,
+  "upHealth": 24,
+  "alignment": "Evil",
+  "tribes": [
+   "Mage"
+  ],
+  "text": "When you cast a spell, give your Mages +1 Attack permanently. Slay: Your spells cost 1 less next round.",
+  "upText": "When you cast a spell, give your Mages +2 Attack permanently. Slay: Your spells cost 2 less next round.",
+  "keywords": [
+   "Slay"
+  ],
+  "themes": [
+   "Spell synergy",
+   "Type synergy"
+  ],
+  "synergy": [
+   "Mage"
+  ],
+  "upImage": "Aon upgraded.png"
+ },
+ {
+  "name": "Baba Yaga",
+  "kind": "Character",
+  "image": "Baba Yaga.png",
+  "level": 5,
+  "attack": 3,
+  "health": 6,
+  "upAttack": 6,
+  "upHealth": 12,
+  "alignment": "Evil",
+  "tribes": [
+   "Monster",
+   "Mage"
+  ],
+  "text": "Ranged. Support: +3 Attack and double Slay abilities.",
+  "upText": "Ranged. Support: +6 Attack and triple Slay abilities.",
+  "keywords": [
+   "Support",
+   "Ranged"
+  ],
+  "themes": [
+   "Slay synergy"
+  ],
+  "upImage": "Baba Yaga upgraded.png"
+ },
+ {
+  "name": "Baby Bear",
+  "kind": "Character",
+  "image": "Baby Bear.png",
+  "level": 5,
+  "attack": 2,
+  "health": 2,
+  "upAttack": 4,
+  "upHealth": 4,
+  "alignment": "Good",
+  "tribes": [
+   "Animal"
+  ],
+  "text": "Last Breath: Summon a 4/4 Papa Bear (that summons a 6/6 Mama Bear).",
+  "upText": "Last Breath: Summon a 8/8 Papa Bear (that summons a 12/12 Mama Bear).",
+  "keywords": [
+   "Last Breath"
+  ],
+  "themes": [
+   "Summoner"
+  ],
+  "upImage": "Baby Bear upgraded.png"
+ },
+ {
+  "name": "Cupid",
+  "kind": "Character",
+  "image": "Cupid.png",
+  "level": 5,
+  "attack": 1,
+  "health": 10,
+  "upAttack": 2,
+  "upHealth": 20,
+  "alignment": "Evil",
+  "tribes": [
+   "Fairy"
+  ],
+  "text": "Flying, Ranged. When I attack and damage a character, it attacks a character on its own side.",
+  "keywords": [
+   "Ranged",
+   "Flying"
+  ],
+  "upImage": "Cupid upgraded.png"
+ },
+ {
+  "name": "Lancelot",
+  "kind": "Character",
+  "image": "Lancelot.png",
+  "level": 5,
+  "attack": 9,
+  "health": 9,
+  "upAttack": 18,
+  "upHealth": 18,
+  "alignment": "Good",
+  "tribes": [
+   "Royal"
+  ],
+  "text": "Slay: +2/+2 permanently. Quest: I have at least 25 Attack or Health during a brawl.",
+  "upText": "Slay: +4/+4 permanently. Quest: I have at least 25 Attack or Health during a brawl.",
+  "keywords": [
+   "Slay",
+   "Quest"
+  ],
+  "upImage": "Lancelot upgraded.png"
+ },
+ {
+  "name": "Nian, Sea Terror",
+  "kind": "Character",
+  "image": "Nian Sea Terror.png",
+  "level": 5,
+  "attack": 10,
+  "health": 10,
+  "upAttack": 20,
+  "upHealth": 20,
+  "alignment": "Evil",
+  "tribes": [
+   "Monster"
+  ],
+  "text": "I only need two copies to Upgrade.",
+  "upText": "(No text)",
+  "upImage": "Nian Sea Terror upgraded.png"
+ },
+ {
+  "name": "Robin Wood",
+  "kind": "Character",
+  "image": "Robin Wood.png",
+  "level": 5,
+  "attack": 7,
+  "health": 10,
+  "upAttack": 14,
+  "upHealth": 20,
+  "alignment": "Good",
+  "tribes": [
+   "Treant"
+  ],
+  "text": "Ranged. At the start of each brawl, give the strongest enemy -7 Attack, and your weakest character +7 Attack.",
+  "upText": "Ranged. At the start of each brawl, give the strongest enemy -14 Attack, and your weakest character +14 Attack.",
+  "keywords": [
+   "Ranged"
+  ],
+  "upImage": "Robin Wood upgraded.png"
+ },
+ {
+  "name": "Rotten Appletree",
+  "kind": "Character",
+  "image": "Rotten Appletree.png",
+  "level": 5,
+  "attack": 0,
+  "health": 18,
+  "upAttack": 0,
+  "upHealth": 36,
+  "alignment": "Evil",
+  "tribes": [
+   "Treant"
+  ],
+  "text": "When I'm attacked, first reduce the attacker's Health to 1.",
+  "upImage": "Rotten Appletree upgraded.png"
+ },
+ {
+  "name": "Shoulder Faeries",
+  "kind": "Character",
+  "image": "Shoulder Faeries.png",
+  "level": 5,
+  "attack": 1,
+  "health": 1,
+  "upAttack": 2,
+  "upHealth": 2,
+  "alignment": "Neutral",
+  "tribes": [
+   "Fairy"
+  ],
+  "text": "I have the Attack of your strongest Evil character and the Health of your healthiest Good character.",
+  "upText": "I have double the Attack of your strongest Evil character and double the Health of your healthiest Good character.",
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Good",
+   "Evil"
+  ],
+  "upImage": "Shoulder Faeries upgraded.png"
+ },
+ {
+  "name": "Southern Siren",
+  "kind": "Character",
+  "image": "Southern Siren.png",
+  "level": 5,
+  "attack": 10,
+  "health": 10,
+  "upAttack": 20,
+  "upHealth": 20,
+  "alignment": "Evil",
+  "tribes": [
+   "Monster"
+  ],
+  "text": "Slay: Summon an exact copy of the slain character.",
+  "upText": "Slay: Summon two exact copies of the slain character.",
+  "keywords": [
+   "Slay"
+  ],
+  "themes": [
+   "Summoner"
+  ],
+  "upImage": "Southern Siren upgraded.png"
+ },
+ {
+  "name": "Three Big Pigs",
+  "kind": "Character",
+  "image": "Three Big Pigs.png",
+  "level": 5,
+  "attack": 9,
+  "health": 9,
+  "upAttack": 18,
+  "upHealth": 18,
+  "alignment": "Evil",
+  "tribes": [
+   "Animal"
+  ],
+  "text": "Last Breath: Summon three 3/3 Pigs.",
+  "upText": "Last Breath: Summon three 6/6 Pigs.",
+  "keywords": [
+   "Last Breath"
+  ],
+  "themes": [
+   "Summoner"
+  ],
+  "upImage": "Three Big Pigs upgraded.png"
+ },
+ {
+  "name": "Tweedle Dee",
+  "kind": "Character",
+  "image": "Tweedle Dee.png",
+  "level": 5,
+  "attack": 10,
+  "health": 3,
+  "upAttack": 20,
+  "upHealth": 6,
+  "alignment": "Neutral",
+  "tribes": [
+   "Dwarf"
+  ],
+  "text": "Last Breath: Summon Tweedle Dum with my Attack and Health swapped.",
+  "upText": "Last Breath: Summon Tweedle Dum with double my Attack and Health swapped.",
+  "keywords": [
+   "Last Breath"
+  ],
+  "themes": [
+   "Summoner"
+  ],
+  "upImage": "Tweedle Dee upgraded.png"
+ },
+ {
+  "name": "Wombats in Disguise",
+  "kind": "Character",
+  "image": "Wombats in Disguise.png",
+  "level": 5,
+  "attack": 6,
+  "health": 6,
+  "upAttack": 12,
+  "upHealth": 12,
+  "alignment": "Neutral",
+  "tribes": [
+   "Animal"
+  ],
+  "text": "Last Breath: Summon a random character and give it my Attack and Health.",
+  "upText": "Last Breath: Summon a random Upgraded character and give it double my Attack and Health.",
+  "keywords": [
+   "Last Breath"
+  ],
+  "themes": [
+   "Summoner"
+  ],
+  "upImage": "Wombats in Disguise upgraded.png"
+ },
+ {
+  "name": "Ashwood Elm",
+  "kind": "Character",
+  "image": "Ashwood Elm.png",
+  "level": 6,
+  "attack": 0,
+  "health": 15,
+  "upAttack": 0,
+  "upHealth": 30,
+  "alignment": "Evil",
+  "tribes": [
+   "Treant"
+  ],
+  "text": "At the start of each brawl, give your Treants +Attack equal to my Health this brawl.",
+  "upText": "At the start of each brawl, give your Treants +Attack equal to double my Health this brawl.",
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Treant"
+  ],
+  "upImage": "Ashwood Elm upgraded.png"
+ },
+ {
+  "name": "Bearstein",
+  "kind": "Character",
+  "image": "Bearstine.png",
+  "level": 6,
+  "attack": 7,
+  "health": 10,
+  "upAttack": 14,
+  "upHealth": 20,
+  "alignment": "Good",
+  "tribes": [
+   "Animal",
+   "Mage"
+  ],
+  "text": "Your other Animals have +2/+2. When you summon an Animal during a brawl, double its Attack and Health.",
+  "upText": "Your other Animals have +4/+4. When you summon an Animal during a brawl, triple its Attack and Health.",
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Animal"
+  ],
+  "upImage": "Bearstine upgraded.png"
+ },
+ {
+  "name": "Boom Hilda",
+  "kind": "Character",
+  "image": "Boom Hilda.png",
+  "level": 6,
+  "attack": 10,
+  "health": 5,
+  "upAttack": 20,
+  "upHealth": 10,
+  "alignment": "Evil",
+  "tribes": [
+   "Monster",
+   "Mage"
+  ],
+  "text": "Ranged. Support: +10 Attack",
+  "upText": "Ranged. Support: +20 Attack",
+  "keywords": [
+   "Support",
+   "Ranged"
+  ],
+  "upImage": "Boom Hilda upgraded.png"
+ },
+ {
+  "name": "Burn Beard",
+  "kind": "Character",
+  "image": "Burn Beard.png",
+  "level": 6,
+  "attack": 4,
+  "health": 20,
+  "upAttack": 8,
+  "upHealth": 40,
+  "alignment": "Evil",
+  "tribes": [
+   "Treant"
+  ],
+  "text": "Bonuses to my Attack also add to my Health.",
+  "upText": "Bonuses to my Attack also add double to my Health.",
+  "upImage": "Burn Beard upgraded.png"
+ },
+ {
+  "name": "Captain Croc",
+  "kind": "Character",
+  "image": "Captain Croc.png",
+  "level": 6,
+  "attack": 10,
+  "health": 10,
+  "upAttack": 20,
+  "upHealth": 20,
+  "alignment": "Evil",
+  "tribes": [
+   "Animal"
+  ],
+  "special": true,
+  "obtained": "Created by the Croc Bait spell",
+  "text": "Last Breath: Summon the character I swallowed.",
+  "upText": "Last Breath: Summon all the characters I've swallowed.",
+  "keywords": [
+   "Last Breath"
+  ],
+  "themes": [
+   "Summoner"
+  ],
+  "upImage": "Captain Croc upgraded.png"
+ },
+ {
+  "name": "Doombreath",
+  "kind": "Character",
+  "image": "Doombreath.png",
+  "level": 6,
+  "attack": 10,
+  "health": 6,
+  "upAttack": 20,
+  "upHealth": 12,
+  "alignment": "Evil",
+  "tribes": [
+   "Dragon"
+  ],
+  "text": "I also damage characters behind the character I attack.",
+  "upImage": "Doombreath upgraded.png"
+ },
+ {
+  "name": "Echowood",
+  "kind": "Character",
+  "image": "Echowood.png",
+  "level": 6,
+  "attack": 1,
+  "health": 1,
+  "upAttack": 2,
+  "upHealth": 2,
+  "alignment": "Neutral",
+  "tribes": [
+   "Treant"
+  ],
+  "text": "When another one of your characters gains Attack or Health during a brawl, so do I.",
+  "upText": "When another one of your characters gains Attack or Health during a brawl, I gain twice as much.",
+  "upImage": "Echowood upgraded.png"
+ },
+ {
+  "name": "Empress Pea",
+  "kind": "Character",
+  "image": "Empress Pea.png",
+  "level": 6,
+  "attack": 5,
+  "health": 5,
+  "upAttack": 10,
+  "upHealth": 10,
+  "alignment": "Good",
+  "tribes": [
+   "Royal"
+  ],
+  "text": "I get double bonuses from Supports. Last Breath: Give the characters Supporting me my Attack and Health this brawl.",
+  "upText": "I get triple bonuses from Supports. Last Breath: Give the characters Supporting me double my Attack and Health this brawl.",
+  "keywords": [
+   "Last Breath"
+  ],
+  "upImage": "Empress Pea upgraded.png"
+ },
+ {
+  "name": "Good Boy",
+  "kind": "Character",
+  "image": "Good Boy.png",
+  "level": 6,
+  "attack": 2,
+  "health": 2,
+  "upAttack": 4,
+  "upHealth": 4,
+  "alignment": "Good",
+  "tribes": [
+   "Animal"
+  ],
+  "text": "Last Breath: Give your other Good characters my Attack and Health this brawl.",
+  "upText": "Last Breath: Give your other Good characters double my Attack and Health this brawl.",
+  "keywords": [
+   "Last Breath"
+  ],
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Good"
+  ],
+  "upImage": "Good Boy upgraded.png"
+ },
+ {
+  "name": "Hercules",
+  "kind": "Character",
+  "image": "Hercules.png",
+  "level": 6,
+  "attack": 25,
+  "health": 25,
+  "upAttack": 50,
+  "upHealth": 50,
+  "alignment": "Good",
+  "tribes": [
+   "Royal"
+  ],
+  "text": "Quest: I deal 100 damage.",
+  "keywords": [
+   "Quest"
+  ],
+  "upImage": "Hercules upgraded.png"
+ },
+ {
+  "name": "Jormungand",
+  "kind": "Character",
+  "image": "Jormungand.png",
+  "level": 6,
+  "attack": 20,
+  "health": 20,
+  "upAttack": 40,
+  "upHealth": 40,
+  "alignment": "Neutral",
+  "tribes": [
+   "Monster"
+  ],
+  "text": "When another one of your characters triggers a Slay ability, +20/+20 this brawl. Slay: +20/+20 this brawl.",
+  "upText": "When another one of your characters triggers a Slay ability, +40/+40 this brawl. Slay: +40/+40 this brawl.",
+  "keywords": [
+   "Slay"
+  ],
+  "themes": [
+   "Slay synergy"
+  ],
+  "upImage": "Jormungand upgraded.png"
+ },
+ {
+  "name": "Lordy",
+  "kind": "Character",
+  "image": "Lordy.png",
+  "level": 6,
+  "attack": 7,
+  "health": 7,
+  "upAttack": 14,
+  "upHealth": 14,
+  "alignment": "Neutral",
+  "tribes": [
+   "Dwarf"
+  ],
+  "text": "At the start of each brawl, give your Dwarves +2/+2 this brawl for each Dwarf you have.",
+  "upText": "At the start of each brawl, give your Dwarves +4/+4 this brawl for each Dwarf you have.",
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Dwarf"
+  ],
+  "upImage": "Lordy upgraded.png"
+ },
+ {
+  "name": "Oni Tyrant",
+  "kind": "Character",
+  "image": "Oni Tyrant.png",
+  "level": 6,
+  "attack": 13,
+  "health": 13,
+  "upAttack": 26,
+  "upHealth": 26,
+  "alignment": "Evil",
+  "tribes": [
+   "Monster"
+  ],
+  "text": "When one of your Monsters attacks, give it +13/+13 this brawl.",
+  "upText": "When one of your Monsters attacks, give it +26/+26 this brawl.",
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Monster"
+  ],
+  "upImage": "Oni Tyrant upgraded.png"
+ },
+ {
+  "name": "Scion of the Storm",
+  "kind": "Character",
+  "image": "Scion of the Storm.png",
+  "level": 6,
+  "attack": 2,
+  "health": 2,
+  "upAttack": 4,
+  "upHealth": 4,
+  "alignment": "Neutral",
+  "tribes": [
+   "Mage"
+  ],
+  "text": "+2/+2 for each spell you have cast this game.",
+  "upText": "+4/+4 for each spell you have cast this game.",
+  "themes": [
+   "Spell synergy"
+  ],
+  "upImage": "Scion of the Storm upgraded.png"
+ },
+ {
+  "name": "The Great Pumpkin",
+  "kind": "Character",
+  "image": "The Great Pumpkin.png",
+  "level": 6,
+  "attack": 10,
+  "health": 10,
+  "upAttack": 20,
+  "upHealth": 20,
+  "alignment": "Evil",
+  "tribes": [
+   "Monster"
+  ],
+  "text": "Last Breath: For each of your dead Evil characters, summon a random lower level Evil character.",
+  "upText": "Last Breath: For each of your dead Evil characters, summon a random Upgraded lower level Evil character.",
+  "keywords": [
+   "Last Breath"
+  ],
+  "themes": [
+   "Summoner",
+   "Type synergy"
+  ],
+  "synergy": [
+   "Evil"
+  ],
+  "upImage": "The Great Pumpkin upgraded.png"
+ },
+ {
+  "name": "The Green Knight",
+  "kind": "Character",
+  "image": "The Green Knight.png",
+  "level": 6,
+  "attack": 10,
+  "health": 30,
+  "upAttack": 20,
+  "upHealth": 60,
+  "alignment": "Good",
+  "tribes": [
+   "Treant"
+  ],
+  "text": "Support: +10 Health",
+  "upText": "Support: +20 Health",
+  "keywords": [
+   "Support"
+  ],
+  "upImage": "The Green Knight upgraded.png"
+ },
+ {
+  "name": "Candy Cannon",
+  "kind": "Spell",
+  "image": "Candy Cannon.png",
+  "level": 3,
+  "cost": 0,
+  "text": "Give each character you got this round +1/+1 permanently."
+ },
+ {
+  "name": "Falling Stars",
+  "kind": "Spell",
+  "image": "Falling Stars.png",
+  "level": 3,
+  "cost": 0,
+  "text": "Deal 1 damage to all enemy AND friendly characters.",
+  "themes": [
+   "Disruption"
+  ]
+ },
+ {
+  "name": "Feed the Kraken",
+  "kind": "Spell",
+  "image": "Feed the Kraken.png",
+  "level": 4,
+  "cost": 0,
+  "text": "Devour a character to gain +2 Gold.",
+  "themes": [
+   "Targeted",
+   "Economy"
+  ]
+ },
+ {
+  "name": "Forbidden Fruit",
+  "kind": "Spell",
+  "image": "Forbidden Fruit.png",
+  "level": 2,
+  "cost": 0,
+  "text": "+1 Gold. Take 2 damage.",
+  "themes": [
+   "Economy"
+  ]
+ },
+ {
+  "name": "Free Roll",
+  "kind": "Spell",
+  "image": "Free Roll.png",
+  "level": 2,
+  "cost": 0,
+  "text": "Roll."
+ },
+ {
+  "name": "Hermes' Magic Beans",
+  "kind": "Spell",
+  "image": "Hermes Magic Beans.png",
+  "level": 4,
+  "cost": 0,
+  "text": "You attack first this brawl."
+ },
+ {
+  "name": "Lucky Coin",
+  "kind": "Spell",
+  "image": "Lucky Coin.png",
+  "level": 5,
+  "cost": 0,
+  "text": "+1 Gold. You can cast another spell this round.",
+  "themes": [
+   "Economy",
+   "Cantrip"
+  ]
+ },
+ {
+  "name": "Shard of the Ice Queen",
+  "kind": "Spell",
+  "image": "Shard of the Ice Queen.png",
+  "level": 2,
+  "cost": 0,
+  "text": "Transform a Good character into a new random Evil character of the same level. Give it +1/+1 permanently.",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "Spinning Gold",
+  "kind": "Spell",
+  "image": "Spinning Gold.png",
+  "level": 1,
+  "cost": 0,
+  "special": true,
+  "obtained": "Starting spell for the hero Rumplestiltskin",
+  "text": "Double your gold. You can cast another spell this round.",
+  "themes": [
+   "Economy",
+   "Cantrip"
+  ]
+ },
+ {
+  "name": "Beauty's Influence",
+  "kind": "Spell",
+  "image": "Beautys Influence.png",
+  "level": 3,
+  "cost": 1,
+  "text": "Turn an Evil character Good and give it +4 Health permanently.",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "Drink Me Potion",
+  "kind": "Spell",
+  "image": "Drink Me Potion.png",
+  "level": 6,
+  "cost": 1,
+  "text": "Roll a shop filled with spells. You can cast another spell this round.",
+  "themes": [
+   "Cantrip"
+  ]
+ },
+ {
+  "name": "Earthquake",
+  "kind": "Spell",
+  "image": "Earthquake.png",
+  "level": 3,
+  "cost": 1,
+  "text": "Deal 2 damage to front row enemies.",
+  "themes": [
+   "Disruption"
+  ]
+ },
+ {
+  "name": "Fireball",
+  "kind": "Spell",
+  "image": "Fireball.png",
+  "level": 4,
+  "cost": 1,
+  "text": "Deal 3 damage to a random front row enemy and the characters behind it.",
+  "themes": [
+   "Disruption"
+  ]
+ },
+ {
+  "name": "For Glory!",
+  "kind": "Spell",
+  "image": "For Glory.png",
+  "level": 2,
+  "cost": 1,
+  "text": "Get a random character of your level if you win this brawl."
+ },
+ {
+  "name": "Genie's Wish",
+  "kind": "Spell",
+  "image": "Genies Wish.png",
+  "level": 2,
+  "cost": 1,
+  "text": "Cast another random spell."
+ },
+ {
+  "name": "Healing Potion",
+  "kind": "Spell",
+  "image": "Healing Potion.png",
+  "level": 3,
+  "cost": 1,
+  "text": "You gain +1 Health. You can cast another spell this round.",
+  "themes": [
+   "Cantrip"
+  ]
+ },
+ {
+  "name": "Luna's Grace",
+  "kind": "Spell",
+  "image": "Lunas Grace.png",
+  "level": 3,
+  "cost": 1,
+  "text": "Give a character +3/+3 this brawl.",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "Magic Research",
+  "kind": "Spell",
+  "image": "Magic Research.png",
+  "level": 2,
+  "cost": 1,
+  "text": "Give a character +1/+1 this brawl. If you win, this bonus is permanent.",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "Mixawizzle",
+  "kind": "Spell",
+  "image": "Mixawizzle.png",
+  "level": 3,
+  "cost": 1,
+  "text": "Transform a character into a random character that is one level higher for this brawl. You can cast another spell this round.",
+  "themes": [
+   "Targeted",
+   "Cantrip"
+  ]
+ },
+ {
+  "name": "Potion of Heroism",
+  "kind": "Spell",
+  "image": "Potion of Heroism.png",
+  "level": 3,
+  "cost": 1,
+  "text": "Give a character +2 Attack this brawl. You can cast another spell this round.",
+  "themes": [
+   "Targeted",
+   "Cantrip"
+  ]
+ },
+ {
+  "name": "Reckless Wager",
+  "kind": "Spell",
+  "image": "Reckless Wager.png",
+  "level": 3,
+  "cost": 1,
+  "text": "+3 Gold if you win this brawl.",
+  "themes": [
+   "Economy"
+  ]
+ },
+ {
+  "name": "Sugar and Spice",
+  "kind": "Spell",
+  "image": "Sugar and Spice.png",
+  "level": 2,
+  "cost": 1,
+  "text": "Give a Good character +1/+1 permanently.",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "Witch's Brew",
+  "kind": "Spell",
+  "image": "Witchs Brew.png",
+  "level": 2,
+  "cost": 1,
+  "text": "Give an Evil character +1/+1 permanently.",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "Blaze of Glory",
+  "kind": "Spell",
+  "image": "Blaze of Glory.png",
+  "level": 4,
+  "cost": 2,
+  "text": "Give a character +10 Attack this brawl.",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "Burning Palm",
+  "kind": "Spell",
+  "image": "Burning Palm.png",
+  "level": 4,
+  "cost": 2,
+  "text": "Give a character +4 Attack permanently.",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "Expo-Natural Growth",
+  "kind": "Spell",
+  "image": "Expo-Natural Growth.png",
+  "level": 3,
+  "cost": 2,
+  "text": "Give a Treant +7 Health permanently.",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "Fog",
+  "kind": "Spell",
+  "image": "Fog.png",
+  "level": 6,
+  "cost": 2,
+  "text": "Reduce a random Ranged enemy's Attack to 1 this brawl.",
+  "themes": [
+   "Disruption"
+  ]
+ },
+ {
+  "name": "Jekyll's Concoction",
+  "kind": "Spell",
+  "image": "Jekylls Concoction.png",
+  "level": 3,
+  "cost": 2,
+  "text": "Give a Monster +3/+3 permanently.",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "Kidnap",
+  "kind": "Spell",
+  "image": "Kidnap.png",
+  "level": 3,
+  "cost": 2,
+  "text": "Get an exact copy of the first enemy character that dies this brawl."
+ },
+ {
+  "name": "Lightning Bolt",
+  "kind": "Spell",
+  "image": "Lightning Bolt.png",
+  "level": 4,
+  "cost": 2,
+  "text": "Deal 10 damage to a random back row enemy.",
+  "themes": [
+   "Disruption"
+  ]
+ },
+ {
+  "name": "Masquerade Ball",
+  "kind": "Spell",
+  "image": "Masquerade Ball.png",
+  "level": 4,
+  "cost": 2,
+  "text": "Transform each character in the shop into a random character that is one level higher."
+ },
+ {
+  "name": "Poison Apple",
+  "kind": "Spell",
+  "image": "Poison Apple.png",
+  "level": 5,
+  "cost": 2,
+  "text": "Reduce a random enemy's Health to 1 this brawl.",
+  "themes": [
+   "Disruption"
+  ]
+ },
+ {
+  "name": "Queen's Grace",
+  "kind": "Spell",
+  "image": "Queens Grace.png",
+  "level": 4,
+  "cost": 2,
+  "text": "Give a Royal +7/+7 this brawl.",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "Ride of the Valkyries",
+  "kind": "Spell",
+  "image": "Ride of the Valkyries.png",
+  "level": 4,
+  "cost": 2,
+  "text": "Give your characters +4 Attack this brawl."
+ },
+ {
+  "name": "Roll the Dice",
+  "kind": "Spell",
+  "image": "Roll the Dice.png",
+  "level": 2,
+  "cost": 2,
+  "text": "Get a random character from the shop and give it +1/+1 permanently."
+ },
+ {
+  "name": "Shrink Drink",
+  "kind": "Spell",
+  "image": "Shrink Drink.png",
+  "level": 2,
+  "cost": 2,
+  "text": "Reduce the cost of all characters in the shop by 1.",
+  "themes": [
+   "Economy"
+  ]
+ },
+ {
+  "name": "Shrivel",
+  "kind": "Spell",
+  "image": "Shrivel.png",
+  "level": 5,
+  "cost": 2,
+  "text": "Give a random enemy -12/-12 this brawl.",
+  "themes": [
+   "Disruption"
+  ]
+ },
+ {
+  "name": "Stoneskin",
+  "kind": "Spell",
+  "image": "Stoneskin.png",
+  "level": 4,
+  "cost": 2,
+  "text": "Give a character +4 Health permanently.",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "Toil and Trouble",
+  "kind": "Spell",
+  "image": "Toil and Trouble.png",
+  "level": 4,
+  "cost": 2,
+  "text": "At the start of the brawl, give two of your characters +2/+2 permanently."
+ },
+ {
+  "name": "Blessing of Athena",
+  "kind": "Spell",
+  "image": "Blessing of Athena.png",
+  "level": 4,
+  "cost": 3,
+  "text": "Give your characters +1/+1 permanently."
+ },
+ {
+  "name": "Gingerbread Party",
+  "kind": "Spell",
+  "image": "Gingerbread Party.png",
+  "level": 3,
+  "cost": 3,
+  "text": "For the rest of the game, characters in your shop have +1/+1."
+ },
+ {
+  "name": "Hi Ho!",
+  "kind": "Spell",
+  "image": "Hi Ho.png",
+  "level": 4,
+  "cost": 3,
+  "text": "Get a random Dwarf, then give your Dwarves +1/+1 permanently."
+ },
+ {
+  "name": "Smite",
+  "kind": "Spell",
+  "image": "Smite.png",
+  "level": 6,
+  "cost": 3,
+  "text": "Deal 30 damage to a random enemy.",
+  "themes": [
+   "Disruption"
+  ]
+ },
+ {
+  "name": "The End",
+  "kind": "Spell",
+  "image": "The End.png",
+  "level": 4,
+  "cost": 3,
+  "text": "Devour a character to gain Health equal to its level and +1 XP.",
+  "themes": [
+   "Targeted",
+   "XP"
+  ]
+ },
+ {
+  "name": "True Love's Kiss",
+  "kind": "Spell",
+  "image": "True Loves Kiss.png",
+  "level": 3,
+  "cost": 3,
+  "text": "Choose a character. Transform it into a random character that is one level higher.",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "Wizard's Test",
+  "kind": "Spell",
+  "image": "Wizards Test.png",
+  "level": 4,
+  "cost": 3,
+  "text": "Give a character +4/+4 this brawl. If you win, this bonus is permanent.",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "Fierceify",
+  "kind": "Spell",
+  "image": "Fierceify.png",
+  "level": 6,
+  "cost": 4,
+  "text": "Give a character +10 Attack permanently.",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "Gigantify",
+  "kind": "Spell",
+  "image": "Gigantify.png",
+  "level": 6,
+  "cost": 4,
+  "text": "Give a character +10 Health permanently.",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "It Was All a Dream",
+  "kind": "Spell",
+  "image": "It Was All a Dream.png",
+  "level": 6,
+  "cost": 4,
+  "text": "Pick a new hero."
+ },
+ {
+  "name": "Turkish Delight",
+  "kind": "Spell",
+  "image": "Turkish Delight.png",
+  "level": 3,
+  "cost": 4,
+  "text": "+1 XP.",
+  "themes": [
+   "XP"
+  ]
+ },
+ {
+  "name": "Pigomorph",
+  "kind": "Spell",
+  "image": "Pigomorph.png",
+  "level": 6,
+  "cost": 5,
+  "text": "Transform a random enemy into a 10/10 Pig.",
+  "themes": [
+   "Disruption"
+  ]
+ },
+ {
+  "name": "Wish Upon a Star",
+  "kind": "Spell",
+  "image": "Wish Upon a Star.png",
+  "level": 3,
+  "cost": 5,
+  "text": "+1 XP. Gain an additional +1 XP if you win this brawl.",
+  "themes": [
+   "XP"
+  ]
+ },
+ {
+  "name": "Croc Bait",
+  "kind": "Spell",
+  "image": "Croc Bait.png",
+  "level": 6,
+  "cost": 6,
+  "text": "Swallow a character to get a 10/10 Captain Croc with \"Last Breath: Summon the character I swallowed.\"",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "Evil Twin",
+  "kind": "Spell",
+  "image": "Evil Twin.png",
+  "level": 6,
+  "cost": 8,
+  "text": "Create a plain copy of a Good character, but it's Evil!",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "Knighthood",
+  "kind": "Spell",
+  "image": "Knighthood.png",
+  "level": 6,
+  "cost": 12,
+  "text": "Permanently Upgrade a character.",
+  "themes": [
+   "Targeted"
+  ]
+ },
+ {
+  "name": "Big Book of Spells",
+  "kind": "Treasure",
+  "image": "Big Book of Spells.png",
+  "level": 2,
+  "text": "Your shop sells an extra spell.",
+  "themes": [
+   "Spell synergy"
+  ]
+ },
+ {
+  "name": "Boiling Beaker",
+  "kind": "Treasure",
+  "image": "Boiling Beaker.png",
+  "level": 2,
+  "text": "When you cast a spell directly on a character, give it +2/+2 permanently.",
+  "themes": [
+   "Stat buffs",
+   "Spell synergy"
+  ]
+ },
+ {
+  "name": "Bounty Board",
+  "kind": "Treasure",
+  "image": "Bounty Board.png",
+  "level": 2,
+  "text": "When you trigger a Slay ability, +1 Gold.",
+  "themes": [
+   "Slay synergy",
+   "Economy"
+  ]
+ },
+ {
+  "name": "Corrupted Heartwood",
+  "kind": "Treasure",
+  "image": "Corrupted Heartwood.png",
+  "level": 2,
+  "text": "Your Animals and Treants have +1 Attack and are Evil.",
+  "themes": [
+   "Stat buffs",
+   "Type synergy"
+  ],
+  "synergy": [
+   "Animal",
+   "Treant",
+   "Evil"
+  ]
+ },
+ {
+  "name": "Crown of Atlas",
+  "kind": "Treasure",
+  "image": "Crown of Atlas.png",
+  "level": 2,
+  "text": "Your Animals have +1/+1 and are Good.",
+  "themes": [
+   "Stat buffs",
+   "Type synergy"
+  ],
+  "synergy": [
+   "Animal",
+   "Good"
+  ]
+ },
+ {
+  "name": "Cursed Throne",
+  "kind": "Treasure",
+  "image": "Cursed Throne.png",
+  "level": 2,
+  "text": "Your Royals are also Monsters and have \"Slay: +1/+1 permanently.\"",
+  "themes": [
+   "Slay synergy",
+   "Stat buffs",
+   "Type synergy"
+  ],
+  "synergy": [
+   "Royal",
+   "Monster"
+  ]
+ },
+ {
+  "name": "Dancing Sword",
+  "kind": "Treasure",
+  "image": "Dancing Sword.png",
+  "level": 2,
+  "text": "Your Evil characters have +1/+1.",
+  "themes": [
+   "Stat buffs",
+   "Type synergy"
+  ],
+  "synergy": [
+   "Evil"
+  ]
+ },
+ {
+  "name": "Dark Contract",
+  "kind": "Treasure",
+  "image": "Dark Contract.png",
+  "level": 2,
+  "text": "When you buy an Evil character, give it +5/+5 this brawl.",
+  "themes": [
+   "Stat buffs",
+   "Type synergy"
+  ],
+  "synergy": [
+   "Evil"
+  ]
+ },
+ {
+  "name": "Dragon Nest",
+  "kind": "Treasure",
+  "image": "Dragon Nest.png",
+  "level": 2,
+  "text": "Your Dragons have +5/+5.",
+  "themes": [
+   "Stat buffs",
+   "Type synergy"
+  ],
+  "synergy": [
+   "Dragon"
+  ]
+ },
+ {
+  "name": "Easter Egg",
+  "kind": "Treasure",
+  "image": "Easter Egg.png",
+  "level": 2,
+  "special": true,
+  "obtained": "Reward for tripling Humpty Dumpty",
+  "text": "Your Upgraded characters have +3/+3. When you win a brawl, give your surviving characters +1/+1 permanently.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Fairy Tail",
+  "kind": "Treasure",
+  "image": "Fairy Tail.png",
+  "level": 2,
+  "text": "Characters in your shop have +1/+1.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Fountain of Youth",
+  "kind": "Treasure",
+  "image": "Fountain of Youth.png",
+  "level": 2,
+  "text": "Your Good characters have +1/+1.",
+  "themes": [
+   "Stat buffs",
+   "Type synergy"
+  ],
+  "synergy": [
+   "Good"
+  ]
+ },
+ {
+  "name": "Hermes' Sandals",
+  "kind": "Treasure",
+  "image": "Hermes Sandals.png",
+  "level": 2,
+  "text": "You get the first attack each brawl."
+ },
+ {
+  "name": "Jack's Jumping Beans",
+  "kind": "Treasure",
+  "image": "Jacks Jumping Beans.png",
+  "level": 2,
+  "text": "At the start of each brawl, give one of your characters +4/+4 this brawl.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Locked Chest",
+  "kind": "Treasure",
+  "image": "Locked Chest.png",
+  "level": 2,
+  "text": "This unlocks after 3 brawls, and you get to pick a level 3 treasure.",
+  "themes": [
+   "Treasure synergy"
+  ]
+ },
+ {
+  "name": "Magic Runes",
+  "kind": "Treasure",
+  "image": "Magic Runes.png",
+  "level": 2,
+  "text": "The next time you pick a treasure, your choices are one level higher.",
+  "themes": [
+   "Treasure synergy"
+  ]
+ },
+ {
+  "name": "Monster Manual",
+  "kind": "Treasure",
+  "image": "Monster Manual.png",
+  "level": 2,
+  "text": "When one of your Monsters dies, give it +2 Attack permanently.",
+  "themes": [
+   "Stat buffs",
+   "Type synergy"
+  ],
+  "synergy": [
+   "Monster"
+  ]
+ },
+ {
+  "name": "Needle Nose Daggers",
+  "kind": "Treasure",
+  "image": "Needle Nose Daggers.png",
+  "level": 2,
+  "text": "Your characters have +2 Attack until you lose a brawl.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Noble Steed",
+  "kind": "Treasure",
+  "image": "Noble Steed.png",
+  "level": 2,
+  "text": "Your Questing characters have +1/+1 and reward treasures one level higher.",
+  "themes": [
+   "Treasure synergy"
+  ]
+ },
+ {
+  "name": "Piggie Bank",
+  "kind": "Treasure",
+  "image": "Piggie Bank.png",
+  "level": 2,
+  "text": "Your extra Gold carries over to the next round. At the end of each round, +1 Gold for every 5 you saved.",
+  "themes": [
+   "Economy"
+  ]
+ },
+ {
+  "name": "Ring of Meteors",
+  "kind": "Treasure",
+  "image": "Ring of Meteors.png",
+  "level": 2,
+  "text": "At the start of each brawl, deal 1 damage to all enemy AND friendly characters."
+ },
+ {
+  "name": "Ring of Regeneration",
+  "kind": "Treasure",
+  "image": "Ring of Regeneration.png",
+  "level": 2,
+  "text": "After each brawl, you gain +1 Health."
+ },
+ {
+  "name": "Secret Stash",
+  "kind": "Treasure",
+  "image": "Secret Stash.png",
+  "level": 2,
+  "text": "When you lose a brawl, destroy this to gain +3 Health and +3 Gold.",
+  "themes": [
+   "Economy"
+  ]
+ },
+ {
+  "name": "Shepherd's Sling",
+  "kind": "Treasure",
+  "image": "Shepherds Sling.png",
+  "level": 2,
+  "text": "Your level 3 and lower characters have +1/+1.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Skip's Skipping Stone",
+  "kind": "Treasure",
+  "image": "Skips Skipping Stone.png",
+  "level": 2,
+  "text": "When you replace this, you gain +2 XP and +2 Health."
+ },
+ {
+  "name": "Spinning Wheel",
+  "kind": "Treasure",
+  "image": "Spinning Wheel.png",
+  "level": 2,
+  "text": "+1 Gold each round.",
+  "themes": [
+   "Economy"
+  ]
+ },
+ {
+  "name": "Ancient Sarcophagus",
+  "kind": "Treasure",
+  "image": "Ancient Sarcophagus.png",
+  "level": 3,
+  "text": "When one of your Evil characters dies, deal 3 damage to a random enemy.",
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Evil"
+  ]
+ },
+ {
+  "name": "Bad Moon",
+  "kind": "Treasure",
+  "image": "Bad Moon.png",
+  "level": 3,
+  "text": "When one of your characters triggers a Slay ability, give it +1/+2 permanently.",
+  "themes": [
+   "Slay synergy"
+  ]
+ },
+ {
+  "name": "Cloak of the Assassin",
+  "kind": "Treasure",
+  "image": "Cloak of the Assassin.png",
+  "level": 3,
+  "text": "Your characters with Slay have +3/+3.",
+  "themes": [
+   "Slay synergy"
+  ]
+ },
+ {
+  "name": "Crystal Ball",
+  "kind": "Treasure",
+  "image": "Crystal Ball.png",
+  "level": 3,
+  "text": "When you cast a spell directly on a character, add a spell to your shop and you can cast another spell this round.",
+  "themes": [
+   "Spell synergy"
+  ]
+ },
+ {
+  "name": "Deepstone Mine",
+  "kind": "Treasure",
+  "image": "Deepstone Mine.png",
+  "level": 3,
+  "text": "Your Dwarves have +2/+2.",
+  "themes": [
+   "Stat buffs",
+   "Type synergy"
+  ],
+  "synergy": [
+   "Dwarf"
+  ]
+ },
+ {
+  "name": "Eye of Ares",
+  "kind": "Treasure",
+  "image": "Eye of Ares.png",
+  "level": 3,
+  "text": "BOTH player's characters have +5 Attack.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Fancy Pants",
+  "kind": "Treasure",
+  "image": "Fancy Pants.png",
+  "level": 3,
+  "text": "Give the first character you buy each round +3/+3 permanently.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Haunted Helm",
+  "kind": "Treasure",
+  "image": "Haunted Helm.png",
+  "level": 3,
+  "text": "Your first character has +10 Health.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Merlin's Hat",
+  "kind": "Treasure",
+  "image": "Merlins Hat.png",
+  "level": 3,
+  "text": "Spells cost you 2 less.",
+  "themes": [
+   "Spell synergy"
+  ]
+ },
+ {
+  "name": "Power Orb",
+  "kind": "Treasure",
+  "image": "Power Orb.png",
+  "level": 3,
+  "text": "Your characters have +1/+1.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Ring of Thunder",
+  "kind": "Treasure",
+  "image": "Ring of Thunder.png",
+  "level": 3,
+  "text": "When a character in your front row dies, give the characters behind it +1/+1 this brawl.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Sting",
+  "kind": "Treasure",
+  "image": "Sting.png",
+  "level": 3,
+  "text": "Your first character has +10 Attack.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Tell Tale Quiver",
+  "kind": "Treasure",
+  "image": "Tell Tale Quiver.png",
+  "level": 3,
+  "text": "Ranged characters in your back row have +3/+3.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Treasure Map",
+  "kind": "Treasure",
+  "image": "Treasure Map.png",
+  "level": 3,
+  "text": "The next time you pick a treasure, your choices are two levels higher.",
+  "themes": [
+   "Treasure synergy"
+  ]
+ },
+ {
+  "name": "Coin of Charon",
+  "kind": "Treasure",
+  "image": "Coin of Charon.png",
+  "level": 4,
+  "text": "Each brawl, give your first character that dies +4/+4 permanently.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Deck of Many Things",
+  "kind": "Treasure",
+  "image": "Deck of Many Things.png",
+  "level": 4,
+  "text": "At the start of each brawl, cast a random spell.",
+  "themes": [
+   "Spell synergy"
+  ]
+ },
+ {
+  "name": "Fool's Gold",
+  "kind": "Treasure",
+  "image": "Fools Gold.png",
+  "level": 4,
+  "text": "+4 Gold each round. Your shop stops selling spells.",
+  "themes": [
+   "Economy"
+  ]
+ },
+ {
+  "name": "Forking Rod",
+  "kind": "Treasure",
+  "image": "Forking Rod.png",
+  "level": 4,
+  "text": "When you buy a spell that costs 2 or less, cast it twice.",
+  "themes": [
+   "Spell synergy"
+  ]
+ },
+ {
+  "name": "Gloves of Thieving",
+  "kind": "Treasure",
+  "image": "Gloves of Thieving.png",
+  "level": 4,
+  "text": "Get an exact copy of the first enemy character that dies each brawl."
+ },
+ {
+  "name": "Krampus' Sleigh",
+  "kind": "Treasure",
+  "image": "Krampus Sleigh.png",
+  "level": 4,
+  "text": "When you win a brawl, destroy this to gain +5 Gold and pick one of your opponent's treasures.",
+  "themes": [
+   "Economy"
+  ]
+ },
+ {
+  "name": "Moonsong Horn",
+  "kind": "Treasure",
+  "image": "Moonsong Horn.png",
+  "level": 4,
+  "text": "Your characters have +1/+1. Your spells cost 1 less.",
+  "themes": [
+   "Stat buffs",
+   "Spell synergy"
+  ]
+ },
+ {
+  "name": "Reduplicator",
+  "kind": "Treasure",
+  "image": "Reduplicator.png",
+  "level": 4,
+  "text": "Summon an additional exact copy of the first character you summon each brawl."
+ },
+ {
+  "name": "Sky Castle",
+  "kind": "Treasure",
+  "image": "Sky Castle.png",
+  "level": 4,
+  "text": "You only need two copies to Upgrade a Royal.",
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "Royal"
+  ]
+ },
+ {
+  "name": "Three of Shields",
+  "kind": "Treasure",
+  "image": "Three of Shields.png",
+  "level": 4,
+  "text": "Your characters have +3 Health.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Three of Swords",
+  "kind": "Treasure",
+  "image": "Three of Swords.png",
+  "level": 4,
+  "text": "Your characters have +3 Attack.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Ugly Gosling Helm",
+  "kind": "Treasure",
+  "image": "Ugly Gosling Helm.png",
+  "level": 4,
+  "text": "At the start of each brawl, give your lowest attack character +10/+10 this brawl.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Ambrosia",
+  "kind": "Treasure",
+  "image": "Ambrosia.png",
+  "level": 5,
+  "text": "At the start of each brawl, Upgrade your last character for this brawl only."
+ },
+ {
+  "name": "Dracula's Saber",
+  "kind": "Treasure",
+  "image": "Draculas Saber.png",
+  "level": 5,
+  "text": "When an enemy character dies, give your characters +1/+1 this brawl.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Evil Eye",
+  "kind": "Treasure",
+  "image": "Evil Eye.png",
+  "level": 5,
+  "text": "Double your Support bonuses."
+ },
+ {
+  "name": "Hand of Midas",
+  "kind": "Treasure",
+  "image": "Hand of Midas.png",
+  "level": 5,
+  "text": "The next time you buy a character, Upgrade it and destroy this."
+ },
+ {
+  "name": "Horn of Olympus",
+  "kind": "Treasure",
+  "image": "Horn of Olympus.png",
+  "level": 5,
+  "text": "Your Supports affect all your front row characters."
+ },
+ {
+  "name": "Monkey's Paw",
+  "kind": "Treasure",
+  "image": "Monkeys Paw.png",
+  "level": 5,
+  "text": "Your characters have +5/+5 if you started with fewer than 7.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Staff of the Old Toad",
+  "kind": "Treasure",
+  "image": "Staff of the Old Toad.png",
+  "level": 5,
+  "text": "Level 2 and 3 characters no longer appear in your shop."
+ },
+ {
+  "name": "Summoning Portal",
+  "kind": "Treasure",
+  "image": "Summoning Portal.png",
+  "level": 5,
+  "text": "When you summon a character, give it +2/+2 for each character you've summoned this brawl.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Sword of Fire and Ice",
+  "kind": "Treasure",
+  "image": "Sword of Fire and Ice.png",
+  "level": 5,
+  "text": "Characters in your front row have +6 Health. Characters in your back row have +6 Attack.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Embiggening Stone",
+  "kind": "Treasure",
+  "image": "Embiggening Stone.png",
+  "level": 6,
+  "text": "Characters in your shop have +10/+10.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Ivory Owl",
+  "kind": "Treasure",
+  "image": "Ivory Owl.png",
+  "level": 6,
+  "text": "At the start of each brawl, give your characters +2/+2 permanently.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Mimic",
+  "kind": "Treasure",
+  "image": "Mimic.png",
+  "level": 6,
+  "text": "Double the abilities of your other treasures.",
+  "themes": [
+   "Treasure synergy"
+  ]
+ },
+ {
+  "name": "Pandora's Box",
+  "kind": "Treasure",
+  "image": "Pandoras Box.png",
+  "level": 6,
+  "text": "After next brawl, this transforms into a random level 7 treasure.",
+  "themes": [
+   "Treasure synergy"
+  ]
+ },
+ {
+  "name": "Phoenix Feather",
+  "kind": "Treasure",
+  "image": "Phoenix Feather.png",
+  "level": 6,
+  "text": "The first time your highest Attack character dies, summon it."
+ },
+ {
+  "name": "Spear of Achilles",
+  "kind": "Treasure",
+  "image": "Spear of Achilles.png",
+  "level": 6,
+  "text": "When one of your characters attacks, give it +7/+7 this brawl.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "The 9th Book of Merlin",
+  "kind": "Treasure",
+  "image": "The 9th Book of Merlin.png",
+  "level": 6,
+  "text": "Your Mages have \"Last Breath: Cast a random spell.\"",
+  "themes": [
+   "Spell synergy",
+   "Type synergy"
+  ],
+  "synergy": [
+   "Mage"
+  ]
+ },
+ {
+  "name": "The Singing Sword",
+  "kind": "Treasure",
+  "image": "The Singing Sword.png",
+  "level": 6,
+  "text": "Your front row characters have +15 Attack.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Wand of Weirding",
+  "kind": "Treasure",
+  "image": "Wand of Weirding.png",
+  "level": 6,
+  "text": "When you buy a spell, cast it twice.",
+  "themes": [
+   "Spell synergy"
+  ]
+ },
+ {
+  "name": "Black Prism",
+  "kind": "Treasure",
+  "image": "Black Prism.png",
+  "level": 7,
+  "text": "When you buy and cast a spell directly on one of your characters, cast it on all of them.",
+  "themes": [
+   "Spell synergy"
+  ]
+ },
+ {
+  "name": "Excalibur",
+  "kind": "Treasure",
+  "image": "Excalibur.png",
+  "level": 7,
+  "text": "All characters in your shop are Upgraded."
+ },
+ {
+  "name": "Fairy Queen's Wand",
+  "kind": "Treasure",
+  "image": "Fairy Queens Wand.png",
+  "level": 7,
+  "text": "Your characters have +7/+7. Whoever gets first place this game gets +100 bonus Fairy Dust.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Magic Sword +100",
+  "kind": "Treasure",
+  "image": "Magic Sword 100.png",
+  "level": 7,
+  "text": "Your first character has +100 Attack.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "Mirror Mirror",
+  "kind": "Treasure",
+  "image": "Mirror Mirror.png",
+  "level": 7,
+  "text": "When one of your starting characters in your front row dies, summon a 1/1 plain copy of it."
+ },
+ {
+  "name": "The Holy Grail",
+  "kind": "Treasure",
+  "image": "The Holy Grail.png",
+  "level": 7,
+  "text": "After the next brawl, gain more gold than you could ever spend.",
+  "themes": [
+   "Economy"
+  ]
+ },
+ {
+  "name": "The Round Table",
+  "kind": "Treasure",
+  "image": "The Round Table.png",
+  "level": 7,
+  "text": "At the start of each brawl, your characters' Attack and Health both become the highest of the two.",
+  "themes": [
+   "Stat buffs"
+  ]
+ },
+ {
+  "name": "The World Tree",
+  "kind": "Treasure",
+  "image": "The World Tree.png",
+  "level": 7,
+  "text": "Your characters count as all types.",
+  "themes": [
+   "Type synergy"
+  ],
+  "synergy": [
+   "All types"
+  ]
+ },
+ {
+  "name": "Apocalypse",
+  "kind": "Hero",
+  "image": "Apocalypse.png",
+  "text": "When you reach level 6, devour all your characters. Then fill your board with random level 6 characters."
+ },
+ {
+  "name": "Beauty",
+  "kind": "Hero",
+  "image": "Beauty.png",
+  "text": "All your characters are Good. Your abilities that affect Evil characters affect Good characters."
+ },
+ {
+  "name": "Big Bad Wolf",
+  "kind": "Hero",
+  "image": "Big Bad Wolf.png",
+  "special": true,
+  "obtained": "Grandmother becomes Big Bad Wolf at level 6",
+  "text": "Your characters have +5/+5."
+ },
+ {
+  "name": "Celestial Tiger",
+  "kind": "Hero",
+  "image": "Celestial Tiger.png",
+  "text": "Double the abilities of your level 2 and 3 treasures."
+ },
+ {
+  "name": "Charon",
+  "kind": "Hero",
+  "image": "Charon.png",
+  "text": "Give your first character that dies each brawl +2/+1 permanently."
+ },
+ {
+  "name": "Evella",
+  "kind": "Hero",
+  "image": "Evella.png",
+  "text": "Your Evil characters have +1 Attack. They have an additional +1 Attack for each of your Animals that died this brawl."
+ },
+ {
+  "name": "Fallen Angel",
+  "kind": "Hero",
+  "image": "Fallen Angel.png",
+  "text": "Your characters have +2 Attack if you start with three Evil characters, and +2 Health if you start with three Good characters."
+ },
+ {
+  "name": "Geppetto",
+  "kind": "Hero",
+  "image": "Geppetto.png",
+  "text": "When you summon a character during a brawl, give it Attack and Health equal to your level."
+ },
+ {
+  "name": "Goldilocks",
+  "kind": "Hero",
+  "image": "Goldilocks.png",
+  "text": "When you level up, you get +2 gold and your next shop is all characters of your level."
+ },
+ {
+  "name": "Grandmother",
+  "kind": "Hero",
+  "image": "Grandmother.png",
+  "text": "When you reach level 6, become the Big Bad Wolf. (Your characters have +5/+5.)"
+ },
+ {
+  "name": "Gwen",
+  "kind": "Hero",
+  "image": "Gwen.png",
+  "text": "You start with Knighthood. (Permanently Upgrade a character.)"
+ },
+ {
+  "name": "Hoard Dragon",
+  "kind": "Hero",
+  "image": "Hoard Dragon.png",
+  "text": "When you pick a treasure, your choices are all 1 level higher."
+ },
+ {
+  "name": "Iggy",
+  "kind": "Hero",
+  "image": "Iggy.png",
+  "special": true,
+  "text": "You gain +1 Health each round."
+ },
+ {
+  "name": "Jack's Giant",
+  "kind": "Hero",
+  "image": "Jacks Giant.png",
+  "text": "Characters in your front row have +2 Health."
+ },
+ {
+  "name": "King Midas",
+  "kind": "Hero",
+  "image": "King Midas.png",
+  "text": "You only need two copies to Upgrade a character, but they don't give you a treasure."
+ },
+ {
+  "name": "Krampus",
+  "kind": "Hero",
+  "image": "Krampus.png",
+  "text": "Your Evil characters have +1/+1."
+ },
+ {
+  "name": "Loki",
+  "kind": "Hero",
+  "image": "Loki.png",
+  "text": "Cast a random spell each round. (Instead of being able to buy spells)"
+ },
+ {
+  "name": "Mad Catter",
+  "kind": "Hero",
+  "image": "Mad Catter.png",
+  "text": "When you roll, add Attack and Health equal to your level to a random character in your shop."
+ },
+ {
+  "name": "Mask",
+  "kind": "Hero",
+  "image": "Mask.png",
+  "text": "When you reach level 3, you get two spells that let you pick a new hero."
+ },
+ {
+  "name": "Merlin",
+  "kind": "Hero",
+  "image": "Merlin.png",
+  "text": "When you cast a spell, give a random character +1/+1 permanently."
+ },
+ {
+  "name": "Mihri, King Lion",
+  "kind": "Hero",
+  "image": "Mihri King Lion.png",
+  "text": "Your Royals have +1/+2 for each Royal you've Upgraded."
+ },
+ {
+  "name": "Mordred",
+  "kind": "Hero",
+  "image": "Mordred.png",
+  "text": "The first time one of your characters dies each brawl, summon the leftmost character from your hand."
+ },
+ {
+  "name": "Morgan le Fay",
+  "kind": "Hero",
+  "image": "Morgan le Fay.png",
+  "text": "When your health drops to 20 or less, pick a treasure of your level. Pick again when you drop to 5 or less."
+ },
+ {
+  "name": "Mrs. Claus",
+  "kind": "Hero",
+  "image": "Mrs. Claus.png",
+  "text": "Your Good characters have +1/+1."
+ },
+ {
+  "name": "Muerte",
+  "kind": "Hero",
+  "image": "Muerte.png",
+  "text": "Double your first Last Breath ability each brawl."
+ },
+ {
+  "name": "Pan's Shadow",
+  "kind": "Hero",
+  "image": "Pans Shadow.png",
+  "text": "When you reach level 4, level 2 and 3 characters no longer appear in your shop."
+ },
+ {
+  "name": "Peter Pants",
+  "kind": "Hero",
+  "image": "Peter Pants.png",
+  "text": "You start at level 3 and never grow up! Characters in your shop have +1/+1 for each time you would have leveled."
+ },
+ {
+  "name": "Phoenix Angel",
+  "kind": "Hero",
+  "image": "Phoenix Angel.png",
+  "text": "When you level up, get a random Good character of your level."
+ },
+ {
+  "name": "Pied Piper",
+  "kind": "Hero",
+  "image": "Pied Piper.png",
+  "text": "Your shop sells an extra Animal with +1/+1."
+ },
+ {
+  "name": "Potion Master",
+  "kind": "Hero",
+  "image": "Potion Master.png",
+  "text": "Your shop sells an extra spell. When you cast a spell directly on a character, give it +1/+1 permanently."
+ },
+ {
+  "name": "Puffy",
+  "kind": "Hero",
+  "image": "Puffy.png",
+  "text": "You start with a 1/1 Baby Puff Puff. (Last Breath: Give all your Puff Puffs everywhere +1/+1 permanently.)"
+ },
+ {
+  "name": "Pup the Magic Dragon",
+  "kind": "Hero",
+  "image": "Pup the Magic Dragon.png",
+  "text": "Your characters with Support give an additional +2/+1."
+ },
+ {
+  "name": "Rumplestiltskin",
+  "kind": "Hero",
+  "image": "Rumplestiltskin.png",
+  "text": "You start with Spinning Gold. (Double your gold.)"
+ },
+ {
+  "name": "Sad Dracula",
+  "kind": "Hero",
+  "image": "Sad Dracula.png",
+  "text": "You get the first attack each brawl. Your first character has \"Slay: +2 Attack permanently.\""
+ },
+ {
+  "name": "Sharebear",
+  "kind": "Hero",
+  "image": "Sharebear.png",
+  "text": "After each brawl, you and your last opponent gain +1 gold."
+ },
+ {
+  "name": "Sir Galahad",
+  "kind": "Hero",
+  "image": "Sir Galahad.png",
+  "text": "When you find a treasure, give your characters +1/+1 permanently."
+ },
+ {
+  "name": "Skip, the Time Skipper",
+  "kind": "Hero",
+  "image": "Skip the Time Skipper.png",
+  "text": "You start with +2 XP and skip your first round."
+ },
+ {
+  "name": "The Cursed King",
+  "kind": "Hero",
+  "image": "The Cursed King.png",
+  "text": "+1 Gold each round, but you take 3 damage if you don't buy a spell."
+ },
+ {
+  "name": "The Fates",
+  "kind": "Hero",
+  "image": "The Fates.png",
+  "text": "Your Upgraded characters have +3/+3. The first character you buy is destined to Upgrade."
+ },
+ {
+  "name": "The Headless Horseman",
+  "kind": "Hero",
+  "image": "The Headless Horseman.png",
+  "text": "You start with 3 Kidnaps. (Get an exact copy of the first enemy character that dies this brawl.)"
+ },
+ {
+  "name": "The Sphinx",
+  "kind": "Hero",
+  "image": "The Sphinx.png",
+  "text": "When you cast a spell, it's free for the rest of the game. Your shop sells an extra spell if you have 20 or less Health."
+ },
+ {
+  "name": "Trophy Hunter",
+  "kind": "Hero",
+  "image": "Trophy Hunter.png",
+  "text": "Your Last Breath abilities are also Slay abilities. Your Last Breath characters have +2 Attack."
+ },
+ {
+  "name": "Wonder Waddle",
+  "kind": "Hero",
+  "image": "Wonder Waddle.png",
+  "text": "You need just two copies to Upgrade level 2 Animals."
+ },
+ {
+  "name": "Xelhua",
+  "kind": "Hero",
+  "image": "Xelhua.png",
+  "text": "Your level 4, 5, and 6 characters only cost 3 Gold."
+ },
+ {
+  "name": "Zippee the Zombee",
+  "kind": "Hero",
+  "image": "Zippee the Zombee.png",
+  "text": "You get an Evil Twin every 15 enemies you kill. (Create a plain copy of a Good character, but it's Evil!)"
+ }
+]

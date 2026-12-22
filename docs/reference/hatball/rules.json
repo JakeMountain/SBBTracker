@@ -1,0 +1,717 @@
+[
+ {
+  "s": "Overview",
+  "id": "overview",
+  "t": "Storybook Brawl is an auto-battler for 8 players. Each round has two phases:"
+ },
+ {
+  "s": "Overview",
+  "id": "overview",
+  "t": "Shop phase: you spend Gold to buy characters and spells, arrange your board, and level up."
+ },
+ {
+  "s": "Overview",
+  "id": "overview",
+  "t": "Brawl phase: your board fights another player's board automatically. The loser takes damage."
+ },
+ {
+  "s": "Overview",
+  "id": "overview",
+  "t": "A player is eliminated when their health drops to 0. The last player standing wins."
+ },
+ {
+  "s": "Heroes",
+  "id": "heroes",
+  "t": "At the start of the game, each player chooses one of 4 heroes offered to them. No two players are offered the same hero. Your hero gives you a special ability for the whole game."
+ },
+ {
+  "s": "Heroes",
+  "id": "heroes",
+  "t": "The leftmost hero is always one of the 8 starter heroes: Geppetto, Hoard Dragon, Jack's Giant, Krampus, Merlin, Mrs. Claus, Pup the Magic Dragon and The Fates. Every player has these heroes unlocked."
+ },
+ {
+  "s": "Heroes",
+  "id": "heroes",
+  "t": "The second hero is random, and you can always choose it."
+ },
+ {
+  "s": "Heroes",
+  "id": "heroes",
+  "t": "The other two heroes are random, and you can only choose them if you've unlocked them with Fairy Dust or Gems. If you can afford it, you can unlock one right then, at the start of the game, and choose it."
+ },
+ {
+  "s": "Heroes",
+  "id": "heroes",
+  "t": "Your hero also sets your starting health. Most heroes start with 40 health, and some start with more."
+ },
+ {
+  "s": "Gold and the shop",
+  "id": "gold-and-the-shop",
+  "t": "You start with 2 Gold in the first round. Each round after that, you get 1 more Gold than the round before, up to 12 Gold. Card effects can take you above 12."
+ },
+ {
+  "s": "Gold and the shop",
+  "id": "gold-and-the-shop",
+  "t": "Gold you don't spend is lost at the end of the round, unless a card like Piggie Bank says otherwise."
+ },
+ {
+  "s": "Gold and the shop",
+  "id": "gold-and-the-shop",
+  "t": "Action Cost"
+ },
+ {
+  "s": "Gold and the shop",
+  "id": "gold-and-the-shop",
+  "t": "Buy a character Gold equal to its level"
+ },
+ {
+  "s": "Gold and the shop",
+  "id": "gold-and-the-shop",
+  "t": "Roll (refresh the shop) 1 Gold"
+ },
+ {
+  "s": "Gold and the shop",
+  "id": "gold-and-the-shop",
+  "t": "Sell a character Gain 1 Gold"
+ },
+ {
+  "s": "Gold and the shop",
+  "id": "gold-and-the-shop",
+  "t": "The shop offers characters and spells of your level or lower. It shows 3 characters in rounds 1 and 2, 4 characters in rounds 3 to 6, and 5 characters from round 7 on, plus 1 spell."
+ },
+ {
+  "s": "Gold and the shop",
+  "id": "gold-and-the-shop",
+  "t": "Once you buy a Quest character, it no longer appears in your shop."
+ },
+ {
+  "s": "Gold and the shop",
+  "id": "gold-and-the-shop",
+  "t": "If you like your current shop, you can lock it when you're done buying. It will still be there at the start of the next round."
+ },
+ {
+  "s": "Gold and the shop",
+  "id": "gold-and-the-shop",
+  "t": "The shop phase has a time limit. It starts at about 30 seconds and gets longer as the game goes on."
+ },
+ {
+  "s": "Gold and the shop",
+  "id": "gold-and-the-shop",
+  "t": "Many cards change these rules. For example, Golden Chicken sells for 2 Gold, and Xelhua makes level 4–6 characters cost 3 Gold."
+ },
+ {
+  "s": "Levels and XP",
+  "id": "levels-and-xp",
+  "t": "You start at level 2 with 0 XP. You gain 1 XP each round, and every 3 XP raises your level by 1, up to level 6."
+ },
+ {
+  "s": "Levels and XP",
+  "id": "levels-and-xp",
+  "t": "Your level controls what the shop offers: characters and spells of your level or lower. At level 4, for example, you see levels 2, 3 and 4 characters."
+ },
+ {
+  "s": "Levels and XP",
+  "id": "levels-and-xp",
+  "t": "Every level 2–5 character is equally likely to appear in your shop. Level 6 characters are a little rarer: each one appears 2 times for every 3 times a level 2–5 character does. Buying characters, whether you or other players buy them, doesn't change these odds."
+ },
+ {
+  "s": "Levels and XP",
+  "id": "levels-and-xp",
+  "t": "You normally level up at the start of a shop phase. XP from a spell can level you up in the middle of one, and effects that trigger on leveling up, such as Goldilocks or Apocalypse, happen right then."
+ },
+ {
+  "s": "Levels and XP",
+  "id": "levels-and-xp",
+  "t": "The only other ways to gain XP are card effects, such as the spells Turkish Delight, Wish Upon a Star and The End, or the treasure Skip's Skipping Stone."
+ },
+ {
+  "s": "Board and hand",
+  "id": "board-and-hand",
+  "t": "Your board has 7 slots: 4 in the front row and 3 in the back row. Numbered left to right:"
+ },
+ {
+  "s": "Board and hand",
+  "id": "board-and-hand",
+  "t": "Front row: [1] [2] [3] [4] Back row: [5] [6] [7]"
+ },
+ {
+  "s": "Board and hand",
+  "id": "board-and-hand",
+  "t": "Each back slot sits between two front slots, so slot 5 is behind slots 1 and 2, slot 6 behind 2 and 3, and slot 7 behind 3 and 4."
+ },
+ {
+  "s": "Board and hand",
+  "id": "board-and-hand",
+  "t": "Cards use these position words:"
+ },
+ {
+  "s": "Board and hand",
+  "id": "board-and-hand",
+  "t": "Behind: the back-row slots touching a front-row slot. Slot 1 has one slot behind it (slot 5), slots 2 and 3 have two each, and slot 4 has one (slot 7)."
+ },
+ {
+  "s": "Board and hand",
+  "id": "board-and-hand",
+  "t": "Next to: the slots beside it in the same row."
+ },
+ {
+  "s": "Board and hand",
+  "id": "board-and-hand",
+  "t": "You also have a hand with 4 slots. During the shop phase, you can move characters freely between your hand and your board, and rearrange your board however you like."
+ },
+ {
+  "s": "Board and hand",
+  "id": "board-and-hand",
+  "t": "When your board and hand are both full, you can't buy another character. The one exception is a character that completes a triple, since the three copies combine into one slot when they upgrade."
+ },
+ {
+  "s": "Board and hand",
+  "id": "board-and-hand",
+  "t": "If an effect tries to summon a character onto a full board, the summon fails."
+ },
+ {
+  "s": "Spells",
+  "id": "spells",
+  "t": "A spell bought from the shop is cast immediately. You can't save it for later."
+ },
+ {
+  "s": "Spells",
+  "id": "spells",
+  "t": "You can only cast one spell per round. Some cards lift that limit, such as spells that say \"You can cast another spell this round\" and the treasure Crystal Ball."
+ },
+ {
+  "s": "Spells",
+  "id": "spells",
+  "t": "Some heroes give you a spell in your hand instead, such as Gwen's Knighthood or Rumplestiltskin's Spinning Gold. A spell in your hand stays there until you choose to cast it."
+ },
+ {
+  "s": "Spells",
+  "id": "spells",
+  "t": "A spell is cast directly on a character when it affects one character that you choose, such as Sugar and Spice or Knighthood. That includes spells that devour a character. When Genie's Wish or Loki casts one of these spells, it still counts as being cast directly on a character, even though the character is chosen at random. Spells that hit random enemies, such as Fireball or Smite, don't count. Cards like Boiling Beaker trigger only on spells cast directly on a character."
+ },
+ {
+  "s": "Spells",
+  "id": "spells",
+  "t": "Spells cast by other effects, such as Deck of Many Things or Monster Book, count as you casting a spell. If that happens during a brawl, a character must be on your board and alive to benefit from it."
+ },
+ {
+  "s": "Spells",
+  "id": "spells",
+  "t": "Spells that damage or weaken enemies, such as Fireball, Smite or Poison Apple, are cast during the shop phase but take effect at the start of the next brawl."
+ },
+ {
+  "s": "Combat",
+  "id": "combat",
+  "t": "Brawls play out automatically. A random player attacks first. Effects like Sad Dracula, Hermes' Sandals and Hermes' Magic Beans give you the first attack. If both players have them, the player with more goes first, and a tie is random."
+ },
+ {
+  "s": "Combat",
+  "id": "combat",
+  "t": "Attack order. Players take turns attacking, one character at a time, until the fight ends."
+ },
+ {
+  "s": "Combat",
+  "id": "combat",
+  "t": "Each player's characters attack in slot order: left to right, front row before back row."
+ },
+ {
+  "s": "Combat",
+  "id": "combat",
+  "t": "Empty slots and characters with 0 Attack are skipped."
+ },
+ {
+  "s": "Combat",
+  "id": "combat",
+  "t": "Each player keeps their place in the order between turns. It moves to their next slot only when the current slot is empty, its character has just attacked, or its character has 0 Attack."
+ },
+ {
+  "s": "Combat",
+  "id": "combat",
+  "t": "A character summoned into the current slot hasn't attacked yet, so it attacks on that player's next turn."
+ },
+ {
+  "s": "Combat",
+  "id": "combat",
+  "t": "If the same slot attacks 5 times in a row, the order moves to the next slot anyway."
+ },
+ {
+  "s": "Combat",
+  "id": "combat",
+  "t": "Targets. An attacking character hits a random enemy in the front row. If the enemy front row is empty, it hits a random enemy in the back row."
+ },
+ {
+  "s": "Combat",
+  "id": "combat",
+  "t": "Damage. The attacker and the defender deal damage to each other. For example, when a 3/2 attacks a 2/3, the 2/3 takes 3 damage and the 3/2 takes 2 damage. A character dies when its Health reaches 0."
+ },
+ {
+  "s": "Combat",
+  "id": "combat",
+  "t": "End of the fight. The brawl continues while any characters can still attack each other. It ends in a draw if both players run out of characters, or if no remaining character on either side can attack, such as two 0/3 characters facing each other. Neither player takes damage in a draw, and for cards that care, a draw counts as neither a win nor a loss."
+ },
+ {
+  "s": "Combat",
+  "id": "combat",
+  "t": "After the fight. All characters heal fully before the next brawl, and bonuses that last \"this brawl\" wear off. Only permanent bonuses stay."
+ },
+ {
+  "s": "Damage, elimination and placement",
+  "id": "damage-elimination-and-placement",
+  "t": "The loser of a brawl takes damage equal to the winner's level plus the number of characters the winner has left. Each surviving upgraded character counts as 3. There is no cap on this damage."
+ },
+ {
+  "s": "Damage, elimination and placement",
+  "id": "damage-elimination-and-placement",
+  "t": "For example, if the winner is level 4 and has 2 regular characters and 1 upgraded character left, the loser takes 4 + 2 + 3 = 9 damage."
+ },
+ {
+  "s": "Damage, elimination and placement",
+  "id": "damage-elimination-and-placement",
+  "t": "A player whose health reaches 0 is eliminated. Players are ranked in the order they're eliminated, and the last player standing takes first place. If players are eliminated in the same round, the one who took more overkill damage places lower. If that's tied too, the one who had less health before the brawl places lower."
+ },
+ {
+  "s": "Damage, elimination and placement",
+  "id": "damage-elimination-and-placement",
+  "t": "Eliminated players can still appear as opponents, as ghosts. A ghost has no hero ability, but abilities that make its characters grow over time keep working."
+ },
+ {
+  "s": "Matchmaking",
+  "id": "matchmaking",
+  "t": "Each round, you're matched against another player semi-randomly. You can't face the same player two rounds in a row unless they're the only other player left."
+ },
+ {
+  "s": "Matchmaking",
+  "id": "matchmaking",
+  "t": "A ghost only fills in when there's an odd number of players left, since you're always paired with a living player when one is available. So each round, at most one player faces a ghost, however many ghosts are in the lobby."
+ },
+ {
+  "s": "Upgrading (tripling)",
+  "id": "upgrading-tripling",
+  "t": "When you have three copies of the same character, they combine into one upgraded version. Copies on your board and in your hand both count."
+ },
+ {
+  "s": "Upgrading (tripling)",
+  "id": "upgrading-tripling",
+  "t": "An upgraded character has stronger stats and usually a stronger ability, often doubled. It keeps the permanent bonuses of all three copies, added together. For example, three Monsters that each have +1/+0 from The Chupacabra become one upgraded Monster with +3/+0."
+ },
+ {
+  "s": "Upgrading (tripling)",
+  "id": "upgrading-tripling",
+  "t": "Tripling a character also earns you a treasure of that character's level (see Treasures)."
+ },
+ {
+  "s": "Upgrading (tripling)",
+  "id": "upgrading-tripling",
+  "t": "An upgraded character can never be tripled again. Upgrades that don't come from tripling give no treasure, such as Knighthood, Hand of Midas, or buying an upgraded character with Excalibur."
+ },
+ {
+  "s": "Upgrading (tripling)",
+  "id": "upgrading-tripling",
+  "t": "Some cards change these rules. Nian, Sea Terror needs only two copies. With King Midas, every character needs only two copies, but those upgrades give no treasure. With Wonder Waddle, level 2 Animals need only two copies. Puff Puffs can't be tripled."
+ },
+ {
+  "s": "Treasures",
+  "id": "treasures",
+  "t": "Treasures give you lasting bonuses. You earn one by tripling a character or completing a quest, and its level matches that character's level."
+ },
+ {
+  "s": "Treasures",
+  "id": "treasures",
+  "t": "When you earn a treasure, you choose 1 of 3 offered at random. You're never offered a treasure you've already picked this game. If you don't want any of the three, you can skip the pick and gain 2 Gold instead."
+ },
+ {
+  "s": "Treasures",
+  "id": "treasures",
+  "t": "If no treasures are left at the level you'd pick from, you're offered treasures one level lower. The level of a pick is set when the pick opens."
+ },
+ {
+  "s": "Treasures",
+  "id": "treasures",
+  "t": "Some heroes are never offered treasures that wouldn't work with their ability. For example, Pan's Shadow is never offered Staff of the Old Toad, since its ability does the same thing."
+ },
+ {
+  "s": "Treasures",
+  "id": "treasures",
+  "t": "You can hold up to 3 treasures. To take a new one when you're full, you replace one you already have. Treasures can't be sold."
+ },
+ {
+  "s": "Treasures",
+  "id": "treasures",
+  "t": "Level 7 treasures only come from effects that raise a treasure's level, such as Treasure Map, Magic Runes, Pandora's Box and the hero Hoard Dragon. These effects stack, but a treasure can never be above level 7: a pick that would go higher is level 7 instead."
+ },
+ {
+  "s": "Keywords",
+  "id": "keywords",
+  "t": "Keyword What it means"
+ },
+ {
+  "s": "Keywords",
+  "id": "keywords",
+  "t": "Slay \"When I attack and kill an enemy, get a bonus.\" A character can have more than one Slay ability, and each one triggers separately. Some cards grant characters Slay abilities or make them trigger extra times (see Support and Slay stacking)."
+ },
+ {
+  "s": "Keywords",
+  "id": "keywords",
+  "t": "Last Breath \"Do something when I die.\" If several Last Breaths trigger at once, the attacking player's resolve first, and each player's resolve in reverse attack order."
+ },
+ {
+  "s": "Keywords",
+  "id": "keywords",
+  "t": "Support \"The characters in front of me get a bonus.\" Supports only work from the back row, where the characters in front are the two front-row slots it touches. Some Supports only affect characters of certain types, such as Fanny's Dwarf Support. The bonus lasts only while the Support character is alive."
+ },
+ {
+  "s": "Keywords",
+  "id": "keywords",
+  "t": "Quest \"Complete my quest to upgrade me and get a treasure.\" The treasure is of the character's level. Progress carries over between rounds, and a quest finished mid-brawl pays out at the start of the next shop phase."
+ },
+ {
+  "s": "Keywords",
+  "id": "keywords",
+  "t": "Ranged \"I don't take damage back when I attack.\" A Ranged character still takes damage when an enemy attacks it."
+ },
+ {
+  "s": "Keywords",
+  "id": "keywords",
+  "t": "Flying \"I attack the back row first.\" If the enemy back row is empty, it attacks the front row."
+ },
+ {
+  "s": "Keywords",
+  "id": "keywords",
+  "t": "Every character also has types, such as Good, Evil, Dwarf, Royal or Animal, and many cards affect only characters of certain types. Good and Evil work like any other type, with one difference: they're opposites, so an effect that makes a character Good stops it being Evil, and the reverse (see Alignment changes under Advanced rules)."
+ },
+ {
+  "s": "Card terms",
+  "id": "card-terms",
+  "t": "These words mean the same thing on every card that uses them."
+ },
+ {
+  "s": "Card terms",
+  "id": "card-terms",
+  "t": "Term Meaning"
+ },
+ {
+  "s": "Card terms",
+  "id": "card-terms",
+  "t": "Your characters During a brawl: the characters on your board. During the shop phase: your board and your hand."
+ },
+ {
+  "s": "Card terms",
+  "id": "card-terms",
+  "t": "Everywhere Your board, your hand, copies in your shop now, and copies that appear in your shop later."
+ },
+ {
+  "s": "Card terms",
+  "id": "card-terms",
+  "t": "Buy Characters you buy from your shop, including at a reduced cost. Characters added to your hand by other effects don't count, even if your hand is full and they go into your shop instead (see Shop limit and cards added to your hand)."
+ },
+ {
+  "s": "Card terms",
+  "id": "card-terms",
+  "t": "Permanently The bonus stays after the brawl ends."
+ },
+ {
+  "s": "Card terms",
+  "id": "card-terms",
+  "t": "Survives damage The character was dealt at least 1 damage and is still alive. Taking no damage doesn't count, so a Ranged attacker doesn't survive damage when it attacks. The exception is a character Soltak Ancient protects: if it's hit while it isn't attacking, it counts as surviving damage even though the damage is prevented."
+ },
+ {
+  "s": "Card terms",
+  "id": "card-terms",
+  "t": "Exact copy A copy that includes the original's permanent bonuses and bonuses that last this brawl, but not aura bonuses (see Types of bonuses)."
+ },
+ {
+  "s": "Card terms",
+  "id": "card-terms",
+  "t": "Plain copy A copy with base stats and no bonuses. It's never upgraded, even if the original was."
+ },
+ {
+  "s": "Card terms",
+  "id": "card-terms",
+  "t": "Transform The character becomes a different card and keeps its permanent bonuses. It loses stats from its ability (see Types of bonuses)."
+ },
+ {
+  "s": "Card terms",
+  "id": "card-terms",
+  "t": "Devour / swallow The character is removed. This doesn't count as dying, so its Last Breath doesn't trigger."
+ },
+ {
+  "s": "Card terms",
+  "id": "card-terms",
+  "t": "Strongest The character with the highest Attack."
+ },
+ {
+  "s": "Card terms",
+  "id": "card-terms",
+  "t": "Healthiest The character with the highest Health."
+ },
+ {
+  "s": "Card terms",
+  "id": "card-terms",
+  "t": "Upgraded The stronger version of a character, usually made by tripling it. Some cards, such as Knighthood, upgrade a character without tripling."
+ },
+ {
+  "s": "Card terms",
+  "id": "card-terms",
+  "t": "Summon Adds a character to the board during a brawl, in or near the summoner's slot (see Summon placement). Fails if the board is full."
+ },
+ {
+  "s": "Shop limit and cards added to your hand",
+  "id": "shop-limit-and-cards-added-to-your-hand",
+  "t": "The shop can hold at most 7 cards. Effects that add extra spells to your shop, such as Big Book of Spells, Potion Master and The Sphinx, take up some of that room, so your shop may show fewer characters. Crystal Ball only adds a spell if there's room."
+ },
+ {
+  "s": "Shop limit and cards added to your hand",
+  "id": "shop-limit-and-cards-added-to-your-hand",
+  "t": "Some effects add a card to your hand, such as Gloves of Thieving, Kidnap, Evil Twin and Ogre Princess. If your hand is full, the card goes into your shop at a cost of 0 instead, and doesn't count as bought. A card added to your shop this way is lost if you roll, or if you don't lock your shop before the brawl."
+ },
+ {
+  "s": "Shop limit and cards added to your hand",
+  "id": "shop-limit-and-cards-added-to-your-hand",
+  "t": "If your shop is also full, the card is usually lost. Ogre Princess is an exception: the characters she adds take the place of characters that would normally appear in your next shop. A character from Ogre Princess is lost only if every character in that shop has already been replaced this way and the shop is full."
+ },
+ {
+  "s": "Summon placement",
+  "id": "summon-placement",
+  "t": "A summoned character goes into the slot of the character that summoned it. If that slot is taken, it goes to the closest open slot in the same row, checking one slot to the right, then one to the left, then two to the right, and so on, then the closest open slot in the other row. If the board is full, the summon fails. When one effect summons several characters, they're placed one at a time by these rules."
+ },
+ {
+  "s": "Summon placement",
+  "id": "summon-placement",
+  "t": "Most summons come from Last Breath abilities, so the summoner's slot is usually the empty slot of the character that just died. If several characters die at once, their Last Breath abilities resolve one at a time, in the order under Order of effects, and each summon is placed when its Last Breath resolves. A Last Breath that resolves earlier gets the first choice of open slots."
+ },
+ {
+  "s": "Order of effects",
+  "id": "order-of-effects",
+  "t": "At the start of a brawl, effects happen in this order:"
+ },
+ {
+  "s": "Order of effects",
+  "id": "order-of-effects",
+  "t": "Ambrosia"
+ },
+ {
+  "s": "Order of effects",
+  "id": "order-of-effects",
+  "t": "Ivory Owl, King Arthur, Heartwood Guardian, Lordy, Toil and Trouble and Jack's Jumping Beans"
+ },
+ {
+  "s": "Order of effects",
+  "id": "order-of-effects",
+  "t": "Ashwood Elm"
+ },
+ {
+  "s": "Order of effects",
+  "id": "order-of-effects",
+  "t": "Robin Wood and Ugly Gosling Helm"
+ },
+ {
+  "s": "Order of effects",
+  "id": "order-of-effects",
+  "t": "The Round Table"
+ },
+ {
+  "s": "Order of effects",
+  "id": "order-of-effects",
+  "t": "Poison Apple"
+ },
+ {
+  "s": "Order of effects",
+  "id": "order-of-effects",
+  "t": "Other spells that take effect at the start of the brawl"
+ },
+ {
+  "s": "Order of effects",
+  "id": "order-of-effects",
+  "t": "Ring of Meteors"
+ },
+ {
+  "s": "Order of effects",
+  "id": "order-of-effects",
+  "t": "Lightning Dragon's bonus attack"
+ },
+ {
+  "s": "Order of effects",
+  "id": "order-of-effects",
+  "t": "Effects in the same step happen in random order."
+ },
+ {
+  "s": "Order of effects",
+  "id": "order-of-effects",
+  "t": "At any other time, when several effects happen at once, they resolve in this order: the hero and spells of the player who attacks first, then the other player's hero and spells, then characters in slot order from 1 to 7, then treasures (top left, top right, bottom middle). Each effect finishes, including anything it sets off, before the next effect starts."
+ },
+ {
+  "s": "Order of effects",
+  "id": "order-of-effects",
+  "t": "Last Breath abilities are an exception: when several trigger at once, the attacking player's resolve first, and each player's resolve in reverse attack order (see Last Breath under Keywords). In the same way, when an effect picks one of several characters that died at the same time, such as Kidnap or Coin of Charon, it picks the one furthest back in attack order."
+ },
+ {
+  "s": "Alignment changes",
+  "id": "alignment-changes",
+  "t": "When effects change a character's alignment, changes from hero abilities and treasures take priority. Otherwise, whichever alignment the character has been changed to more times wins. If it's a tie, the character goes back to its natural alignment."
+ },
+ {
+  "s": "Types of bonuses",
+  "id": "types-of-bonuses",
+  "t": "Bonuses to a character's Attack and Health come in these kinds:"
+ },
+ {
+  "s": "Types of bonuses",
+  "id": "types-of-bonuses",
+  "t": "Permanent bonuses stay on the character for the rest of the game, such as Stoneskin's or the one Riverwish Mermaid's Slay ability grants. Bonuses to characters in your shop, such as Fairy Tail's or Embiggening Stone's, become permanent bonuses to a character once you buy it."
+ },
+ {
+  "s": "Types of bonuses",
+  "id": "types-of-bonuses",
+  "t": "Bonuses that last this brawl wear off at the end of the next brawl, whether they're given during the shop phase or during a brawl, such as Ride of the Valkyries' or Friendly Spirit's Last Breath."
+ },
+ {
+  "s": "Types of bonuses",
+  "id": "types-of-bonuses",
+  "t": "Aura bonuses come from a Support, a treasure such as Sting or Power Orb, or another ability that gives characters a bonus while it lasts. They aren't part of the character. They apply to any character that meets their condition, including characters summoned during a brawl, and stop applying when the character no longer meets it. Some Aura bonuses apply to a slot or a row, such as Sting (whichever character is in slot 1) or The Singing Sword (your front row). When the character or treasure giving an aura bonus is gone, its bonus stops applying. For example, if Fairy Godmother dies during a brawl, your other Good characters lose her +2/+2. When a damaged character loses an aura bonus, its Health only drops if it's now above the character's new maximum, and then only down to that maximum, so losing an aura bonus never makes a character die. For example, a 5/5 Frog Prince supported by Baby Root (+3 Health) is a 5/8. If it takes 2 damage, it has 6 Health. If Baby Root then dies, its maximum drops back to 5, so it becomes a 5/5."
+ },
+ {
+  "s": "Types of bonuses",
+  "id": "types-of-bonuses",
+  "t": "Stats from an ability belong to the ability rather than the character. Shoulder Faeries, Crafty and Scion of the Storm get their stats this way. The character loses them if it transforms. If one of these characters is summoned during a brawl, such as by Mirror Mirror or Croc Bait, it gets its stats from its ability when it's summoned."
+ },
+ {
+  "s": "Types of bonuses",
+  "id": "types-of-bonuses",
+  "t": "When a character is copied or summoned again during a brawl, the kinds work differently:"
+ },
+ {
+  "s": "Types of bonuses",
+  "id": "types-of-bonuses",
+  "t": "An exact copy, such as from Southern Siren, keeps the character's permanent bonuses and bonuses that last this brawl, but not its aura bonuses. It gets aura bonuses from its new side instead."
+ },
+ {
+  "s": "Types of bonuses",
+  "id": "types-of-bonuses",
+  "t": "A plain copy, such as from Evil Twin, keeps none of the character's bonuses and is never upgraded."
+ },
+ {
+  "s": "Types of bonuses",
+  "id": "types-of-bonuses",
+  "t": "A character that Phoenix Feather brings back is the same character, so it keeps its permanent bonuses and bonuses that last this brawl."
+ },
+ {
+  "s": "Types of bonuses",
+  "id": "types-of-bonuses",
+  "t": "If several copies of one of your characters are summoned in a brawl, the permanent bonuses they gain all go back to your original character after the brawl."
+ },
+ {
+  "s": "Support and Slay stacking",
+  "id": "support-and-slay-stacking",
+  "t": "Some cards make Supports apply more than once, and some make Slay abilities trigger more than once. To work out what a character gets, count in this order:"
+ },
+ {
+  "s": "Support and Slay stacking",
+  "id": "support-and-slay-stacking",
+  "t": "How many times each Support applies to the character. It's once, plus one more with Evil Eye (two more with Evil Eye and Mimic). Empress Pea adds one more for herself (two more if she's upgraded). These add together rather than multiplying. Horn of Olympus changes which characters your Supports reach, not how many times they apply."
+ },
+ {
+  "s": "Support and Slay stacking",
+  "id": "support-and-slay-stacking",
+  "t": "How many Slay abilities the character has. Each time Riverwish Mermaid's Support applies, the character gets a separate copy of its Slay ability, on top of any Slay abilities it already has. Slay abilities that other cards give a character count too, such as Sad Dracula's (for the character in slot 1) or Trophy Hunter's."
+ },
+ {
+  "s": "Support and Slay stacking",
+  "id": "support-and-slay-stacking",
+  "t": "How many times each Slay ability triggers. It's once, plus one more each time Baba Yaga's Support applies (two more for an upgraded Baba Yaga)."
+ },
+ {
+  "s": "Support and Slay stacking",
+  "id": "support-and-slay-stacking",
+  "t": "How many times effects that care about Slay triggers go off. Bad Moon, Bounty Board, Shadow Assassin and Jormungand's first ability (for your other characters' Slay triggers) go off once for every Slay trigger. With Mimic, Bad Moon and Bounty Board count each trigger twice."
+ },
+ {
+  "s": "Support and Slay stacking",
+  "id": "support-and-slay-stacking",
+  "t": "For example, say you have Bad Moon, and Empress Pea is supported by Riverwish Mermaid and Baba Yaga. Each Support applies to her twice, so she has two copies of Riverwish Mermaid's Slay ability, and each copy triggers three times (once, plus one extra time for each time Baba Yaga applies). When she slays, that's 6 Slay triggers: she gets +6/+6 from Riverwish Mermaid and +6/+12 from Bad Moon."
+ },
+ {
+  "s": "Quest characters",
+  "id": "quest-characters",
+  "t": "A Quest character that's upgraded without completing its Quest, such as by Knighthood, Hand of Midas or Excalibur, keeps its Quest. It still gives you a treasure when it completes it. If you triple a Quest character, you get the usual treasure for tripling, and the upgraded character keeps its Quest. Its progress is that of whichever copy was furthest along. Progress from the copies doesn't add together."
+ },
+ {
+  "s": "Quest characters",
+  "id": "quest-characters",
+  "t": "If a Quest character summoned during a brawl completes its Quest, you still get the treasure, even though the character isn't on your board after the brawl."
+ },
+ {
+  "s": "Things I'm not sure about",
+  "id": "things-im-not-sure-about",
+  "t": "I'm not sure how the things below work. If you know the answer for certain, please let me know."
+ },
+ {
+  "s": "Things I'm not sure about",
+  "id": "things-im-not-sure-about",
+  "t": "When Robin Wood's −7 Attack applies: one source says effects on the opponent come after all of your own start-of-brawl bonuses. The other puts Robin Wood in the same step as Ugly Gosling Helm, before The Round Table and start-of-brawl spells (the order listed under Order of effects)."
+ },
+ {
+  "s": "Things I'm not sure about",
+  "id": "things-im-not-sure-about",
+  "t": "Mordred's timing: when one of your characters dies, whether Mordred's summon happens before or after Slay and Last Breath abilities that trigger from the same death."
+ },
+ {
+  "s": "Things I'm not sure about",
+  "id": "things-im-not-sure-about",
+  "t": "Potion of Heroism, Lucky Coin and Healing Potion: whether Genie's Wish and Loki can cast them, since each lets you cast another spell that round."
+ },
+ {
+  "s": "Things I'm not sure about",
+  "id": "things-im-not-sure-about",
+  "t": "Matchmaking: exactly how opponents are chosen each round, beyond the basics under Matchmaking."
+ },
+ {
+  "s": "Things I'm not sure about",
+  "id": "things-im-not-sure-about",
+  "t": "Shop timer: the exact length of the shop phase. It starts at about 30 seconds and gets longer as the game goes on."
+ },
+ {
+  "s": "Things I'm not sure about",
+  "id": "things-im-not-sure-about",
+  "t": "Sad Dracula and Last Breath bonuses: if a character's Slay from Sad Dracula gives it +2 Attack, whether Last Breath abilities that pass on its stats, such as Good Boy's, Friendly Spirit's or Wombats in Disguise's, include that +2. One source says they don't."
+ },
+ {
+  "s": "Things I'm not sure about",
+  "id": "things-im-not-sure-about",
+  "t": "Sad Dracula and slot 1: whether any character gets Sad Dracula's Slay ability when slot 1 is empty, and whether a character summoned into slot 1 during a brawl gets it."
+ },
+ {
+  "s": "Things I'm not sure about",
+  "id": "things-im-not-sure-about",
+  "t": "Loki and Crystal Ball: if Loki gets Crystal Ball somehow, such as with Krampus' Sleigh, whether a spell Loki casts directly on a character triggers it."
+ },
+ {
+  "s": "Things I'm not sure about",
+  "id": "things-im-not-sure-about",
+  "t": "Trojan Donkey's summons: whether Trojan Donkey can summon Quest characters or another Trojan Donkey."
+ },
+ {
+  "s": "Things I'm not sure about",
+  "id": "things-im-not-sure-about",
+  "t": "Phoenix Feather and Shoulder Faeries: whether Shoulder Faeries works out its stats again when Phoenix Feather summons it a second time. One player's logs suggest it doesn't."
+ },
+ {
+  "s": "Things I'm not sure about",
+  "id": "things-im-not-sure-about",
+  "t": "Genie's Wish and Crystal Ball: whether a spell Genie's Wish casts directly on a character triggers Crystal Ball. One source says it doesn't."
+ },
+ {
+  "s": "Things I'm not sure about",
+  "id": "things-im-not-sure-about",
+  "t": "Deck of Many Things and the start-of-brawl order: where Deck of Many Things' spell falls in the start-of-brawl order under Order of effects."
+ },
+ {
+  "s": "Things I'm not sure about",
+  "id": "things-im-not-sure-about",
+  "t": "The Great Pumpkin's overflow: when the slot of the dead Evil character a summon replaces is taken (for example, because two of the dead characters died in the same slot), whether the summon goes to the closest open slot to that dead character's slot or to The Great Pumpkin's slot."
+ },
+ {
+  "s": "Things I'm not sure about",
+  "id": "things-im-not-sure-about",
+  "t": "Phoenix Feather and ties: if two of your characters tied for the highest Attack die at the same moment, which one Phoenix Feather summons."
+ }
+]

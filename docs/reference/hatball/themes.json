@@ -1,0 +1,1458 @@
+[
+ {
+  "name": "Hat Ball Fork",
+  "key": "Wizard's Familiar",
+  "Treasures": [
+   "Crystal Ball",
+   "Merlin's Hat",
+   "Forking Rod"
+  ],
+  "Characters": [
+   "Spell Weaver",
+   "Aon",
+   "Scion of the Storm"
+  ],
+  "Spells": [
+   "True Love's Kiss",
+   "Wizard's Test",
+   "Beauty's Influence"
+  ],
+  "Heroes": [
+   "Peter Pants",
+   "Potion Master",
+   "The Sphinx"
+  ],
+  "build": true,
+  "order": 1,
+  "dates": null
+ },
+ {
+  "name": "Half Spells",
+  "key": "Monster Book",
+  "Treasures": [
+   "Deck of Many Things",
+   "The 9th Book of Merlin",
+   "Big Book of Spells"
+  ],
+  "Characters": [
+   "Scion of the Storm",
+   "Wizard's Familiar",
+   "Sporko"
+  ],
+  "Spells": [
+   "Poison Apple",
+   "Falling Stars",
+   "Pigomorph"
+  ],
+  "Heroes": [
+   "Loki",
+   "Merlin",
+   "The Cursed King"
+  ],
+  "build": true,
+  "order": 17,
+  "dates": null
+ },
+ {
+  "name": "Slay all day",
+  "key": "Baba Yaga",
+  "Treasures": [
+   "Horn of Olympus",
+   "Evil Eye",
+   "Bounty Board"
+  ],
+  "Characters": [
+   "Riverwish Mermaid",
+   "Lightning Dragon",
+   "Jormungand"
+  ],
+  "Spells": [
+   "Hermes' Magic Beans",
+   "Blaze of Glory",
+   "Kidnap"
+  ],
+  "Heroes": [
+   "Pan's Shadow",
+   "Sad Dracula",
+   "Morgan le Fay"
+  ],
+  "build": true,
+  "order": 27,
+  "dates": null
+ },
+ {
+  "name": "Queen Pea",
+  "key": "Empress Pea",
+  "Treasures": [
+   "Horn of Olympus",
+   "Evil Eye",
+   "Mimic"
+  ],
+  "Characters": [
+   "Riverwish Mermaid",
+   "Baba Yaga",
+   "Echowood"
+  ],
+  "Spells": [
+   "Knighthood",
+   "Hermes' Magic Beans",
+   "For Glory!"
+  ],
+  "Heroes": [
+   "Pup the Magic Dragon",
+   "Trophy Hunter",
+   "Muerte"
+  ],
+  "build": true,
+  "order": 33,
+  "dates": null
+ },
+ {
+  "name": "Hi ho!",
+  "key": "Lordy",
+  "Treasures": [
+   "Deepstone Mine",
+   "Ambrosia",
+   "Hand of Midas"
+  ],
+  "Characters": [
+   "Tweedle Dee",
+   "Triply",
+   "Angry"
+  ],
+  "Spells": [
+   "Hi Ho!",
+   "Knighthood",
+   "Falling Stars"
+  ],
+  "Heroes": [
+   "The Headless Horseman",
+   "Jack's Giant",
+   "King Midas"
+  ],
+  "build": true,
+  "order": 45,
+  "dates": null
+ },
+ {
+  "name": "Trees",
+  "key": "Ashwood Elm",
+  "Treasures": [
+   "The Round Table",
+   "Phoenix Feather",
+   "Staff of the Old Toad"
+  ],
+  "Characters": [
+   "Burn Beard",
+   "Echowood",
+   "Robin Wood"
+  ],
+  "Spells": [
+   "Expo-Natural Growth",
+   "Gigantify",
+   "Stoneskin"
+  ],
+  "Heroes": [
+   "Xelhua",
+   "Pan's Shadow",
+   "Apocalypse"
+  ],
+  "build": true,
+  "order": 43,
+  "dates": null
+ },
+ {
+  "name": "Scam",
+  "key": "The Great Pumpkin",
+  "Treasures": [
+   "Summoning Portal",
+   "The Singing Sword",
+   "Ancient Sarcophagus"
+  ],
+  "Characters": [
+   "Rotten Appletree",
+   "Medusa",
+   "Doombreath"
+  ],
+  "Spells": [
+   "Croc Bait",
+   "Pigomorph",
+   "Poison Apple"
+  ],
+  "Heroes": [
+   "Evella",
+   "Apocalypse",
+   "Fallen Angel"
+  ],
+  "build": true,
+  "order": 24,
+  "dates": null
+ },
+ {
+  "name": "Good Boy",
+  "key": "Good Boy",
+  "Treasures": [
+   "Mirror Mirror",
+   "Ugly Gosling Helm",
+   "Sting"
+  ],
+  "Characters": [
+   "Robin Wood",
+   "Court Wizard",
+   "Hercules"
+  ],
+  "Spells": [
+   "Beauty's Influence",
+   "Evil Twin",
+   "Knighthood"
+  ],
+  "Heroes": [
+   "Phoenix Angel",
+   "Pied Piper",
+   "Beauty"
+  ],
+  "build": true,
+  "order": 25,
+  "dates": null
+ },
+ {
+  "name": "Copycat",
+  "key": "Copycat",
+  "Treasures": [
+   "Crown of Atlas",
+   "Hermes' Sandals",
+   "Monkey's Paw"
+  ],
+  "Characters": [
+   "Good Boy",
+   "Monster Book",
+   "Wombats in Disguise"
+  ],
+  "Spells": [
+   "Croc Bait",
+   "Hermes' Magic Beans",
+   "Knighthood"
+  ],
+  "Heroes": [
+   "Pied Piper",
+   "Wonder Waddle",
+   "Muerte"
+  ],
+  "build": true,
+  "order": 6,
+  "dates": null
+ },
+ {
+  "name": "Echowood",
+  "key": "Echowood",
+  "Treasures": [
+   "Ivory Owl",
+   "Summoning Portal",
+   "Spear of Achilles"
+  ],
+  "Characters": [
+   "Wombats in Disguise",
+   "Tweedle Dee",
+   "Burn Beard"
+  ],
+  "Spells": [
+   "Gingerbread Party",
+   "Croc Bait",
+   "Wizard's Test"
+  ],
+  "Heroes": [
+   "Mask",
+   "Grandmother",
+   "Pied Piper"
+  ],
+  "build": true,
+  "order": 4,
+  "dates": null
+ },
+ {
+  "name": "The World Tree",
+  "key": "The World Tree",
+  "Treasures": [
+   "The 9th Book of Merlin",
+   "Sky Castle",
+   "Mimic"
+  ],
+  "Characters": [
+   "Lordy",
+   "Good Boy",
+   "Court Wizard"
+  ],
+  "Spells": [
+   "Beauty's Influence",
+   "Shard of the Ice Queen",
+   "Jekyll's Concoction"
+  ],
+  "Heroes": [
+   "Hoard Dragon",
+   "Celestial Tiger",
+   "Beauty"
+  ],
+  "build": true,
+  "order": 11,
+  "dates": null
+ },
+ {
+  "name": "Summons",
+  "key": "Bearstein",
+  "Treasures": [
+   "Summoning Portal",
+   "The Singing Sword",
+   "Sting"
+  ],
+  "Characters": [
+   "Baby Bear",
+   "Three Big Pigs",
+   "Time Flies"
+  ],
+  "Spells": [
+   "Evil Twin",
+   "Croc Bait",
+   "Pigomorph"
+  ],
+  "Heroes": [
+   "Geppetto",
+   "Pied Piper",
+   "Mordred"
+  ],
+  "build": true,
+  "order": 29,
+  "dates": null
+ },
+ {
+  "name": "Treasure hunter",
+  "key": "Hoard Dragon",
+  "Treasures": [
+   "Treasure Map",
+   "Magic Runes",
+   "Noble Steed"
+  ],
+  "Characters": [
+   "Nian, Sea Terror",
+   "Lancelot",
+   "Cinder-Ella"
+  ],
+  "Spells": [
+   "Evil Twin",
+   "Free Roll",
+   "Kidnap"
+  ],
+  "Heroes": [
+   "Celestial Tiger",
+   "Morgan le Fay",
+   "Sir Galahad"
+  ],
+  "build": true,
+  "order": 44,
+  "dates": null
+ },
+ {
+  "name": "Gold rush",
+  "key": "Golden Chicken",
+  "Treasures": [
+   "Fool's Gold",
+   "Piggie Bank",
+   "Secret Stash"
+  ],
+  "Characters": [
+   "Prized Pig",
+   "Greedy",
+   "Kitty Cutpurse"
+  ],
+  "Spells": [
+   "Lucky Coin",
+   "Reckless Wager",
+   "Forbidden Fruit"
+  ],
+  "Heroes": [
+   "Rumplestiltskin",
+   "Goldilocks",
+   "Sharebear"
+  ],
+  "build": false,
+  "order": 15,
+  "dates": null
+ },
+ {
+  "name": "Here be dragons",
+  "key": "Feasting Dragon",
+  "Treasures": [
+   "Dragon Nest",
+   "Locked Chest",
+   "Magic Sword +100"
+  ],
+  "Characters": [
+   "Baby Dragon",
+   "Lightning Dragon",
+   "Doombreath"
+  ],
+  "Spells": [
+   "Fireball",
+   "Lightning Bolt",
+   "For Glory!"
+  ],
+  "Heroes": [
+   "Hoard Dragon",
+   "Pup the Magic Dragon",
+   "Celestial Tiger"
+  ],
+  "build": false,
+  "order": 38,
+  "dates": null
+ },
+ {
+  "name": "Down the rabbit hole",
+  "key": "Mad Catter",
+  "Treasures": [
+   "Fancy Pants",
+   "Spinning Wheel",
+   "Locked Chest"
+  ],
+  "Characters": [
+   "Queen of Hearts",
+   "Tweedle Dee",
+   "Copycat"
+  ],
+  "Spells": [
+   "Drink Me Potion",
+   "Shrink Drink",
+   "Gigantify"
+  ],
+  "Heroes": [
+   "The Cursed King",
+   "Skip, the Time Skipper",
+   "Celestial Tiger"
+  ],
+  "build": false,
+  "order": 23,
+  "dates": null
+ },
+ {
+  "name": "Who's afraid of the Big Bad Wolf?",
+  "key": "Big Bad Wolf",
+  "Treasures": [
+   "Shepherd's Sling",
+   "Bad Moon",
+   "Moonsong Horn"
+  ],
+  "Characters": [
+   "Three Big Pigs",
+   "Princess Peep",
+   "B-a-a-d Billy Gruff"
+  ],
+  "Spells": [
+   "Pigomorph",
+   "Earthquake",
+   "The End"
+  ],
+  "Heroes": [
+   "Grandmother",
+   "Goldilocks",
+   "Pied Piper"
+  ],
+  "build": false,
+  "order": 20,
+  "dates": null
+ },
+ {
+  "name": "Mount Olympus",
+  "key": "Hercules",
+  "Treasures": [
+   "Horn of Olympus",
+   "Spear of Achilles",
+   "Eye of Ares"
+  ],
+  "Characters": [
+   "Medusa",
+   "Labyrinth Minotaur",
+   "Southern Siren"
+  ],
+  "Spells": [
+   "Blessing of Athena",
+   "Hermes' Magic Beans",
+   "Lightning Bolt"
+  ],
+  "Heroes": [
+   "Charon",
+   "The Fates",
+   "The Sphinx"
+  ],
+  "build": false,
+  "order": 12,
+  "dates": null
+ },
+ {
+  "name": "The Hobbit",
+  "key": "Hoard Dragon",
+  "Treasures": [
+   "Deepstone Mine",
+   "Sting",
+   "Treasure Map"
+  ],
+  "Characters": [
+   "Lordy",
+   "Feasting Dragon",
+   "Bearstein"
+  ],
+  "Spells": [
+   "Hi Ho!",
+   "Fireball",
+   "Fog"
+  ],
+  "Heroes": [
+   "Merlin",
+   "King Midas",
+   "Pan's Shadow"
+  ],
+  "build": false,
+  "order": 22,
+  "dates": null
+ },
+ {
+  "name": "The Lord of the Rings",
+  "key": "Lordy",
+  "Treasures": [
+   "Ring of Meteors",
+   "Ring of Regeneration",
+   "Ring of Thunder"
+  ],
+  "Characters": [
+   "King Arthur",
+   "Soltak Ancient",
+   "Water Wraith"
+  ],
+  "Spells": [
+   "Ride of the Valkyries",
+   "Luna's Grace",
+   "Healing Potion"
+  ],
+  "Heroes": [
+   "Merlin",
+   "The Cursed King",
+   "Fallen Angel"
+  ],
+  "build": false,
+  "order": 5,
+  "dates": null
+ },
+ {
+  "name": "Camelot",
+  "key": "King Arthur",
+  "Treasures": [
+   "The Round Table",
+   "Excalibur",
+   "The Holy Grail"
+  ],
+  "Characters": [
+   "Lancelot",
+   "Lady of the Lake",
+   "The Green Knight"
+  ],
+  "Spells": [
+   "Knighthood",
+   "Queen's Grace",
+   "For Glory!"
+  ],
+  "Heroes": [
+   "Merlin",
+   "Morgan le Fay",
+   "Mordred"
+  ],
+  "build": false,
+  "order": 9,
+  "dates": null
+ },
+ {
+  "name": "Merrie England",
+  "key": "Robin Wood",
+  "Treasures": [
+   "Tell Tale Quiver",
+   "The Round Table",
+   "Excalibur"
+  ],
+  "Characters": [
+   "Robin Wood",
+   "Sherwood Sureshot",
+   "King Arthur"
+  ],
+  "Spells": [
+   "Queen's Grace",
+   "Knighthood",
+   "For Glory!"
+  ],
+  "Heroes": [
+   "Sir Galahad",
+   "Gwen",
+   "Mordred"
+  ],
+  "build": false,
+  "order": 18,
+  "dates": null
+ },
+ {
+  "name": "Shrek",
+  "key": "Ogre Princess",
+  "Treasures": [
+   "Mirror Mirror",
+   "Sky Castle",
+   "Fairy Queen's Wand"
+  ],
+  "Characters": [
+   "Trojan Donkey",
+   "Kitty Cutpurse",
+   "Fairy Godmother"
+  ],
+  "Spells": [
+   "True Love's Kiss",
+   "Drink Me Potion",
+   "Pigomorph"
+  ],
+  "Heroes": [
+   "Hoard Dragon",
+   "Big Bad Wolf",
+   "Rumplestiltskin"
+  ],
+  "build": false,
+  "order": 7,
+  "dates": null
+ },
+ {
+  "name": "Beauty and the Beast",
+  "key": "Beauty",
+  "Treasures": [
+   "Cursed Throne",
+   "Mirror Mirror",
+   "Sky Castle"
+  ],
+  "Characters": [
+   "Lonely Prince",
+   "Ogre Princess",
+   "Court Wizard"
+  ],
+  "Spells": [
+   "Beauty's Influence",
+   "True Love's Kiss",
+   "Masquerade Ball"
+  ],
+  "Heroes": [
+   "The Cursed King",
+   "Geppetto",
+   "Evella"
+  ],
+  "build": false,
+  "order": 3,
+  "dates": null
+ },
+ {
+  "name": "Living dangerously",
+  "key": "Humpty Dumpty",
+  "Treasures": [
+   "Needle Nose Daggers",
+   "Deck of Many Things",
+   "Pandora's Box"
+  ],
+  "Characters": [
+   "Prized Pig",
+   "Polywoggle",
+   "Blind Mouse"
+  ],
+  "Spells": [
+   "Reckless Wager",
+   "Genie's Wish",
+   "Wish Upon a Star"
+  ],
+  "Heroes": [
+   "Loki",
+   "Morgan le Fay",
+   "King Midas"
+  ],
+  "build": false,
+  "order": 35,
+  "dates": null
+ },
+ {
+  "name": "Roll the dice",
+  "key": "Roll the Dice",
+  "Treasures": [
+   "Locked Chest",
+   "Pandora's Box",
+   "Deck of Many Things"
+  ],
+  "Characters": [
+   "Wombats in Disguise",
+   "Trojan Donkey",
+   "Ogre Princess"
+  ],
+  "Spells": [
+   "Genie's Wish",
+   "True Love's Kiss",
+   "Shard of the Ice Queen"
+  ],
+  "Heroes": [
+   "Mad Catter",
+   "Loki",
+   "Apocalypse"
+  ],
+  "build": false,
+  "order": 32,
+  "dates": null
+ },
+ {
+  "name": "Hidden and obscure",
+  "key": "Easter Egg",
+  "Treasures": [
+   "Fairy Queen's Wand",
+   "The Holy Grail",
+   "Pandora's Box"
+  ],
+  "Characters": [
+   "Triply",
+   "Awoken Princess",
+   "Frog Prince"
+  ],
+  "Spells": [
+   "Spinning Gold",
+   "It Was All a Dream",
+   "Croc Bait"
+  ],
+  "Heroes": [
+   "Iggy",
+   "Big Bad Wolf",
+   "Mask"
+  ],
+  "build": false,
+  "order": 2,
+  "dates": null
+ },
+ {
+  "name": "Really bad cards",
+  "key": "Kitty Cutpurse",
+  "Treasures": [
+   "Dancing Sword",
+   "Coin of Charon",
+   "Ring of Thunder"
+  ],
+  "Characters": [
+   "Puff Puff",
+   "Happy Little Tree",
+   "Darkwood Creeper"
+  ],
+  "Spells": [
+   "Magic Research",
+   "Earthquake",
+   "Witch's Brew"
+  ],
+  "Heroes": [
+   "Krampus",
+   "Mihri, King Lion",
+   "The Sphinx"
+  ],
+  "build": false,
+  "order": 41,
+  "dates": null
+ },
+ {
+  "name": "High rolling dreams",
+  "key": "Wish Upon a Star",
+  "Treasures": [
+   "Treasure Map",
+   "Crystal Ball",
+   "The Holy Grail"
+  ],
+  "Characters": [
+   "Polywoggle",
+   "Ogre Princess",
+   "Feasting Dragon"
+  ],
+  "Spells": [
+   "True Love's Kiss",
+   "Mixawizzle",
+   "Drink Me Potion"
+  ],
+  "Heroes": [
+   "Trophy Hunter",
+   "Hoard Dragon",
+   "The Fates"
+  ],
+  "build": false,
+  "order": 26,
+  "dates": null
+ },
+ {
+  "name": "Too good for this sinful world",
+  "key": "King Arthur",
+  "Treasures": [
+   "Deepstone Mine",
+   "The Round Table",
+   "The 9th Book of Merlin"
+  ],
+  "Characters": [
+   "Copycat",
+   "Tweedle Dee",
+   "Shoulder Faeries"
+  ],
+  "Spells": [
+   "Mixawizzle",
+   "The End",
+   "Fireball"
+  ],
+  "Heroes": [
+   "Phoenix Angel",
+   "Sad Dracula",
+   "Wonder Waddle"
+  ],
+  "build": false,
+  "order": 31,
+  "dates": null
+ },
+ {
+  "name": "Just good enough",
+  "key": "Medusa",
+  "Treasures": [
+   "Sting",
+   "Ambrosia",
+   "Spear of Achilles"
+  ],
+  "Characters": [
+   "The White Stag",
+   "Rotten Appletree",
+   "Robin Wood"
+  ],
+  "Spells": [
+   "Lucky Coin",
+   "Free Roll",
+   "Pigomorph"
+  ],
+  "Heroes": [
+   "Fallen Angel",
+   "Pied Piper",
+   "The Cursed King"
+  ],
+  "build": false,
+  "order": 34,
+  "dates": null
+ },
+ {
+  "name": "Sidney's favorites",
+  "key": "Feasting Dragon",
+  "Treasures": [
+   "Skip's Skipping Stone",
+   "Crystal Ball",
+   "The World Tree"
+  ],
+  "Characters": [
+   "Brave Princess",
+   "Wombats in Disguise",
+   "Prized Pig"
+  ],
+  "Spells": [
+   "True Love's Kiss",
+   "Wish Upon a Star",
+   "It Was All a Dream"
+  ],
+  "Heroes": [
+   "Peter Pants",
+   "Fallen Angel",
+   "Skip, the Time Skipper"
+  ],
+  "build": false,
+  "order": 46,
+  "dates": null
+ },
+ {
+  "name": "Sarah's favorites",
+  "key": "Ogre Princess",
+  "Treasures": [
+   "Cursed Throne",
+   "Treasure Map",
+   "Embiggening Stone"
+  ],
+  "Characters": [
+   "King Arthur",
+   "Good Boy",
+   "Baba Yaga"
+  ],
+  "Spells": [
+   "True Love's Kiss",
+   "The End",
+   "Fog"
+  ],
+  "Heroes": [
+   "Gwen",
+   "The Fates",
+   "Beauty"
+  ],
+  "build": false,
+  "order": 36,
+  "dates": null
+ },
+ {
+  "name": "Off to Oz",
+  "key": "Wicked Witch of the East",
+  "Treasures": [
+   "Fool's Gold",
+   "Sky Castle",
+   "Hermes' Sandals"
+  ],
+  "Characters": [
+   "Good Witch of the South",
+   "Good Boy",
+   "Rotten Appletree"
+  ],
+  "Spells": [
+   "It Was All a Dream",
+   "Lightning Bolt",
+   "Toil and Trouble"
+  ],
+  "Heroes": [
+   "Mihri, King Lion",
+   "Jack's Giant",
+   "The Headless Horseman"
+  ],
+  "build": false,
+  "order": 30,
+  "dates": null
+ },
+ {
+  "name": "Snow White",
+  "key": "Princess Wight",
+  "Treasures": [
+   "Deepstone Mine",
+   "Ancient Sarcophagus",
+   "Mirror Mirror"
+  ],
+  "Characters": [
+   "Bossy",
+   "Crafty",
+   "Lucky"
+  ],
+  "Spells": [
+   "Hi Ho!",
+   "Poison Apple",
+   "True Love's Kiss"
+  ],
+  "Heroes": [
+   "Evella",
+   "Pied Piper",
+   "Morgan le Fay"
+  ],
+  "build": false,
+  "order": 14,
+  "dates": null
+ },
+ {
+  "name": "Monster mash",
+  "key": "Oni Tyrant",
+  "Treasures": [
+   "Monster Manual",
+   "Cursed Throne",
+   "Dracula's Saber"
+  ],
+  "Characters": [
+   "The Chupacabra",
+   "Shadow Assassin",
+   "Boom Hilda"
+  ],
+  "Spells": [
+   "Jekyll's Concoction",
+   "Feed the Kraken",
+   "Shrivel"
+  ],
+  "Heroes": [
+   "The Headless Horseman",
+   "Trophy Hunter",
+   "Big Bad Wolf"
+  ],
+  "build": false,
+  "order": 42,
+  "dates": null
+ },
+ {
+  "name": "The rotting wood",
+  "key": "Corrupted Heartwood",
+  "Treasures": [
+   "Dark Contract",
+   "Bad Moon",
+   "Staff of the Old Toad"
+  ],
+  "Characters": [
+   "Darkwood Creeper",
+   "Rotten Appletree",
+   "Heartwood Guardian"
+  ],
+  "Spells": [
+   "Poison Apple",
+   "Fog",
+   "Shrivel"
+  ],
+  "Heroes": [
+   "Pan's Shadow",
+   "The Headless Horseman",
+   "Sad Dracula"
+  ],
+  "build": false,
+  "order": 10,
+  "dates": null
+ },
+ {
+  "name": "Plain and simple",
+  "key": "Jack's Giant",
+  "Treasures": [
+   "Power Orb",
+   "Three of Swords",
+   "Three of Shields"
+  ],
+  "Characters": [
+   "B-a-a-d Billy Gruff",
+   "Tiny",
+   "Juliet"
+  ],
+  "Spells": [
+   "Blessing of Athena",
+   "Burning Palm",
+   "Stoneskin"
+  ],
+  "Heroes": [
+   "Grandmother",
+   "Mrs. Claus",
+   "Krampus"
+  ],
+  "build": false,
+  "order": 8,
+  "dates": null
+ },
+ {
+  "name": "Double trouble",
+  "key": "Reduplicator",
+  "Treasures": [
+   "Mimic",
+   "Wand of Weirding",
+   "Evil Eye"
+  ],
+  "Characters": [
+   "Dubly",
+   "Baba Yaga",
+   "Echowood"
+  ],
+  "Spells": [
+   "Spinning Gold",
+   "Evil Twin",
+   "Free Roll"
+  ],
+  "Heroes": [
+   "Celestial Tiger",
+   "Muerte",
+   "Zippee the Zombee"
+  ],
+  "build": false,
+  "order": 16,
+  "dates": null
+ },
+ {
+  "name": "Peter Pan",
+  "key": "Peter Pants",
+  "Treasures": [
+   "Fountain of Youth",
+   "Fairy Tail",
+   "Treasure Map"
+  ],
+  "Characters": [
+   "Shoulder Faeries",
+   "Captain Croc",
+   "Riverwish Mermaid"
+  ],
+  "Spells": [
+   "Croc Bait",
+   "Wish Upon a Star",
+   "Feed the Kraken"
+  ],
+  "Heroes": [
+   "Pan's Shadow",
+   "Celestial Tiger",
+   "Trophy Hunter"
+  ],
+  "build": false,
+  "order": 19,
+  "dates": null
+ },
+ {
+  "name": "Cinderella",
+  "key": "Cinder-Ella",
+  "Treasures": [
+   "Fancy Pants",
+   "Hermes' Sandals",
+   "Fairy Queen's Wand"
+  ],
+  "Characters": [
+   "Fairy Godmother",
+   "Lonely Prince",
+   "The Great Pumpkin"
+  ],
+  "Spells": [
+   "Masquerade Ball",
+   "Pigomorph",
+   "True Love's Kiss"
+  ],
+  "Heroes": [
+   "Evella",
+   "Beauty",
+   "Phoenix Angel"
+  ],
+  "build": false,
+  "order": 40,
+  "dates": null
+ },
+ {
+  "name": "Puff Puffs",
+  "key": "Puff Puff",
+  "Treasures": [
+   "Fool's Gold",
+   "Staff of the Old Toad",
+   "The World Tree"
+  ],
+  "Characters": [
+   "Baby Puff Puff",
+   "Puff Puff",
+   "Puff Puff"
+  ],
+  "Spells": [
+   "Evil Twin",
+   "Knighthood",
+   "Lucky Coin"
+  ],
+  "Heroes": [
+   "Puffy",
+   "Muerte",
+   "Trophy Hunter"
+  ],
+  "build": true,
+  "order": 37,
+  "dates": null
+ },
+ {
+  "name": "Royals",
+  "key": "King Arthur",
+  "Treasures": [
+   "Sky Castle",
+   "Cursed Throne",
+   "Noble Steed"
+  ],
+  "Characters": [
+   "Sherwood Sureshot",
+   "Brave Princess",
+   "The Nutcracker"
+  ],
+  "Spells": [
+   "Queen's Grace",
+   "Knighthood",
+   "For Glory!"
+  ],
+  "Heroes": [
+   "Mihri, King Lion",
+   "Gwen",
+   "Sir Galahad"
+  ],
+  "build": true,
+  "order": 21,
+  "dates": null
+ },
+ {
+  "name": "Early game Evil",
+  "key": "Queen of Hearts",
+  "Treasures": [
+   "Ancient Sarcophagus",
+   "Dancing Sword",
+   "Dark Contract"
+  ],
+  "Characters": [
+   "Black Cat",
+   "Labyrinth Minotaur",
+   "Wicked Witch of the East"
+  ],
+  "Spells": [
+   "Witch's Brew",
+   "Shard of the Ice Queen",
+   "Jekyll's Concoction"
+  ],
+  "Heroes": [
+   "Krampus",
+   "Evella",
+   "Fallen Angel"
+  ],
+  "build": true,
+  "order": 28,
+  "dates": null
+ },
+ {
+  "name": "Midgame Good",
+  "key": "Fairy Godmother",
+  "Treasures": [
+   "Fountain of Youth",
+   "Crown of Atlas",
+   "Shepherd's Sling"
+  ],
+  "Characters": [
+   "Princess Peep",
+   "Zebracorn",
+   "Good Witch of the South"
+  ],
+  "Spells": [
+   "Sugar and Spice",
+   "Beauty's Influence",
+   "Queen's Grace"
+  ],
+  "Heroes": [
+   "Mrs. Claus",
+   "Phoenix Angel",
+   "Fallen Angel"
+  ],
+  "build": true,
+  "order": 13,
+  "dates": null
+ },
+ {
+  "name": "Midgame Dwarves",
+  "key": "Angry",
+  "Treasures": [
+   "Ring of Meteors",
+   "Deepstone Mine",
+   "Three of Shields"
+  ],
+  "Characters": [
+   "Fanny",
+   "Amy",
+   "Greedy"
+  ],
+  "Spells": [
+   "Falling Stars",
+   "Hi Ho!",
+   "Reckless Wager"
+  ],
+  "Heroes": [
+   "Jack's Giant",
+   "Loki",
+   "King Midas"
+  ],
+  "build": true,
+  "order": 39,
+  "dates": null
+ },
+ {
+  "name": "Christmas",
+  "key": "Mrs. Claus",
+  "Treasures": [
+   "Krampus' Sleigh",
+   "Pandora's Box",
+   "The World Tree"
+  ],
+  "Characters": [
+   "The Nutcracker",
+   "Gingerbread Knight",
+   "The White Stag"
+  ],
+  "Spells": [
+   "Gingerbread Party",
+   "Candy Cannon",
+   "Shard of the Ice Queen"
+  ],
+  "Heroes": [
+   "Krampus",
+   "Sharebear",
+   "Geppetto"
+  ],
+  "build": false,
+  "order": null,
+  "dates": [
+   "12-24",
+   "12-25"
+  ]
+ },
+ {
+  "name": "New Year's",
+  "key": "Time Flies",
+  "Treasures": [
+   "Skip's Skipping Stone",
+   "Fountain of Youth",
+   "Fairy Queen's Wand"
+  ],
+  "Characters": [
+   "Cinder-Ella",
+   "Sleeping Princess",
+   "Awoken Princess"
+  ],
+  "Spells": [
+   "The End",
+   "Wish Upon a Star",
+   "It Was All a Dream"
+  ],
+  "Heroes": [
+   "Skip, the Time Skipper",
+   "The Fates",
+   "Apocalypse"
+  ],
+  "build": false,
+  "order": null,
+  "dates": [
+   "12-31",
+   "01-01"
+  ]
+ },
+ {
+  "name": "Valentine's Day",
+  "key": "Cupid",
+  "Treasures": [
+   "Noble Steed",
+   "Moonsong Horn",
+   "Fancy Pants"
+  ],
+  "Characters": [
+   "Romeo",
+   "Juliet",
+   "Lonely Prince"
+  ],
+  "Spells": [
+   "True Love's Kiss",
+   "Beauty's Influence",
+   "Masquerade Ball"
+  ],
+  "Heroes": [
+   "Beauty",
+   "Phoenix Angel",
+   "Sir Galahad"
+  ],
+  "build": false,
+  "order": null,
+  "dates": [
+   "02-13",
+   "02-14"
+  ]
+ },
+ {
+  "name": "April Fools'",
+  "key": "Fool's Gold",
+  "Treasures": [
+   "Mimic",
+   "Mirror Mirror",
+   "Pandora's Box"
+  ],
+  "Characters": [
+   "Copycat",
+   "Wombats in Disguise",
+   "Dubly"
+  ],
+  "Spells": [
+   "Mixawizzle",
+   "Masquerade Ball",
+   "Pigomorph"
+  ],
+  "Heroes": [
+   "Loki",
+   "Mask",
+   "Mad Catter"
+  ],
+  "build": false,
+  "order": null,
+  "dates": [
+   "04-01"
+  ]
+ },
+ {
+  "name": "Easter",
+  "key": "Easter Egg",
+  "Treasures": [
+   "Jack's Jumping Beans",
+   "Fountain of Youth",
+   "Fairy Tail"
+  ],
+  "Characters": [
+   "Humpty Dumpty",
+   "Polywoggle",
+   "Happy Little Tree"
+  ],
+  "Spells": [
+   "Expo-Natural Growth",
+   "Luna's Grace",
+   "Sugar and Spice"
+  ],
+  "Heroes": [
+   "Wonder Waddle",
+   "Phoenix Angel",
+   "Pup the Magic Dragon"
+  ],
+  "build": false,
+  "order": null,
+  "dates": [
+   "easter-1",
+   "easter"
+  ]
+ },
+ {
+  "name": "Halloween",
+  "key": "Toil and Trouble",
+  "Treasures": [
+   "Haunted Helm",
+   "Ancient Sarcophagus",
+   "Coin of Charon"
+  ],
+  "Characters": [
+   "Friendly Spirit",
+   "Wretched Mummy",
+   "Vain-Pire"
+  ],
+  "Spells": [
+   "Candy Cannon",
+   "Witch's Brew",
+   "Poison Apple"
+  ],
+  "Heroes": [
+   "Muerte",
+   "Sad Dracula",
+   "The Headless Horseman"
+  ],
+  "build": false,
+  "order": null,
+  "dates": [
+   "10-30",
+   "10-31"
+  ]
+ },
+ {
+  "name": "Storybook Brawl's birthday",
+  "key": "Brave Princess",
+  "Treasures": [
+   "Ivory Owl",
+   "Monkey's Paw",
+   "Merlin's Hat"
+  ],
+  "Characters": [
+   "Princess Wight",
+   "Good Boy",
+   "Humpty Dumpty"
+  ],
+  "Spells": [
+   "Free Roll",
+   "Turkish Delight",
+   "Knighthood"
+  ],
+  "Heroes": [
+   "Geppetto",
+   "Hoard Dragon",
+   "Jack's Giant",
+   "Krampus",
+   "Merlin",
+   "Mrs. Claus",
+   "Pup the Magic Dragon",
+   "The Fates"
+  ],
+  "build": false,
+  "order": null,
+  "dates": [
+   "06-18",
+   "11-01"
+  ]
+ }
+]

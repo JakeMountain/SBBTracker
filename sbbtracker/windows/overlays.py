@@ -19,6 +19,7 @@ from sbbtracker.utils.portrait_order import PortraitReader, forget_art
 from sbbtracker.utils.sbb_window_utils import get_sbb_rect
 from sbbtracker.utils.sbb_logic_utils import round_to_xp
 from sbbtracker.windows.board_comps import BoardComp
+from sbbtracker.windows.croc_hover import CrocHover
 from sbbtracker.windows.constants import default_bg_color_rgb
 from sbbtracker.windows.overlay_state import OverlayState, order_places  # noqa: F401  (order_places: re-exported)
 
@@ -161,6 +162,7 @@ class OverlayWindow(QMainWindow):
         self.show_button.setVisible(settings.get(settings.show_tracker_button))
 
         self.init_hover_thread()
+        self.croc_hover = self.make_croc_hover(main_widget)
 
         self.setCentralWidget(main_widget)
 
@@ -187,6 +189,7 @@ class OverlayWindow(QMainWindow):
         state.sim_error.connect(self.show_sim_error)
         state.adv_lines_added.connect(self.add_adv_lines)
         state.luck_changed.connect(self.show_luck)
+        state.crocs_changed.connect(self.show_crocs)
         self.attach_portrait_reading()
 
     def attach_portrait_reading(self):
@@ -218,6 +221,15 @@ class OverlayWindow(QMainWindow):
         for name, args in state.sim_events:
             events[name](*args)
         self.show_luck(state.luck)
+        self.show_crocs(state.crocs)
+
+    def make_croc_hover(self, parent):
+        """Your Crocs' contents on a hover (croc_hover.py): only the in-game overlay has the mouse over the game."""
+        return CrocHover(parent)
+
+    def show_crocs(self, crocs):
+        if self.croc_hover is not None:
+            self.croc_hover.set_crocs(crocs)
 
     def show_luck(self, luck):
         """The luck line under the odds: (this fight's, this game's) or None to take it away."""
@@ -431,6 +443,8 @@ class OverlayWindow(QMainWindow):
             self.move(left_edge, top_edge)
             self.scale_factor = self.sbb_rect.size().height() / base_size[1]
             self.update_hovers()
+            if self.croc_hover is not None:
+                self.croc_hover.place(self.sbb_rect.size(), self.px_scale)
 
             self.place_comp_widget()
 
@@ -563,6 +577,9 @@ class StreamerOverlayWindow(OverlayWindow):
 
     def init_hover_thread(self):
         pass
+
+    def make_croc_hover(self, parent):
+        return None
 
     def attach_portrait_reading(self):
         pass  # (the in-game overlay reads the portraits and puts the order into the shared state)

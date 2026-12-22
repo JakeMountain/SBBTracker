@@ -329,6 +329,7 @@ class LogThread(QThread):
     hero_discover = Signal(list)
     hindsight = Signal(object, object, int)  # boards with what the fight revealed of a hand, revealed, round
     fight_result = Signal(int, str, int)  # round, "win" / "loss" / "draw", the damage: for the luck meter
+    crocs_update = Signal(object)  # your Captain Crocs in the shop and what they hold (log_parser.JOB_CROCS)
 
     def run(self):
         queue = Queue()
@@ -514,6 +515,7 @@ class SBBTracker(QMainWindow):
         self.log_updates.hero_discover.connect(self.update_hero_discover)
         self.log_updates.hindsight.connect(self.simulate_hindsight)
         self.log_updates.fight_result.connect(self.fight_result_seen)
+        self.log_updates.crocs_update.connect(self.overlay_state.set_crocs)
 
         self.board_queue = Queue()
         self.simulation = SimulationThread(self.board_queue)

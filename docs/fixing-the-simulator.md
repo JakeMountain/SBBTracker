@@ -29,9 +29,10 @@ reason about.
 Take every card and every mechanic involved in the divergence. For an Empress Pea + support + slay divergence that
 means:
 
-1. **How does Empress Pea work?** Her card text, golden and not. What exactly does she double: a support's stats,
-   its granted abilities, both? Does "support" mean "a card with the Support keyword", or "anything a supporting
-   card gives"?
+1. **How does Empress Pea work?** Her card text, golden and not (look it up with `venv/Scripts/python tools/card.py
+   "empress pea"`, which prints the card text and Hatball Fork's rulings). What exactly does she double: a support's
+   stats, its granted abilities, both? Does "support" mean "a card with the Support keyword", or "anything a
+   supporting card gives"?
 2. **How do supports work?** Who counts as supported (positions, Banner of Command)? What happens when a supporter
    or the supported character moves, dies or is replaced? Are a support's stats and its granted abilities two
    different things in the game? Are they in the simulator?
@@ -183,6 +184,9 @@ What you learned about how the game works is worth more than the fix. Put it whe
 - What you checked during the sweep and left alone, and why: the PR description.
 
 ## Working with agents
+
+In Claude Code, the `sim-fix` skill ([.claude/skills/sim-fix](../.claude/skills/sim-fix/SKILL.md)) runs this
+pipeline as the coordinator: worktree setup, the scout and fixer prompts, the checks on a fixer's work, corpus and PRs.
 
 What worked best in trials on real divergences (2026-12-10, four bugs, Haiku, Sonnet and Opus compared, cost weighted by
 model price):

@@ -320,16 +320,24 @@ class WhatTheFightShowedTest(unittest.TestCase):
         data = {player: {'treasures': list(treasures), 'hand': [], 'characters': []} for player in ('Me', 'Them')}
         return fr.with_what_the_fight_showed(fight, data)
 
-    def test_an_opponents_time_flies_is_put_in_their_hand_with_the_stats_it_came_out_with(self):
-        data = self.shown(fr.Step(0, from_hand=[('Them', False, 5, 3), ('Me', False, 2, 2)]))
-        self.assertEqual([(card['id'], card['attack'], card['health']) for card in data['Them']['hand']],
-                         [(fr.TIME_FLIES, 5, 3)])
+    @staticmethod
+    def hand_card(golden, attack, health, id='SBB_CHARACTER_LEAPFROG'):
+        return {'id': id, 'golden': golden, 'attack': attack, 'health': health, 'position': 0}
+
+    def test_an_opponents_card_is_put_in_their_hand_with_the_stats_it_came_out_with(self):
+        fight = fr.LoggedFight('x', 0, 1, 'Me', {}, [], from_hand={
+            'Them': [self.hand_card(True, 20, 20, 'SBB_CHARACTER_LOBO'), self.hand_card(False, 5, 3)],
+            'Me': [self.hand_card(False, 2, 2)]})
+        data = fr.with_what_the_fight_showed(fight, {player: {'treasures': [], 'hand': [], 'characters': []}
+                                                     for player in ('Me', 'Them')})
+        self.assertEqual([(card['id'], card['attack'], card['health'], card['own_stats'], card['position'])
+                          for card in data['Them']['hand']],
+                         [('SBB_CHARACTER_LOBO', 20, 20, True, 0), ('SBB_CHARACTER_LEAPFROG', 5, 3, True, 1)])
         self.assertEqual(data['Me']['hand'], [])  # (mine is logged)
 
     def hand_after(self, hand, shown):
-        fight = fr.LoggedFight('x', 0, 1, 'Me', {}, [fr.Step(0, from_hand=[('Them',) + card for card in shown])])
-        cards = [{'id': fr.TIME_FLIES, 'golden': golden, 'attack': 4 if golden else 2, 'health': 4 if golden else 2,
-                  'position': 0} for golden in hand]
+        fight = fr.LoggedFight('x', 0, 1, 'Me', {}, [], from_hand={'Them': [self.hand_card(*card) for card in shown]})
+        cards = [self.hand_card(golden, *([4, 4] if golden else [2, 2])) for golden in hand]
         data = {player: {'treasures': [], 'characters': [], 'hand': list(cards) if player == 'Them' else []} for player in ('Me', 'Them')}
         return [(card['golden'], card['attack']) for card in fr.with_what_the_fight_showed(fight, data)['Them']['hand']]
 
