@@ -91,22 +91,13 @@ class YourCrocTest(unittest.TestCase):
                        *fight([create('CaptainCroc', 'f0000001', 'Char', 3, '11/11')])])
         board = boards(updates)[0]
         self.assertEqual(crocs(board), {'3': [('WickedWitchoftheEast', 208, 52, True)]})
-        # The simulator is given it in the Croc's slot, with the spells cast before the swallow, and the spells
-        # cast by now (Croc Bait itself is one): what a Scion of the Storm would count since. (The card's id is the
-        # game's: "WEST" for the East.)
+        # The simulator is given it in the Croc's slot, and the spells cast by now (Croc Bait itself is one). (The
+        # card's id is the game's: "WEST" for the East.)
         data = sim_input.to_sim_input(board)[ME]
         self.assertEqual(data['characters'][0]['swallowed'], [{
             'id': 'SBB_CHARACTER_WICKEDWITCHOFTHEWEST', 'attack': 208, 'health': 52, 'golden': True, 'cost': 3,
-            'position': 4, 'tribes': ['evil', 'mage'], 'quest_counter': -1, 'spells_cast': 0}])
+            'position': 4, 'tribes': ['evil', 'mage'], 'quest_counter': -1}])
         self.assertEqual(data['spells_cast'], 1)
-
-    def test_the_spells_cast_since_the_swallow_are_counted(self):
-        spell = '[RECV] @0 [ActionCastSpell] {}<0000d00{}> --> NONE<00000000>'
-        updates = run([SHOP, spell.format('FreeRoll', 1), MY_WITCH, *cast_croc_bait(WITCH, '0000c001', 3),
-                       spell.format('ForGlory!', 2), spell.format('FreeRoll', 3),
-                       *fight([create('CaptainCroc', 'f0000001', 'Char', 3, '10/10')])])
-        data = sim_input.to_sim_input(boards(updates)[0])[ME]
-        self.assertEqual((data['characters'][0]['swallowed'][0]['spells_cast'], data['spells_cast']), (1, 4))
 
     def test_your_spell_count_is_always_given_and_an_opponents_never(self):
         # A Scion of the Storm arriving mid-fight counts your spells this game. The log's CastSpell lines are that
@@ -200,14 +191,164 @@ class YourCrocTest(unittest.TestCase):
         before, after = boards(updates)
         self.assertEqual(crocs(before), {'3': None})
         self.assertEqual(crocs(after), {'3': [('Cat', 7, 7, False)]})
-        # (what came out had its own stats: the simulator takes no aura off them)
+        # (what came out had its own stats: nothing is taken off them)
         inside = sim_input.to_sim_input(after)[ME]['characters'][0]['swallowed'][0]
-        self.assertTrue(inside['own_stats'])
+        self.assertEqual((inside['attack'], inside['health']), (7, 7))
         self.assertEqual(sim_input.to_sim_input(after)[ME]['spells_cast'], 0)  # (yours is always given)
         # (and that fight's odds are worked out again with it)
         hindsight, revealed = boards(updates, log_parser.JOB_HINDSIGHT)[0]
         self.assertEqual(revealed, {'croc': {ME: Counter({('Cat', False): 1})}})
         self.assertEqual(crocs(hindsight), {'3': [('Cat', 7, 7, False)]})
+
+
+def cast(spell, target='NONE<00000000>', uid='0000d001'):
+    return f"[RECV] @0 [ActionCastSpell] {spell}<{uid}> --> {target}"
+
+
+def treasure(name, slot=0, uid='0000e001'):
+    return create(name, uid, 'Treasure', slot)
+
+
+CAT = 'Cat<0000a001>'
+
+
+def my_cat(stats='3/3', zone='Char', slot=0):
+    return create('Cat', '0000a001', zone, slot, stats, flags='M')
+
+
+class OwnStatsTest(unittest.TestCase):
+    """What is swallowed comes out with the stats it has by itself: the shop's, less what that shop's board lent."""
+
+    def held(self, *lines, slot=0, zone='Char', fights=1):
+        """What the simulator is told a Croc holds, in the last of `fights` fights: (attack, health, this brawl's)."""
+        croc = create('CaptainCroc', 'f0000001', zone, slot, '10/10')
+        updates = run([SHOP, *lines, *fight([croc])])
+        data = sim_input.to_sim_input(boards(updates)[-1])[ME]
+        (char,) = data['characters'] + data['hand']
+        return [(c['attack'], c['health'], c.get('this_brawl')) for c in char['swallowed']]
+
+    def test_what_the_board_lent_is_left_behind(self):
+        boom_hilda = create('BoomHilda', '0000a009', 'Char', 4, '20/10', flags='MG')  # (behind slots 0 and 1: +20)
+        wand = treasure("FairyQueen'sWand")  # (+7/+7)
+        for name, lines in {'nothing lent': [my_cat('3/3')],
+                            'a support': [boom_hilda, my_cat('23/3')],
+                            'a treasure': [wand, my_cat('10/10')],
+                            'both': [boom_hilda, wand, my_cat('30/10')]}.items():
+            with self.subTest(name):
+                self.assertEqual(self.held(*lines, *cast_croc_bait(CAT, '0000c001', 0)), [(3, 3, None)])
+
+    def test_a_treasure_found_after_the_swallow_lent_nothing(self):
+        # (2026-12-23, round 16: a Fairy Queen's Wand from combining the Crocs)
+        self.assertEqual(self.held(my_cat('3/3'), *cast_croc_bait(CAT, '0000c001', 0), treasure("FairyQueen'sWand")),
+                         [(3, 3, None)])
+
+    def test_a_supporter_swallowed_by_the_same_cast_still_counts(self):
+        # The shop shows no new stats until the cast is done: the Cat still shows Boom Hilda's +20 when she is gone.
+        lines = [create('BoomHilda', '0000a009', 'Char', 4, '20/10', flags='MG'), my_cat('23/3'), cast('CrocBait', CAT),
+                 "[RECV] @0 [ActionRemoveCard] BoomHilda<0000a009>",
+                 create('CaptainCroc', '0000c009', 'Char', 4, '10/10', flags='M'),
+                 f"[RECV] @0 [ActionRemoveCard] {CAT}",
+                 create('CaptainCroc', '0000c001', 'Char', 0, '10/10', flags='M')]
+        self.assertEqual(self.held(*lines), [(3, 3, None)])
+
+    def test_a_scions_spells_are_counted_by_what_was_cast_before_the_swallow(self):
+        scion = create('ScionoftheStorm', '0000a001', 'Char', 0, '8/8', flags='M')  # (2/2, and 3 spells)
+        spells = [cast('FreeRoll', uid=f'0000d00{n}') for n in range(3)]
+        self.assertEqual(self.held(*spells, scion, *cast_croc_bait('ScionoftheStorm<0000a001>', '0000c001', 0)),
+                         [(2, 2, None)])
+
+    def test_a_card_an_earlier_shop_left_behind_lends_nothing(self):
+        # (a shop phase shows your whole side again: what isn't in it is gone)
+        boom_hilda = create('BoomHilda', '0000a009', 'Char', 4, '20/10', flags='MG')
+        self.assertEqual(self.held(boom_hilda, SHOP, my_cat('23/3'), *cast_croc_bait(CAT, '0000c001', 0)),
+                         [(23, 3, None)])
+
+
+class ThisBrawlTest(unittest.TestCase):
+    """A "this brawl" bonus is in the stats a card is swallowed with, and ends with the brawl inside a Croc too."""
+    BAIT = cast_croc_bait(CAT, '0000c001', 0)
+    CROC = create('CaptainCroc', 'f0000001', 'Char', 0, '10/10')
+
+    def held(self, *lines):
+        """What the simulator is told the Croc holds in each fight: (attack, health, this brawl's)."""
+        return [[(c['attack'], c['health'], c.get('this_brawl'))
+                 for c in sim_input.to_sim_input(board)[ME]['characters'][0]['swallowed']]
+                for board in boards(run([SHOP, *lines]))]
+
+    def given(self, spell, stats, *before, target=CAT, cost=3):
+        """A Cat of 3/3 that `spell` made `stats`, then swallowed; the fight."""
+        return self.held(*before, my_cat('3/3'), create(spell, '0000d001', 'Shop', 5).replace('Cost:3', f'Cost:{cost}'),
+                         cast(spell, target), update('Cat', '0000a001', 'Char', 0, stats, flags='M'),
+                         *self.BAIT, *fight([self.CROC]))[0]
+
+    def test_the_spells_that_give_one(self):
+        for spell, stats, bonus in (('BlazeofGlory', '13/3', [10, 0]), ('PotionofHeroism', '5/3', [2, 0]),
+                                    ("Luna'sGrace", '6/6', [3, 3]), ("Wizard'sTest", '7/7', [4, 4]),
+                                    ('Fierceify', '13/3', None)):  # ("permanently")
+            with self.subTest(spell):
+                self.assertEqual(self.given(spell, stats), [(*map(int, stats.split('/')), bonus)])
+
+    def test_one_for_all_your_characters(self):
+        self.assertEqual(self.given('RideoftheValkyries', '7/3', target='NONE<00000000>'), [(7, 3, [4, 0])])
+
+    def test_a_spell_cast_again_gives_it_again(self):
+        wand, rod, mimic = treasure('WandofWeirding'), treasure('ForkingRod'), treasure('Mimic', 1, '0000e002')
+        for name, before, cost, stats, bonus in (('Wand of Weirding', [wand], 3, '9/9', [6, 6]),
+                                                 ('Wand and Mimic', [wand, mimic], 3, '12/12', [9, 9]),
+                                                 ('Forking Rod, cheap', [rod], 2, '9/9', [6, 6]),
+                                                 ('Forking Rod, dear', [rod], 3, '6/6', [3, 3])):
+            with self.subTest(name):
+                self.assertEqual(self.given("Luna'sGrace", stats, *before, cost=cost),
+                                 [(*map(int, stats.split('/')), bonus)])
+
+    def test_black_prism_gives_it_to_all_of_your_characters(self):
+        other = create('Lordy', '0000a002', 'Hand', 0, '5/5', flags='M')
+        self.assertEqual(self.given('BlazeofGlory', '13/3', treasure('BlackPrism'), other, target='Lordy<0000a002>'),
+                         [(13, 3, [10, 0])])
+
+    def after(self, spell, stats, won):
+        """What the Croc holds in the fight after the one `spell` was for."""
+        done = DONE if won else f"[RECV] @0 [ActionBrawlComplete] {OPP}<x> --> 3 --> {ME}<U>"
+        first = [done if line == DONE else line for line in fight([self.CROC])]
+        return self.held(my_cat('3/3'), cast(spell, CAT), update('Cat', '0000a001', 'Char', 0, stats, flags='M'),
+                         *self.BAIT, *first, SHOP, create('CaptainCroc', '0000c001', 'Char', 0, '10/10', flags='M'),
+                         *fight([self.CROC]))[-1]
+
+    def test_it_is_gone_in_the_next_round(self):
+        self.assertEqual(self.after('BlazeofGlory', '13/3', won=True), [(3, 3, None)])
+
+    def test_one_that_is_kept_if_you_win(self):
+        # Magic Research: "+1/+1 this brawl. If you win, this bonus is permanent."
+        self.assertEqual(self.after('MagicResearch', '4/4', won=True), [(4, 4, None)])
+        self.assertEqual(self.after('MagicResearch', '4/4', won=False), [(3, 3, None)])
+
+
+class SpellCountTest(unittest.TestCase):
+    """Your spell count is the game's own: what a Scion of the Storm grew by, cast by cast, in the played games."""
+
+    def count(self, *lines):
+        updates = run([SHOP, my_cat(), create('Lordy', '0000a002', 'Hand', 0, '5/5', flags='M'), *lines,
+                       *fight([create('Cat', 'f0000001', 'Char', 0, '3/3')])])
+        return sim_input.to_sim_input(boards(updates)[0])[ME]['spells_cast']
+
+    def test_black_prism_casts_a_spell_on_each_of_your_characters(self):
+        # "When you buy and cast a spell directly on one of your characters, cast it on all of them."
+        prism = treasure('BlackPrism')
+        for name, lines, expected in (('without it', [cast('Fierceify', CAT)], 1),
+                                      ('board and hand', [prism, cast('Fierceify', CAT)], 2),
+                                      ('not cast on a character', [prism, cast('LuckyCoin')], 1),
+                                      ('before it came', [cast('Fierceify', CAT), prism], 1),
+                                      ('sold', [prism, "[RECV] @0 [ActionRemoveCard] BlackPrism<0000e001>",
+                                                cast('Fierceify', CAT)], 1)):
+            with self.subTest(name):
+                self.assertEqual(self.count(*lines), expected)
+
+    def test_the_count_matches_a_scions_growth_in_a_played_game(self):
+        # 2026-12-16: a Scion that came out of a Croc in the last fight, 11 characters under Black Prism.
+        from sbbtracker import fight_replay as fr
+        path = Path(__file__).parent / 'fixtures' / 'logs' / 'croc-bait-eleven.log.gz'
+        last = fr.read_fights(str(path))[-1]
+        self.assertEqual(fr.replay_fight(last).status, 'clean')
 
 
 class TheirCrocTest(unittest.TestCase):
@@ -366,7 +507,7 @@ class ShopViewTest(unittest.TestCase):
     def test_your_croc_and_what_it_holds_by_its_place(self):
         views = self.views([SHOP, MY_WITCH, *cast_croc_bait(WITCH, '0000c001', 3),
                             "[RECV] @0 [ActionMoveCard] CaptainCroc<0000c001> --> Hand[2]"])
-        witch = {'id': 'WickedWitchoftheEast', 'golden': True, 'attack': 208, 'health': 52, 'own_stats': False,
+        witch = {'id': 'WickedWitchoftheEast', 'golden': True, 'attack': 208, 'health': 52, 'own_stats': True,
                  'held': []}
         self.assertEqual(views[-2:], [{('Char', 3): [witch]}, {('Hand', 2): [witch]}])
 
@@ -385,7 +526,8 @@ class ShopViewTest(unittest.TestCase):
 
     def test_nothing_during_a_fight_and_back_in_the_next_shop(self):
         views = self.views([SHOP, MY_WITCH, *cast_croc_bait(WITCH, '0000c001', 3),
-                            *fight([create('CaptainCroc', 'f0000001', 'Char', 3, '10/10')]), SHOP])
+                            *fight([create('CaptainCroc', 'f0000001', 'Char', 3, '10/10')]), SHOP,
+                            create('CaptainCroc', '0000c001', 'Char', 3, '10/10')])
         self.assertEqual([list(view) for view in views], [[('Char', 3)], [], [('Char', 3)]])
 
     def test_nothing_before_the_shop(self):

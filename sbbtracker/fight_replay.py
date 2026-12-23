@@ -826,8 +826,7 @@ def with_what_the_fight_showed(fight: LoggedFight, data: dict) -> dict:
         if crocs:
             # What a Croc swallowed is never logged, only what its Last Breath summoned, after its Last Breath line
             # (the reader pairs them by the Croc's slot; one it can't place goes to the first Croc). Its stats as it
-            # came out (its CreateCard, before the side's auras are lent to it) are its own: the Croc must not take
-            # auras away from them (log_parser.Crocs._own marks them the same way for later fights). A Croc that the
+            # came out (its CreateCard, before the side's auras are lent to it) are its own, as the simulator takes them. A Croc that the
             # fight never shows releasing anything holds nothing as far as the replay goes: while the replay follows
             # the log, what it held never comes out (the tracker's live odds still refuse an unknown Croc).
             held = {char['position']: [] for char in crocs}
@@ -837,8 +836,7 @@ def with_what_the_fight_showed(fight: LoggedFight, data: dict) -> dict:
                         continue
                     position = slot + 1 if slot is not None and slot + 1 in held else crocs[0]['position']
                     held[position].append({'id': card_id_, 'attack': attack, 'health': health, 'golden': golden,
-                                           'cost': 0, 'tribes': card_tribes(card_id_), 'quest_counter': 0,
-                                           'own_stats': True})
+                                           'cost': 0, 'tribes': card_tribes(card_id_), 'quest_counter': 0})
             for char in crocs:
                 char['swallowed'] = held[char['position']]
         treasures = board['treasures']

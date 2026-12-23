@@ -492,11 +492,15 @@ from one fight, *hypothesis*); a character summoned into the back row gets no Ba
   Polywoggle).
 
 ### TO-035  What a Captain Croc summons
-Rule:        A Croc's Last Breath summons the character Croc Bait swallowed, into the Croc's slot. Inside, its own
-             stats are frozen (shop buffs to the Croc stay the Croc's). What auras give it is not: it comes out with
-             its own stats, as any summon does (the `CreateCard`), and the side's auras are lent to it again, its
-             own aura included (Scion of the Storm's "+2/+2 for each spell you have cast" counts the spells cast
-             while it was inside; Crafty's treasures). A golden Croc (three combined, or one upgraded) holds what
+Rule:        A Croc's Last Breath summons the character Croc Bait swallowed, into the Croc's slot, with the stats it
+             had by itself when it was swallowed (shop buffs to the Croc stay the Croc's). What the board lent it then
+             stays behind: auras, Supports, its own aura (Scion of the Storm's "+2/+2 for each spell you have cast").
+             It comes out as any summon does (the `CreateCard`), and the side's auras are lent to it again, its own
+             aura included, as they are at that moment. So a treasure you got after the swallow is not taken off it.
+             What it was given "this brawl" (Blaze of Glory) is still on it in the brawl of the same round.
+             A copy a card makes of a Croc in a fight (Southern Siren) holds the same card: each copy summons it too,
+             with its *lasting* stats only (no "this brawl" bonus), as they are when the copy dies: what the card has
+             gained permanently in the fight since is there. A golden Croc (three combined, or one upgraded) holds what
              the three held, in the order FX_TRIPLECARDS_START names them, and summons it all in that order: the
              first into its slot, the rest in the spawn order from there (TO-021). Croc Bait cast twice (Wand of
              Weirding, Forking Rod) swallows the character, then the Croc it made: a Croc holding a Croc, which comes
@@ -522,24 +526,40 @@ Evidence:    one played fight (2026-12-09 b, round 17: a golden Wicked Witch of 
              and in the hand (Black Prism: "When you buy and cast a spell directly on one of your characters, cast it
              on all of them"), the Scion last. The final fight's Crocs gave back exactly what each one's removal-then-Croc pair
              said, a golden Croc short of room leaving its last card inside.
-Confidence:  likely; hypothesis for a Croc copied by a card in a fight (Southern Siren, Reduplicator, Phoenix
-             Feather with a Mimic: taken to hold the same).
+             A copied Croc, and own stats: 2026-12-23 round 16 (yours; three Crocs combined for a Fairy Queen's Wand,
+             +7/+7, after the swallow). An opponent's golden Southern Siren slew one of the Crocs, and both of its
+             copies summoned the same Darkwood Creeper.
+             - Creeper: 3/10, then Fierceify +10 Attack (permanent), Blaze of Glory +10 (this brawl) and Jekyll's
+               Concoction +3/+3 (permanent). Your own Croc summoned it 26/13. It survived a hit (+1 Attack
+               permanently), and both copies then summoned it 17/13: 26 - 10 + 1. The -10 fits exactly. That the +1
+               is the first Creeper's is *likely*: this fight only, no other log has a copied Croc.
+             - Aon came out 62/15 and became 69/22: the Wand is lent, never taken off.
+             - Cupid and Wombats in Disguise, swallowed while a golden Boom Hilda's Support gave them +20 Attack
+               (shown at 47 and 85), came out at 27 and 65.
+             Hatball Fork's ruling for the real game says the same of what lasts ("summoned with all of its permanent
+             bonuses. It doesn't keep bonuses that would normally wear off"), but not that yours keeps Blaze.
+Confidence:  likely; hypothesis for a Croc copied by Reduplicator or by Phoenix Feather with a Mimic (taken to be as
+             Southern Siren's copies).
 Validator:   none
-Simulator:   matches (`CaptainCrocLastBreath`, `Character.own_aura_stats`; tests/interactions/test_captain_croc.py).
-             A swallowed card is given with the stats the shop showed; at setup the Croc takes away what the side's
-             auras give it then (standing in for those at the swallow) and its own aura at the swallow
-             (`spells_cast` then), for what a Croc inside holds too (it arrives after setup). The tracker follows
-             your own Crocs from the cast, on the board and in the hand (`log_parser.Crocs`: during a Croc Bait
-             cast, the card removed is held by the Croc made on the next line; until 2026-12-16 it gave the cast's
-             target to the next Croc, which put the wrong card in the first Croc of a cast that swallowed several), and learns any Croc
-             from what came out of it (`own_stats`: already its own; the fight replay marks them too, since
-             2026-12-14: without it a golden Three Big Pigs seen at 20/20 came out 18/18, the Croc having taken
-             away Corrupted Heartwood's and a dead Bearstine's auras from stats that never had them). Your spell count is the log's `CastSpell`
-             lines, always given (2026-12-10: four Scions out of Crocs counted 56, 59, 75 and 94, each exactly the
-             lines); the simulator uses a given count as it is. Without one (an opponent) it reads the board's
+Simulator:   matches (`SwallowedCard`, `CaptainCrocLastBreath`, `Character.carried_by_a_copy`;
+             tests/interactions/test_captain_croc.py). A swallowed card is given with its own stats, and the part of
+             them that is for this brawl (`this_brawl`). Every copy of a Croc shares the card's lasting stats, and a
+             buff whose card says "permanently" (`permanent=True`) adds to them. `simulate.own_stats` takes off a
+             card what a board lends it.
+             The tracker follows your own Crocs from the cast, on the board and in the hand (`log_parser.Crocs`:
+             during a Croc Bait cast, the card removed is held by the Croc made on the next line), and works out a
+             card's own stats at the swallow, from the board the spell was cast on (`log_parser.ShopSide`). Until
+             2026-12-23 the simulator did that at the start of the fight, with that board's auras: wrong as soon as
+             the board had changed. What came out of a Croc has its own stats already.
+             Your spell count is the log's: one for each `ActionCastSpell`, but one for each of your characters, board
+             and hand, for a spell Black Prism casts on all of them (each is a spell cast: Scions of the Storm grew by
+             11 spells with 11 characters and by 9 with 9, on every such cast logged, 2026-12-16 and 2026-12-23). The
+             repeats of Wand of Weirding and Forking Rod don't count (2026-12-10: four Scions out of Crocs counted 56,
+             59, 75 and 94, each exactly the lines). Without a count (an opponent) the simulator reads the board's
              Scions as an upper bound: their stats include what they gained themselves, so a golden Scion with +5
-             Health of its own read one spell too many (2026-12-10 round 14). An older note had the log's count
-             running short (2026-12-07: 13 read off a Scion, 10 lines); that read was off the board too.
+             Health of its own read one spell too many (2026-12-10 round 14).
+             Not followed: Dark Contract's bonus, what Dubly and Triply make of a "this brawl" bonus, and what a
+             Croc's character gains permanently in a fight after coming out (for the next fight).
 
 ### TO-037  A knocked-out player's ghost fights without its hero's ability
 Rule:        A player knocked out of the game (health 0 or less) still fights, as a ghost: its last board and its
