@@ -30,7 +30,7 @@ TEXT = fr.read_log_text(FIXTURE)
 _LINES = TEXT.splitlines(keepends=True)
 _SECOND = [i for i, line in enumerate(_LINES) if '[ActionConnectionInfo]' in line][1]
 GAME_1 = ''.join(_LINES[:_SECOND - 1])  # (the first game: what Match History opens)
-DIVERGING, CLEAN = 21, 24  # (the fixture's one fight that parts ways, and one that doesn't)
+DIVERGING, CLEAN = 21, 23  # (a fight of the fixture that parts ways, the planted bug's, and one that doesn't)
 HAVE_ART = Path(art_path('SBB_CHARACTER_MEDUSA')).exists()
 
 app = QApplication.instance() or QApplication([])
@@ -66,9 +66,9 @@ class ModelTest(unittest.TestCase):
         model = loaded_model()
         self.assertEqual((model.state, len(model.fights)), (READY, 25))
         statuses = [model.status(i) for i in range(25)]
-        self.assertEqual(statuses.count('diverged'), 1)
-        self.assertEqual(statuses[DIVERGING], 'diverged')
-        self.assertEqual(statuses.count('clean'), 24)
+        # (24: Romeo's Juliet, as she was before the game changed: TO-045)
+        self.assertEqual([i for i, status in enumerate(statuses) if status == 'diverged'], [DIVERGING, 24])
+        self.assertEqual(statuses.count('clean'), 23)
 
     def test_stepping_stays_in_range(self):
         model = loaded_model(first=DIVERGING)

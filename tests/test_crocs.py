@@ -10,8 +10,9 @@ import unittest
 from collections import Counter
 from pathlib import Path
 
-from sbbtracker import sim_input
+from sbbtracker import fight_replay, sim_input
 from sbbtracker.parsers import log_parser
+from sbbtracker.utils import asset_utils
 
 ME = 'Me        '
 OPP = 'Player8   '
@@ -495,6 +496,44 @@ class RecordedGameTest(unittest.TestCase):
                                  '3': ['BabaYaga', 'SpellWeaver', 'Aon golden'],
                                  '5': ['ScionoftheStorm golden', 'Lordy', 'TimeFlies'],
                                  '6': ['CaptainCroc golden', 'BabaYaga', 'Lordy golden']})
+
+
+    def test_what_a_crocs_character_gains_for_good_is_kept_for_the_next_fight(self):
+        # The same game: a golden Vain-Pire (Slay: +2/+2 permanently) came out of its Croc 17/17 in round 13 and slew
+        # once. It next came out in round 15, 19/19: the fight had changed what the Croc holds.
+        path = Path(__file__).parent / 'fixtures' / 'logs' / 'croc-bait-eleven.log.gz'
+        with gzip.open(path, 'rt', encoding='utf-8', errors='replace') as log:
+            text = log.read()
+        fights = fight_replay.read_fights_text(text)
+        held = {fight.round: [(card['attack'], card['health']) for player, board in fight.data.items()
+                              for char in board['characters'] for card in char.get('swallowed') or ()
+                              if player == fight.me and card['id'] == 'SBB_CHARACTER_NIGHTSTALKER']
+                for fight in fights}
+        self.assertEqual((held[13], held[14], held[15]), ([(17, 17)], [(19, 19)], [(19, 19)]))
+        self.assertEqual([fight.round for fight in fights if fight_replay.replay_fight(fight).status != 'clean'], [])
+
+
+class GainedTest(unittest.TestCase):
+    """What a fight's replay says lasts is what the Croc's character has from then on (Crocs.gained)."""
+
+    def held_after(self, lasting, this_brawl=()):
+        crocs = log_parser.Crocs()
+        card, = log_parser.parse([create('Vain-Pire', 'cc000001', 'Char', 3, '17/17')])
+        card.own_stats, card.this_brawl = (17, 17), this_brawl
+        crocs.held, crocs.fought = {'c1': [card]}, {3: 'c1'}
+        crocs.gained(lasting)
+        return crocs.held['c1'][0].own_stats
+
+    def test_the_stats_that_last_replace_the_ones_it_had(self):
+        self.assertEqual(self.held_after({3: [(19, 19)]}), (19, 19))
+
+    def test_what_was_for_the_brawl_stays_on_top_until_it_ends(self):
+        blaze = asset_utils.this_brawl_spells()['BlazeofGlory']
+        self.assertEqual(self.held_after({3: [(9, 19)]}, (blaze,)), (9 + blaze.attack, 19 + blaze.health))
+
+    def test_another_slot_or_another_number_of_cards_changes_nothing(self):
+        self.assertEqual(self.held_after({2: [(19, 19)]}), (17, 17))
+        self.assertEqual(self.held_after({3: [(19, 19), (1, 1)]}), (17, 17))
 
 
 class ShopViewTest(unittest.TestCase):

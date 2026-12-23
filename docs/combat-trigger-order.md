@@ -406,6 +406,24 @@ Validator:   none (the replay corpus)
 Simulator:   matches (`combat.attack` hands `OnPostAttack` to `action.die_together` as `after_death_of`;
              test_after_attack_order.py). It used to play with the slays, before every death effect.
 
+### TO-045  Romeo's Juliet comes back with her own stats (the game changed in December 2026)
+Rule:        Romeo's Last Breath summons the dead Juliet with the stats she had by herself. What her board lent her
+             (auras, Supports) stays behind, and is lent to her again where she stands now, once.
+             Until 2026-12-16 she kept what she was lent when she died, and got it again on top.
+Evidence:    43 of her returns in this machine's record files (data-sources.md section 2) and 13 in logs. The same
+             treasure goes both ways, so it is the date and not the card:
+             - kept: 2026-12-06, Sword of Fire and Ice: a 7/7 came back 7/13. Also Mihri (2026-12-07), Jack's Giant
+               (2026-12-08), Sporko's Support (2026-12-10), The Fates and Three of Swords (2026-12-16 12:42).
+             - left behind: 2026-12-22, The Singing Sword: a 29/14 (+15 of it lent) came back 16/16. 2026-12-23, Sword
+               of Fire and Ice and Fountain of Youth: a 9/15 came back 7/7, then +14/+14, then +8/+2.
+             The client's BuildId and card database are the same on both sides: the server changed.
+Confidence:  likely (two returns with something lent since the change)
+Validator:   none
+Simulator:   matches the game as it is now (`Character.own_copy`, which Southern Siren's copies use too; test_romeo.py).
+             Five older corpus fights diverge at her return for this reason, and are so in the baseline: 2026-12-07 #24,
+             2026-12-11 #9, 2026-12-16 #25 and #27, shared-golden-pea #7. Tweedle Dee's Dum still had the Dee's lent
+             stats on 2026-12-21; no log since shows one that was lent any.
+
 ### Still to settle
 - Whether Friendly Spirit's pick can be the Time Flies that came out with it (one sighting: it picked another
   character), whether a summoning Last Breath on the *other* side also comes before the Time Flies (no log; the
@@ -458,9 +476,14 @@ of the Sheep that came first; the simulator had copied the last).
 
 Established by fight replay (SBBBattleSim#12): Three of Swords gives +3 Attack to every character, summons and
 transforms included; Shoulder Faeries copy the strongest Evil's Attack and keep the Wombats' buff; The Great Pumpkin
-summons itself first, then the other dead in the order they died (when there is no room for all, the highest levels;
-from one fight, *hypothesis*); a character summoned into the back row gets no Banner of Command support.
+summons for itself first, then for those that died in its own slot before it (a Croc that gave the Pumpkin), then for
+the other dead, each in the order they died (when there is no room for all, the highest levels; Hatball Fork's ruling
+says so too); a character summoned into the back row gets no Banner of Command support.
 
+- **The Great Pumpkin's own slot.** 52 Last Breaths in this machine's record files could be read well enough to test.
+  "Its own slot's dead first, then the rest in the order they died" explains 51. 7 of them don't fit plain death order
+  (nor does croc-bait-eleven round 12), and 4 others don't fit going slot by slot. The one left over has a Phoenix
+  Feather returning a Pumpkin, where the record doesn't tell which one died. Likely. Code: `PumpkinKingOnDeath`.
 - **Transforms.** A transform (Polywoggle, Medusa, Pigomorph) turns that character, and only if it is still there:
   a Polywoggle that died in its trade doesn't transform what was summoned into its slot. Evidence: a played fight;
   likely. Code: `Player.transform(old, new)`, `Player.can_transform`. Medusa's comes last before the blows, after the
@@ -558,8 +581,11 @@ Simulator:   matches (`SwallowedCard`, `CaptainCrocLastBreath`, `Character.carri
              59, 75 and 94, each exactly the lines). Without a count (an opponent) the simulator reads the board's
              Scions as an upper bound: their stats include what they gained themselves, so a golden Scion with +5
              Health of its own read one spell too many (2026-12-10 round 14).
+             What a Croc's character gains permanently in a fight is the card's from then on: a golden Vain-Pire came
+             out 17/17, slew once (+2/+2), and next came out of its Croc 19/19 (2026-12-16 rounds 13 and 15). The
+             tracker takes it from the fight's replay, when that is clean (`Crocs.gained`).
              Not followed: Dark Contract's bonus, what Dubly and Triply make of a "this brawl" bonus, and what a
-             Croc's character gains permanently in a fight after coming out (for the next fight).
+             character gains that came out of a Croc inside a Croc (for the next fight).
 
 ### TO-037  A knocked-out player's ghost fights without its hero's ability
 Rule:        A player knocked out of the game (health 0 or less) still fights, as a ghost: its last board and its
@@ -693,9 +719,9 @@ Simulator:   matches. `count_starting_board` (treasures, heroes), `Player.add_au
   is a 1 Health character (no log). Polywoggle: the stats it gained itself, and the new card's tribes (a 4/4 under
   Cloak of the Assassin became a 4/8 Riverwish Mermaid). Mirror Mirror: a new 1/1 of the same card with its own
   tribes, and its player's "everywhere" bonus for them (below). Reduplicator and Phoenix Feather: `Character.copy()`, which keeps what the board lends (a Tweedle Dum keeps
-  the stats Tweedle Dee gave it). Tweedle Dee's Dum and Romeo's Juliet: the character's current stats, lent ones
-  included (corpus fights 2026-12-07 #22 and #24 diverge otherwise). Hypothesis: a tribe a character got by itself
-  is copied by Mirror Mirror and not by `copy()`.
+  the stats Tweedle Dee gave it). Tweedle Dee's Dum: the Dee's current stats, lent ones included (corpus fight
+  2026-12-07 #22 diverges otherwise). Romeo's Juliet: her own stats (TO-045). Hypothesis: a tribe a character got by
+  itself is copied by Mirror Mirror and not by `copy()`.
 - **Losing a bonus doesn't hurt.** When a bonus ends (a support's supporter leaves, an aura ends, a temporary buff runs
   out, including the doubled shares Dubly and Empress Pea hold), a damaged character keeps its current health unless
   that is above its new max, which it then equals. A debuff does reduce current health. Evidence: Player.log
@@ -803,9 +829,11 @@ Simulator:   matches. `count_starting_board` (treasures, heroes), `Player.add_au
   Chupacabra's Slay, golden +2) and "... all your Puff Puffs everywhere +1/+1" (Puff Puff's and Baby Puff Puff's Last
   Breath, golden +2/+2) give the characters on the board their share as a buff, and the game keeps the bonus on the
   player: it stays when the card that gave it is gone, and every new card of the tribe the player gets later comes
-  with it, in the same fight and after it: a Mirror Mirror copy is the card's 1/1 plus the bonus, then the board's
-  supports and auras. The bonus is the new card's own stats, not a gain: Echowood doesn't share it (it shared Boom
-  Hilda's +10 support on the same copy). Evidence: Player.log 2026-12-10 (fixture 2026-12-10-sphinx), one opponent:
+  with it, in the same fight and after it. The tribes that count are those the card has on that side: beside The World
+  Tree every new card is a Puff Puff and a Monster too (2026-12-22 rounds 17 and 18: a Baby Bear's and a Doombreath's
+  copies came 2/2 bigger, and 4/4 a round later, after two more Puff Puffs' Last Breaths). A Mirror Mirror
+  copy is the card's 1/1 plus the bonus, then the board's supports and auras. The bonus is the new card's own stats,
+  not a gain: Echowood doesn't share it (it shared Boom Hilda's +10 support on the same copy). Evidence: Player.log 2026-12-10 (fixture 2026-12-10-sphinx), one opponent:
   round 11, their Chupacabra slew once; rounds 16 and 17, no Chupacabra, and each of eight Mirror Mirror copies of
   Monsters (Medusa, Nian, Monster Book, Shadow Assassin) came out 1/1 then +6 Attack, +10 more in the slots Boom
   Hilda supports, while their golden Echowood gained 2 x 10. A copy of a card with no bonus came out 1/1 (corpus

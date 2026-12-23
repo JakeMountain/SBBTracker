@@ -17,6 +17,9 @@ import copy
 import unittest
 from pathlib import Path
 
+from sbbbattlesim.characters import registry
+from sbbbattlesim.utils import Tribe
+
 from sbbtracker import fight_replay as fr
 from sbbtracker.parsers import log_parser
 
@@ -27,9 +30,9 @@ PUFF_PUFF = 'SBB_CHARACTER_PUFFPUFF'  # Good, Puff
 SHEEP = 'SBB_CHARACTER_SHEEP'  # Good, Animal
 
 
-def shown(*characters):
+def shown(*characters, all_types=()):
     """everywhere_shown for one step in which each of `characters` (player, card id, arrived, logged stats,
-    simulated stats) differs."""
+    simulated stats) differs. `all_types`: the players whose characters are all types (The World Tree)."""
     log_step, sim_step = fr.Step(1), fr.Step(1)
     for slot, (player, card, arrived, logged, simulated) in enumerate(characters, 1):
         key = (player, slot, card)
@@ -37,6 +40,8 @@ def shown(*characters):
         if arrived:
             log_step.summons.append(key)
             sim_step.summons.append(key)
+            sim_step.tribes[key] = ({tribe.value for tribe in Tribe} if player in all_types
+                                    else {tribe.value for tribe in registry[card]._tribes})
     fight = fr.LoggedFight('x', 0, 1, 'Me', {}, [fr.Step(0), log_step])
     divergence = fr.Divergence(1, 'stats', [], [], [], [])
     return fr.everywhere_shown(fight, divergence, [fr.Step(0), sim_step])
@@ -50,6 +55,16 @@ class WhatANewCardShowsTest(unittest.TestCase):
     def test_several_new_cards_of_a_player_show_it_alike(self):
         self.assertEqual(shown(('Them', MEDUSA, True, (17, 1), (11, 1)), ('Them', MEDUSA, True, (7, 1), (1, 1))),
                          {'Them': {'monster': (6, 0)}})
+
+    def test_a_character_of_every_type_shows_each_tribes_part(self):
+        # 2026-12-22 rounds 17 and 18: beside The World Tree a Baby Bear's and a Doombreath's copies had the Puff Puffs'
+        # bonus. Only Puff Puffs' has Health, so what is left of the Attack is the Monsters'.
+        for surplus, bonus in (((2, 2), {'puff': (2, 2)}), ((3, 0), {'monster': (3, 0)}),
+                               ((5, 2), {'puff': (2, 2), 'monster': (3, 0)})):
+            with self.subTest(surplus=surplus):
+                case = ('Them', SHEEP, True, (1 + surplus[0], 1 + surplus[1]), (1, 1))
+                self.assertEqual(shown(case, all_types=('Them',)), {'Them': bonus})
+                self.assertEqual(shown(case), {})  # (without the Tree a Sheep is neither)
 
     def test_anything_else_shows_nothing(self):
         for case in (
