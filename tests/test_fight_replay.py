@@ -341,10 +341,11 @@ class WhatTheFightShowedTest(unittest.TestCase):
         data = {player: {'treasures': [], 'characters': [], 'hand': list(cards) if player == 'Them' else []} for player in ('Me', 'Them')}
         return [(card['golden'], card['attack']) for card in fr.with_what_the_fight_showed(fight, data)['Them']['hand']]
 
-    def test_the_card_the_fight_took_comes_first(self):
-        # an assumed regular one from an earlier fight, and the golden one the fight took out first
-        self.assertEqual(self.hand_after([False, True], [(True, 4, 4)]), [(True, 4)])  # (the golden took the regular's place)
-        self.assertEqual(self.hand_after([False, False], [(False, 7, 7)]), [(False, 7), (False, 2)])
+    def test_the_hand_is_only_what_the_fight_took_out_of_it(self):
+        # what earlier fights made the tracker assume there (the first list) is a guess the played fight settled
+        self.assertEqual(self.hand_after([False, True], [(True, 4, 4)]), [(True, 4)])
+        self.assertEqual(self.hand_after([False, False], [(False, 7, 7)]), [(False, 7)])
+        self.assertEqual(self.hand_after([False, False], []), [])
 
     def test_a_captains_croc_gets_what_its_last_breath_summoned(self):
         step = fr.Step(0, swallowed=[('Them', 'SBB_CHARACTER_WICKEDWITCHOFTHEWEST', True, 208, 52, 3)])

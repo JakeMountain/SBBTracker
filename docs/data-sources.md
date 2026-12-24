@@ -212,7 +212,8 @@ fight through the simulator. What it relies on, checked on 0.74.16 logs:
 
 - **Opponents' hands and shops.** Opponents' cards appear only on their fight boards. The tracker infers part of a
   hand from what a fight reveals: a Time Flies that summoned itself from it, or the card Mordred summoned
-  (`RevealedHands`).
+  (`RevealedHands`). Before and during a later fight that is a guess (the card may have been sold); after a fight only
+  what came out of the hand in it counts.
 - **What a Captain Croc holds.** A fight board shows only the Croc. `log_parser.Crocs` follows your Crocs from the
   Croc Bait cast (each card it removes, then the Croc made in its place; one cast can swallow several, and the
   `ActionCastSpell` target is only one of them), through triples and upgrades, matches them to the fight board by slot or hand place, and

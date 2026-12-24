@@ -31,6 +31,7 @@ lang = {
     "Captain Croc: contents unknown": "",
     "In your Captain Croc": "",
     "Came out of a Captain Croc": "",
+    "Didn't come out of their hand": "",
     "Simulation timed out!": "",
     "Error in simulation!": "",
     "Couldn't get player id (try reattaching)": "",

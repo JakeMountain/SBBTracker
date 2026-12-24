@@ -198,8 +198,8 @@ def _held_text(inside: dict) -> str:
 
 
 # What the re-run after a fight learned, by kind (log_parser.LogState.hindsight)
-REVEALED_LABELS = {"hand": "Revealed in their hand", "croc": "Came out of a Captain Croc",
-                   "everywhere": "New cards come with"}
+REVEALED_LABELS = {"hand": "Revealed in their hand", "hand_unused": "Didn't come out of their hand",
+                   "croc": "Came out of a Captain Croc", "everywhere": "New cards come with"}
 
 
 class SimulationThread(QThread):
@@ -232,8 +232,9 @@ class SimulationThread(QThread):
 
     def simulate_board(self, board, playerid, num_simulations, num_threads, round_number, healths=None,
                        revealed=None):
-        """`revealed`: for the re-run after a fight that showed what the boards lacked: cards from an opponent's
-        hand, what a Captain Croc held ({'hand'/'croc': {player id: counts}})."""
+        """`revealed`: for the re-run after a fight that showed the boards were wrong: cards that came out of an
+        opponent's hand, or were assumed there and didn't, what a Captain Croc held ({'hand'/'hand_unused'/'croc':
+        {player id: counts}})."""
         simulation_stats = None
         # (a failed re-run after a fight mustn't replace the fight's odds with an error)
         emit_error = self.error_simulation.emit if revealed is None else (lambda *args: None)
@@ -816,7 +817,8 @@ class SBBTracker(QMainWindow):
             self.overlay_state.clear_luck()
 
     def simulate_hindsight(self, boards, revealed, round_number):
-        """The fight showed cards from an opponent's hand that the odds didn't know: work them out again."""
+        """The fight showed that the odds were wrong about an opponent's hand (or a Croc, or a bonus): work them out
+        again with what it showed."""
         if settings.get(settings.enable_sim):
             current_player_id = self.current_player.playerid if self.current_player else None
             self.board_queue.put((boards, current_player_id, settings.get(settings.number_simulations, 1000),
@@ -824,7 +826,8 @@ class SBBTracker(QMainWindow):
 
     def end_hindsight(self, round_num, summary, revealed):
         before = self.sim_results.get(round_num) or {}
-        self.sim_results.setdefault(round_num, {})["hindsight"] = dict(summary, revealed="; ".join(revealed.values()))
+        self.sim_results.setdefault(round_num, {})["hindsight"] = dict(summary, revealed="; ".join(
+            text for kind, text in revealed.items() if kind != "hand_unused"))
         lines = {tr(REVEALED_LABELS[kind]): text for kind, text in revealed.items()}
         lines[tr("Win with it")] = (f"{percent_text(before['win-percent'])} > {percent_text(summary['win-percent'])}"
                                     if 'win-percent' in before else percent_text(summary['win-percent']))

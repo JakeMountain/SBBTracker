@@ -782,7 +782,14 @@ Simulator:   matches. `count_starting_board` (treasures, heroes), `Player.add_au
   leftmost. Seeing a golden one implies its three regular copies were merged away. The card is still in the hand
   after the fight (seen for Time Flies; hypothesis for Mordred's card, no log has a second fight against one). The
   tracker uses this in Fight Replay and in the after-fight re-run and later fights of the game (`FightArrivals`,
-  `RevealedHands`), until one more of the card is on that player's board. A Captain Croc from a hand is not used: what
+  `RevealedHands`), until one more of the card is on that player's board, or a fight shows it is gone.
+  What an earlier fight showed is only a guess about the next one, for the odds before and during it: the player may
+  have sold the card since. A fight settles it. Every Time Flies in the hand answers a death while there is room
+  (TO-042), so when a character of theirs died, a slot was left free and none came out, there was none. Fight Replay
+  and the odds after the fight therefore use exactly the cards that came out, never an assumed one (Player.log
+  2026-12-23, one opponent: two came out in round 8, and none in rounds 13, 16, 17 and 18, each with several deaths;
+  the tracker still assumed both, so the four replays summoned them). In your own fights, where the log shows the
+  hand, every Time Flies came out in all 19 corpus fights that had such a death. A Captain Croc from a hand is not used: what
   it holds isn't known. What an
   opponent's Captain Croc swallowed is likewise only known from its Last Breath (yours from the Croc Bait cast:
   TO-035). Hypothesis apart from the stats, which the log shows.

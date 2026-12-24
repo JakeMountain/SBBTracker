@@ -807,18 +807,16 @@ def compare(fight: LoggedFight, sim_steps: list, win_id, damage):
 
 def with_what_the_fight_showed(fight: LoggedFight, data: dict) -> dict:
     """
-    The boards plus what only the fight itself reveals: an opponent's hand is never logged, so each card that came
-    out of it is put there; and a discount can bring a spell under Forking Rod's cost of 2, so a dearer spell
-    that was cast twice is marked as doubled. `data` isn't changed.
+    The boards plus what only the fight itself reveals: an opponent's hand is never logged, so it is exactly the cards
+    that came out of it, and none of those the tracker assumed there before the fight; and a discount can bring a
+    spell under Forking Rod's cost of 2, so a dearer spell that was cast twice is marked as doubled. `data` isn't changed.
     """
     data = copy.deepcopy(data)
     for player, board in data.items():
         if player != fight.me:
             # The cards the fight took out of the hand, as they came out (the stats the hand card had, in the order the
-            # game took them: the leftmost first), then whatever else is known to be in it.
-            shown = copy.deepcopy(fight.from_hand.get(player, []))
-            board['hand'] = shown + log_parser.without_merged(board.get('hand', []), shown,
-                                                              lambda card: (card['id'], card['golden']))
+            # game took them: the leftmost first).
+            board['hand'] = copy.deepcopy(fight.from_hand.get(player, []))
             for position, card in enumerate(board['hand']):
                 card['position'] = position
                 card['own_stats'] = True  # (only reveals: an opponent's hand is never logged)
