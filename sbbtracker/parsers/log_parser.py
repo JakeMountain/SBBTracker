@@ -104,7 +104,7 @@ JOB_HEALTHUPDATE = "HealthUpdate"
 JOB_MATCHMAKING = "StateMatchmaking"
 JOB_CARDUPDATE = "CardUpdate"
 JOB_HERODISCOVER = "HeroDiscover"
-JOB_HINDSIGHT = "Hindsight"  # (fight boards with what the fight revealed, {'hand'/'croc': revealed counts})
+JOB_HINDSIGHT = "Hindsight"  # (fight boards with what the fight revealed, {'hand'/'hand_unused'/'croc': counts})
 JOB_CROCS = "Crocs"  # in the shop: what each of your Captain Crocs holds, by where it is (Crocs.shop_view)
 JOB_FIGHTRESULT = "FightResult"  # an ActionBrawlComplete: who won the fight just shown (every fight has one)
 
@@ -353,7 +353,7 @@ def process_line(line, ifs):
             dt = {**dt, 'card_uid': match.group(1), 'zone': match.group(2), 'slot': match.group(3)}
         return dt
 
-    elif event == EVENT_REMOVECARD:
+    elif event in (EVENT_REMOVECARD, EVENT_DEATH):
         match = re.search(r'<([^>]*)>', _line)
         if match:
             dt = {**dt, 'card_uid': match.group(1)}
@@ -546,6 +546,12 @@ class CardMove(Event):
 
 
 @_event
+class Death(Event):
+    """ActionDeath: a character died in a fight. (No ActionRemoveCard follows it.)"""
+    card_uid: str
+
+
+@_event
 class FightAction(Event):
     """An attack, damage or summon during a fight, or an ActionBrawlComplete that couldn't be read."""
     task: str = TASK_ENDROUNDGATHER
@@ -601,6 +607,8 @@ def Action(info) -> Event:
     if event in (EVENT_MOVECARD, EVENT_REMOVECARD) and info.get('card_uid'):
         return CardMove(action_type=event, task=TASK_MOVECARD if event == EVENT_MOVECARD else TASK_REMOVECARD,
                         card_uid=info['card_uid'], zone=info.get('zone'), slot=info.get('slot'))
+    if event == EVENT_DEATH and info.get('card_uid'):
+        return Death(action_type=event, card_uid=info['card_uid'])
     if event == EVENT_BRAWLCOMPLETE and 'draw' in info:
         return FightResult(action_type=event, draw=info['draw'], winner=info['winner'], loser=info['loser'],
                            damage=info['damage'], won=info['won'], lost=info['lost'])
@@ -815,6 +823,7 @@ class HandCard(NamedTuple):
         return self.content_id, self.golden
 
 
+BOARD_SLOTS = 7
 CROC = 'CaptainCroc'  # (the log's names)
 MORDRED_SUMMON = 'FX_UNIQUE_MORDRED_SUMMON'
 
@@ -863,6 +872,10 @@ class FightArrivals:
             treasures = [card.content_id for card in board if card.zone == 'Treasure']
             if 'Reduplicator' in treasures:
                 self.copies[playerid] = 1 + ('Mimic' in treasures)
+        self.on_board = {playerid: {card.card_uid for card in board if card.zone == 'Char'}
+                         for playerid, board in boards.items()}  # playerid -> the uids of its characters now
+        self.lost_one = set()  # the players a character of theirs died since the last attack
+        self.had_room = set()  # the players whose death left a free slot (saw_room)
         self.arrivals = []
         self.moment = 0
         self.announced = []  # [playerid, the card's name or None for any, how many are still to come]
@@ -870,15 +883,35 @@ class FightArrivals:
 
     def observe(self, action):
         removed, self.removed = self.removed, action.task == TASK_REMOVECARD
+        if action.action_type == EVENT_ATTACK:
+            self.saw_room()
+        if action.action_type in (EVENT_DEATH, EVENT_REMOVECARD):
+            for playerid, uids in self.on_board.items():
+                if getattr(action, 'card_uid', None) in uids:
+                    uids.discard(action.card_uid)
+                    if action.action_type == EVENT_DEATH:
+                        self.lost_one.add(playerid)
         if action.action_type in (EVENT_ATTACK, EVENT_DEATH):
             self.moment += 1
             self.announced = []
         elif isinstance(action, Card) and action.task == TASK_GETROUNDGATHER:
             self.cards[action.card_uid] = action
             if action.zone == 'Char':
+                self.on_board.setdefault(action.playerid, set()).add(action.card_uid)
                 self.arrivals.append(_Arrival(action, self.moment, self._was_announced(action), removed))
         elif isinstance(action, CardEffect) and action.fx and action.source:
             self._effect(action)
+
+    def saw_room(self):
+        """What an attack's deaths set off is over (the next attack, or the fight's end). A player who lost a character
+        and still has a free slot has no card left in the hand that summons itself: it would have come out
+        (TO-042)."""
+        self.had_room.update(playerid for playerid in self.lost_one if len(self.on_board[playerid]) < BOARD_SLOTS)
+        self.lost_one.clear()
+
+    def is_gone(self, playerid, card) -> bool:
+        """Whether the fight proved that a card (HandCard) that didn't come out isn't in the player's hand."""
+        return card.content_id in self.SUMMONS_ITSELF and playerid in self.had_room
 
     def _was_announced(self, card) -> bool:
         for expected in self.announced:
@@ -930,15 +963,15 @@ class FightArrivals:
         return dict(hands)
 
 
-def without_merged(hand, seen, kind=lambda card: card.kind):
+def without_merged(hand, seen):
     """`hand` less the cards that `seen` replaces: a card of the same kind ((id, golden)), and for a golden seen the
     three regular copies it was made of (fight 28 of the 2026-12-10 log: the golden Time Flies came out, and when it
     died no second one followed: the regular one an earlier fight had shown had been merged into it)."""
     rest = list(hand)
     for card in seen:
-        content_id, golden = kind(card)
+        content_id, golden = card.kind
         for gone in [(content_id, golden)] + [(content_id, False)] * (3 if golden else 0):
-            like = next((k for k in rest if kind(k) == gone), None)
+            like = next((k for k in rest if k.kind == gone), None)
             if like is not None:
                 rest.remove(like)
     return rest
@@ -949,9 +982,13 @@ class RevealedHands:
     What a fight showed of an opponent's hand. The log never shows an opponent's hand, but a card that comes out of it
     during a fight is logged when it is summoned (FightArrivals tells which those are), with the stats it had in the
     hand (it may have been buffed in the shop). The card stays in the hand after the fight, as every character is back
-    after a fight (seen for Time Flies; for Mordred's card it is a hypothesis), so it is assumed there for the rest of
-    the game, until one more of it appears on that player's board (played, or merged into a golden one). These are
-    only what was seen: a card that never came out stays unknown.
+    after a fight (seen for Time Flies; for Mordred's card it is a hypothesis), so it is assumed there in later fights,
+    until one more of it appears on that player's board (played, or merged into a golden one) or a fight that would
+    have brought it out didn't (sold: FightArrivals.is_gone). These are only what was seen: a card that never came out
+    stays unknown.
+
+    That is a guess, and it is only for the odds before and during a fight. Once the fight is over it has shown what
+    came out of the hand, so the odds after it, like Fight Replay, use exactly that and nothing assumed.
 
     Cards are kept (HandCard) in the order the fight summoned them: the game takes the leftmost first, so what a later
     fight (or the re-run of this one) assumes puts it first.
@@ -990,18 +1027,26 @@ class RevealedHands:
             board.extend(assumed_cards(playerid, known))
 
     def observe(self, action):
-        """During a fight: follow what arrives. Returns (boards, revealed) when a fight that revealed more than was
-        assumed ends, else None."""
+        """During a fight: follow what arrives. Returns end_fight's result when the fight ends, else None."""
         if self.arrivals is None:
             return None
         if action.action_type == EVENT_BRAWLCOMPLETE or action.task in (TASK_GATHERIDS, TASK_GETROUND, TASK_NEWGAME):
-            return self.end_fight()
+            return self.end_fight(complete=action.action_type == EVENT_BRAWLCOMPLETE)
         self.arrivals.observe(action)
         return None
 
-    def end_fight(self):
-        fight, board, self.arrivals, self.board = self.arrivals.from_hands(), self.board, None, None
-        revealed, hindsight = {}, {}
+    def end_fight(self, complete=True):
+        """
+        When the fight's hands weren't as assumed: (the boards with what came out of the hands, {'hand': {playerid:
+        Counter of the kinds that came out and weren't assumed}, 'hand_unused': the same of those assumed that didn't
+        come out}, each only when there is one). None otherwise. A fight the log doesn't show to its end (not
+        `complete`) says nothing about what didn't come out.
+        """
+        arrivals, board, self.arrivals, self.board = self.arrivals, self.board, None, None
+        if complete:
+            arrivals.saw_room()
+        fight = arrivals.from_hands()
+        revealed, unused, hindsight = {}, {}, {}
         for playerid, cards in board.items():
             cards = [card for card in cards if not getattr(card, 'assumed', False)]
             if playerid in self.assumed:  # (not the local player)
@@ -1010,10 +1055,14 @@ class RevealedHands:
                 if more:
                     revealed[playerid] = Counter(card.kind for card in more.elements())
                 # what was seen comes first, in the order it was summoned, replacing what was assumed of the same kind
-                self.known[playerid] = seen + without_merged(assumed, seen)
-                cards += assumed_cards(playerid, self.known[playerid])
+                rest = without_merged(assumed, seen)
+                self.known[playerid] = seen + [card for card in rest if not arrivals.is_gone(playerid, card)]
+                if complete and rest:
+                    unused[playerid] = Counter(card.kind for card in rest)
+                cards += assumed_cards(playerid, seen if complete else seen + rest)
             hindsight[playerid] = cards
-        return (hindsight, revealed) if revealed else None
+        showed = {kind: counts for kind, counts in (('hand', revealed), ('hand_unused', unused)) if counts}
+        return (hindsight, showed) if showed else None
 
 
 def assumed_cards(playerid, hand):
@@ -1807,12 +1856,12 @@ class LogState:
     def hindsight(self, hand, crocs, everywhere=None):
         """
         The fight's boards again with what the fight showed that they lacked, when it showed something: (boards,
-        {'hand': RevealedHands' counts, 'croc': Crocs' counts, 'everywhere': EverywhereBonuses' bonuses}, each only
-        when there is one). None otherwise.
+        {'hand' and 'hand_unused': RevealedHands' counts, 'croc': Crocs' counts, 'everywhere': EverywhereBonuses'
+        bonuses}, each only when there is one). None otherwise.
         """
         if hand is None and crocs is None and everywhere is None:
             return None
-        boards, revealed = (hand[0], {'hand': hand[1]}) if hand is not None else (self.fight_boards, {})
+        boards, revealed = (hand[0], dict(hand[1])) if hand is not None else (self.fight_boards, {})
         if crocs is not None:
             filled, revealed['croc'] = crocs
             boards = {playerid: [filled.get(card.card_uid, card) for card in cards]

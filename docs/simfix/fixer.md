@@ -46,7 +46,9 @@ Pull everything else only when a question needs it:
      saw): don't guess it in the simulator from the starting board. The simulator should take it as an input with a
      safe default, and the tracker should learn it from what the fight showed, then use it in the after-fight re-run
      and in later fights (see `sbbtracker/fight_replay.py` `with_what_the_fight_showed` and
-     `sbbtracker/parsers/log_parser.py` `RevealedHands`). Say which case you're in; if it's the second, describe the
+     `sbbtracker/parsers/log_parser.py` `RevealedHands`). What earlier fights showed is a guess for the odds before and
+     during a fight only: the after-fight re-run and Fight Replay use what that fight itself showed. Say which case
+     you're in; if it's the second, describe the
      tracker side precisely, but your code change is the simulator input and its default.
 6. **Fix at the level the flaw lives** (card / mechanic / engine / **input**: what the tracker sends, or how the replay
    steers), sweep the family, test the rule (parametrized, asserting outcomes). No card names hard-coded in shared

@@ -21,7 +21,8 @@ Tables (schema version `SCHEMA_VERSION`; a change rebuilds the whole file):
                 result ('win' / 'loss' / 'draw' from your side, NULL when unknown), result_source (NULL: recorded by
                 the log; 'placement': the last fight, filled in from the placement; 'inferred': worked out here from the
                 health history of a match saved without results, see fight_results.py), damage,
-                win_pct, tie_pct, loss_pct (the simulator's odds; NULL without `sim-results`), opponent_kind ('player' or
+                win_pct, tie_pct, loss_pct (the simulator's odds, the ones luck is measured against:
+                luck.known_odds; NULL without `sim-results`), opponent_kind ('player' or
                 'ghost': already knocked out; recorded, or worked out from the health history),
                 is_last (your last fight of the game: its board is the final board), luck (-1...+1, see luck.py;
                 NULL when the fight has no result or no simulator results), luck_basis ('margin': ranked by the
@@ -59,7 +60,8 @@ from typing import Iterable, Optional
 
 from sbbtracker import fight_results, game_logs, luck, paths
 
-SCHEMA_VERSION = 3  # 2: inferred results and opponent kinds, `finals`; 3: the luck of each fight
+# 2: inferred results and opponent kinds, `finals`; 3: the luck of each fight; 4: odds and luck with what the fight showed
+SCHEMA_VERSION = 4
 DB_NAME = "history.db"
 BOARD_FORMAT_LEGACY = 1  # a match saved without "board-format"
 # The same as stats.UNCOUNTED_MODES (tests keep them equal). Not imported: stats pulls in pandas.
@@ -183,7 +185,7 @@ def _parse_details(session_id: str, data) -> dict:
     fights, boards, units = [], [], []
     for fight_no, (combat, mine, opponent_id, theirs) in enumerate(entries):
         round_number = _int(combat.get("round"))
-        sim = combat.get("sim-results") if isinstance(combat.get("sim-results"), dict) else {}
+        sim = luck.known_odds(combat["sim-results"]) if isinstance(combat.get("sim-results"), dict) else {}
         hero = theirs.get("hero") if theirs else None
         result, source, damage = combat.get("result"), combat.get("result-source"), _int(combat.get("damage"))
         if result not in RESULTS:

@@ -368,11 +368,11 @@ class LuckTab(QWidget):
         lower.addLayout(fair, 2)
 
         self.help = QLabel(tr(
-            "Luck is how the fight went compared with the simulator's odds before it: 0 is exactly what it expected on "
-            "average (its median outcome), +1 the best it thought possible and -1 the worst. Health luck is the real "
+            "Luck is how the fight went compared with the simulator's odds, corrected when the fight showed something "
+            "they got wrong (such as a card in an opponent's hand): 0 is exactly what it expected on average (its median outcome), +1 the best it thought possible and -1 the worst. Health luck is the real "
             "damage dealt minus taken, minus what the simulator expected. It is measured against the simulator: when "
             "it gets a card wrong, that shows up as luck, good if it underrates the card and bad if it overrates it, "
-            "and a board it can't see (a hand it doesn't know, a secret) counts as luck too. A lifetime number far "
+            "and what it never got to see (a hand the fight didn't show, a secret) counts as luck too. A lifetime number far "
             "from 0 is worth a look in the Fight Replay."))
         self.help.setWordWrap(True)
         self.help.setStyleSheet("color: #aab2ba;")
@@ -505,7 +505,7 @@ class LuckTab(QWidget):
             self._show_empty(tr("The luck couldn't be loaded.") + f" ({loaded.error})")
             return
         if not loaded.lifetime and not loaded.game and not loaded.session and not self.live_fights():
-            self._show_empty(tr("Luck is measured against the simulator's odds before each fight, so it starts with "
+            self._show_empty(tr("Luck is measured against the simulator's odds for each fight, so it starts with "
                                 "games played with the simulator on, on version 4.21 or later. Play a game, or pick "
                                 "another date or mode, and your luck will show up here."))
             return

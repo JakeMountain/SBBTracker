@@ -198,8 +198,8 @@ def _held_text(inside: dict) -> str:
 
 
 # What the re-run after a fight learned, by kind (log_parser.LogState.hindsight)
-REVEALED_LABELS = {"hand": "Revealed in their hand", "croc": "Came out of a Captain Croc",
-                   "everywhere": "New cards come with"}
+REVEALED_LABELS = {"hand": "Revealed in their hand", "hand_unused": "Didn't come out of their hand",
+                   "croc": "Came out of a Captain Croc", "everywhere": "New cards come with"}
 
 
 class SimulationThread(QThread):
@@ -232,8 +232,9 @@ class SimulationThread(QThread):
 
     def simulate_board(self, board, playerid, num_simulations, num_threads, round_number, healths=None,
                        revealed=None):
-        """`revealed`: for the re-run after a fight that showed what the boards lacked: cards from an opponent's
-        hand, what a Captain Croc held ({'hand'/'croc': {player id: counts}})."""
+        """`revealed`: for the re-run after a fight that showed the boards were wrong: cards that came out of an
+        opponent's hand, or were assumed there and didn't, what a Captain Croc held ({'hand'/'hand_unused'/'croc':
+        {player id: counts}})."""
         simulation_stats = None
         # (a failed re-run after a fight mustn't replace the fight's odds with an error)
         emit_error = self.error_simulation.emit if revealed is None else (lambda *args: None)
@@ -370,6 +371,8 @@ class SBBTracker(QMainWindow):
         self.sim_results = {}
         self.fight_results = {}  # round -> (result, damage) of this game's fights
         self.game_luck = {}  # round -> luck.FightLuck of this game's fights so far
+        self.last_fight_round = None  # the round of the newest fight's boards
+        self.saved_match = None  # (match data, game id) of the game that just ended, once saved, until the next one
         self.shop_display = ShopDisplay()
         if settings.get(settings.show_id_window):
             self.shop_display.show()
@@ -609,6 +612,8 @@ class SBBTracker(QMainWindow):
         self.sim_results.clear()
         self.fight_results.clear()
         self.game_luck.clear()
+        self.last_fight_round = None
+        self.saved_match = None
         self.shop_display.clear()
         self.overlay_state.new_game(settings.get(settings.enable_turn_display))
         for index in range(0, 8):
@@ -669,6 +674,7 @@ class SBBTracker(QMainWindow):
         self.overlay_state.reset_chances()
 
         self.most_recent_combat = state
+        self.last_fight_round = round_number
         if settings.get(settings.enable_sim):
             current_player_id = self.current_player.playerid if self.current_player else None
             # health going into the fight, for the lethal odds
@@ -707,6 +713,7 @@ class SBBTracker(QMainWindow):
             if match_data and new_match:
                 try:
                     self.player_stats.save_match_info(match_data, session_id)
+                    self.saved_match = (match_data, session_id)
                 except Exception:
                     # the match is already in the history: a failed write here must not skip the refresh below
                     logging.exception("Couldn't save the match details")
@@ -765,10 +772,10 @@ class SBBTracker(QMainWindow):
         self.fight_results[round_num] = (result, damage)
         self.update_luck(round_num)
 
-    def update_luck(self, round_num):
+    def update_luck(self, round_num, again=False):
         """Rank the fight just played among the simulator's results, once it has both (they arrive in either order):
-        the overlay line, and the Luck tab's live card."""
-        if not settings.get(settings.luck_meter) or round_num in self.game_luck:
+        the overlay line, and the Luck tab's live card. `again`: its odds were worked out again after it."""
+        if not settings.get(settings.luck_meter) or (round_num in self.game_luck and not again):
             return
         result = self.fight_results.get(round_num)
         sim = self.sim_results.get(round_num)
@@ -783,7 +790,8 @@ class SBBTracker(QMainWindow):
             return
         self.game_luck[round_num] = fight
         game = luck.aggregate(self.game_luck.values())
-        self.overlay_state.show_luck(fight.luck, game.mean)
+        if round_num == self.last_fight_round:  # (the line belongs to the newest fight: a later board cleared it)
+            self.overlay_state.show_luck(fight.luck, game.mean)
         self.luck_tab.live_updated()
 
     def shop_luck_games(self):
@@ -816,7 +824,8 @@ class SBBTracker(QMainWindow):
             self.overlay_state.clear_luck()
 
     def simulate_hindsight(self, boards, revealed, round_number):
-        """The fight showed cards from an opponent's hand that the odds didn't know: work them out again."""
+        """The fight showed that the odds were wrong about an opponent's hand (or a Croc, or a bonus): work them out
+        again with what it showed."""
         if settings.get(settings.enable_sim):
             current_player_id = self.current_player.playerid if self.current_player else None
             self.board_queue.put((boards, current_player_id, settings.get(settings.number_simulations, 1000),
@@ -824,11 +833,28 @@ class SBBTracker(QMainWindow):
 
     def end_hindsight(self, round_num, summary, revealed):
         before = self.sim_results.get(round_num) or {}
-        self.sim_results.setdefault(round_num, {})["hindsight"] = dict(summary, revealed="; ".join(revealed.values()))
+        self.sim_results.setdefault(round_num, {})["hindsight"] = dict(summary, revealed="; ".join(
+            text for kind, text in revealed.items() if kind != "hand_unused"))
         lines = {tr(REVEALED_LABELS[kind]): text for kind, text in revealed.items()}
         lines[tr("Win with it")] = (f"{percent_text(before['win-percent'])} > {percent_text(summary['win-percent'])}"
                                     if 'win-percent' in before else percent_text(summary['win-percent']))
         self.overlay_state.add_adv_lines(lines)
+        self.update_luck(round_num, again=True)
+        self.save_hindsight()
+
+    def save_hindsight(self):
+        """The odds worked out again after a game's last fight can arrive once the game is saved: save it again with
+        them (the Luck tab and Match History read the saved game)."""
+        if self.saved_match is None:
+            return
+        match_data, session_id = self.saved_match
+        attach_sim_results(match_data, self.sim_results)
+        try:
+            self.player_stats.save_match_info(match_data, session_id)
+        except Exception:
+            logging.exception("Couldn't save the match details again")
+            return
+        self.refresh_stats_views()
 
     def simulation_error(self, error, round_num):
         self.sim_results[round_num] = {"error": error}

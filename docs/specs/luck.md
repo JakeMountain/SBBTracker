@@ -28,6 +28,11 @@ That is the mid-rank percentile rescaled to −1…+1:
 - **+1:** every simulated run did worse than what really happened.
 - **−1:** every simulated run did better.
 
+**What the fight showed isn't luck.** The odds before a fight can be wrong about an opponent's hand (a card nobody had
+seen, or one assumed from an earlier fight that is gone), a Captain Croc's contents or an "everywhere" bonus. When the
+fight shows it, the odds are worked out again (the `hindsight` saved with the fight's odds), and luck is measured
+against those (`luck.known_odds`; decided 2026-12-23). The odds shown during the fight stay as they were.
+
 If the simulator is right, luck averages 0 over many fights, so a long-run average away from 0 really is luck (or the
 simulator being wrong; see Caveats).
 
@@ -94,7 +99,7 @@ example, "+6" means the fight went 6 health better than expected.
    - **Luck over time:** one bar per game, from red to green, with a rolling 20-game average line. It uses the
      tracker's existing matplotlib setup (`plotting.py`), as the Stats Graphs tab does.
    - **Luckiest and unluckiest fights:** two short tables of 5 fights each, showing date, round, your hero vs theirs,
-     the odds before the fight, the result, luck and health luck, and a **▶ Replay** button that opens the fight in
+     the odds luck was measured against, the result, luck and health luck, and a **▶ Replay** button that opens the fight in
      the Fight Replay (so does double-clicking the row). Every game's log is kept with its match (`game_logs`), so any
      fight, however old, stays replayable; a game played before logs were kept has its button greyed out, saying so.
    - **"Is the simulator fair to you?":** a small histogram of all your fights' luck against the flat line a fair
@@ -116,14 +121,17 @@ example, "+6" means the fight went 6 health better than expected.
 - **The history index** (`history_index.py`) stores `luck`, `luck_basis` and `health_luck` on `fights`, computed when
   a match is indexed, so old matches get the outcome basis. This bumps the schema version.
 - **The live overlay line** is computed in the main window when a fight's result and its simulator results are both
-  known. The two can arrive in either order.
+  known. The two can arrive in either order. When the odds are worked out again after the fight, so are its luck and
+  the game's; if the game was already saved by then (its last fight), it is saved again.
 
 ## Caveats (help text)
 
 - Luck is measured against the simulator. When the simulator gets a card wrong, that shows up as luck: good luck if
   it underrates the card, bad luck if it overrates it. A lifetime number far from 0 is worth a look in the Fight
   Replay.
-- A board the simulator can't see (a hand it doesn't know, a secret) also counts as luck.
+- What the simulator never gets to see (a hand the fight didn't show, a secret) also counts as luck. Fights played
+  before 2026-12-23 where a card assumed in an opponent's hand never came out were not worked out again, so their luck
+  still includes that guess.
 
 ## Tests
 

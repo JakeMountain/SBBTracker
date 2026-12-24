@@ -20,6 +20,13 @@ def card(player, name, zone, slot, stats='2/2', flags=''):
                   f'{player}<x>:{zone}[{slot}] {stats} Cost:4{" Flags:" + flags if flags else ""}')
 
 
+def dies(character):
+    return action(f'[RECV] @0 [ActionDeath] {character.content_id}<{character.card_uid}>')
+
+
+ZEBRACORN_DIES = dies(card(OPP, 'Zebracorn', 'Char', 0))
+MY_CAT_DIES = dies(card(ME, 'BlackCat', 'Char', 0))
+ATTACK = action('[RECV] @0 [ActionAttack] BlackCat<x> --> Melee!0 --> Zebracorn<y>')
 BRAWL_DONE = action('[RECV] @0 [ActionBrawlComplete] Mountain23<U> --> 3 --> KaliPandar<x>')
 
 
@@ -33,13 +40,16 @@ class RevealedHandsTest(unittest.TestCase):
     def setUp(self):
         self.reveals = log_parser.RevealedHands()
 
-    def fight(self, summoned=(), my_hand=()):
+    def fight(self, summoned=(), my_hand=(), events=(), board=(), end=BRAWL_DONE):
         boards = fight_boards(my_hand)
+        boards[OPP] += list(board)
         self.reveals.start_fight(boards)
+        for event in events:
+            self.reveals.observe(event)
         for player, golden, *stats in summoned:
             stats = f'{stats[0]}/{stats[0]}' if stats else ('4/4' if golden else '2/2')
             self.reveals.observe(card(player, 'TimeFlies', 'Char', 1, stats, 'G' if golden else ''))
-        return boards, self.reveals.observe(BRAWL_DONE)
+        return boards, self.reveals.observe(end)
 
     def hand(self, boards, player=OPP):
         return [(c.content_id, c.is_golden, c.cardattack) for c in boards[player] if c.zone == 'Hand']
@@ -58,7 +68,7 @@ class RevealedHandsTest(unittest.TestCase):
         boards, ended = self.fight(summoned=[(OPP, True)])
         self.assertEqual(self.hand(boards), [('TimeFlies', False, 2)])  # (assumed going in)
         hindsight, revealed = ended
-        self.assertEqual(revealed, {OPP: Counter({('TimeFlies', True): 1})})
+        self.assertEqual(revealed['hand'], {OPP: Counter({('TimeFlies', True): 1})})
         self.assertEqual(self.hand(hindsight), [('TimeFlies', True, 4)])
         boards, _ = self.fight()
         self.assertEqual(self.hand(boards), [('TimeFlies', True, 4)])
@@ -72,15 +82,55 @@ class RevealedHandsTest(unittest.TestCase):
         boards, ended = self.fight(summoned=[(OPP, False)])
         self.assertEqual(self.hand(boards), [])  # nothing known before
         hindsight, revealed = ended
-        self.assertEqual(revealed, {OPP: Counter({('TimeFlies', False): 1})})
+        self.assertEqual(revealed, {'hand': {OPP: Counter({('TimeFlies', False): 1})}})
         self.assertEqual(self.hand(hindsight), [('TimeFlies', False, 2)])
 
     def test_next_fight_assumes_it(self):
         self.fight(summoned=[(OPP, False), (OPP, False)])
-        boards, ended = self.fight()  # nothing came out this time
+        boards, ended = self.fight(summoned=[(OPP, False), (OPP, False)])
         self.assertEqual(self.hand(boards), [('TimeFlies', False, 2)] * 2)
         self.assertTrue(all(c.assumed for c in boards[OPP] if c.zone == 'Hand'))
-        self.assertIsNone(ended)  # no more than assumed: no re-run
+        self.assertIsNone(ended)  # just what was assumed: no re-run
+
+    def test_after_the_fight_the_hand_is_only_what_came_out(self):
+        # Whatever the reason it stayed away (no death to bring it out, or it was sold): the odds after the fight
+        # don't guess. The boards the fight's own odds were given stay as they were.
+        assumed = [(OPP, False), (OPP, False)]
+        for came_out in ([], [(OPP, False)]):
+            for events in ([], [ZEBRACORN_DIES]):
+                with self.subTest(came_out=came_out, events=events):
+                    self.reveals.reset()
+                    self.fight(summoned=assumed)
+                    boards, (hindsight, showed) = self.fight(summoned=came_out, events=events)
+                    self.assertEqual(self.hand(boards), [('TimeFlies', False, 2)] * 2)
+                    self.assertEqual(self.hand(hindsight), [('TimeFlies', False, 2)] * len(came_out))
+                    self.assertEqual(showed, {'hand_unused': {OPP: Counter({('TimeFlies', False): 2 - len(came_out)})}})
+
+    def test_a_death_with_room_that_did_not_bring_it_out_ends_the_guess_for_later_fights(self):
+        others = [card(OPP, 'Cat', 'Char', slot) for slot in range(1, 7)]
+        full = [ZEBRACORN_DIES, card(OPP, 'Pig', 'Char', 0)]  # (a summon took the slot: no room for it)
+        for name, fight, still_assumed in (
+                ('nobody of theirs died', dict(board=others), True),
+                ('a death on a board of one', dict(events=[ZEBRACORN_DIES]), False),
+                ('a death on a full board', dict(board=others, events=[ZEBRACORN_DIES]), False),
+                ('the slot was taken', dict(board=others, events=full), True),
+                ('the slot was taken, then a second death', dict(
+                    board=others, events=[*full, ATTACK, dies(others[0])]), False),
+                ('my character died', dict(events=[MY_CAT_DIES]), True)):
+            with self.subTest(name):
+                self.reveals.reset()
+                self.fight(summoned=[(OPP, False)])
+                self.fight(**fight)
+                boards, _ = self.fight()
+                self.assertEqual(self.hand(boards), [('TimeFlies', False, 2)] if still_assumed else [])
+
+    def test_a_fight_cut_off_says_nothing_about_what_did_not_come_out(self):
+        self.fight(summoned=[(OPP, False)])
+        _, ended = self.fight(events=[ZEBRACORN_DIES], end=action('[RECV] @0 [ActionConnectionInfo] '
+                                                                  'SessionId:x BuildId:y'))
+        self.assertIsNone(ended)
+        boards, _ = self.fight()
+        self.assertEqual(self.hand(boards), [('TimeFlies', False, 2)])
 
     def test_golden_is_kept_apart(self):
         self.fight(summoned=[(OPP, True)])
@@ -229,6 +279,38 @@ class CameFromTheHandTest(unittest.TestCase):
                                     treasures=['Reduplicator']), two)
         statue = ['[ActionRemoveCard] Zebracorn<000000aa>', created('Statue', '00000009', 0, '0/6')]
         self.assertEqual(self.shown(*statue, *both, treasures=['Reduplicator']), one)
+
+
+class PlayedGameTest(unittest.TestCase):
+    """The corpus game of 2026-12-23: an opponent whose two Time Flies came out in round 8 had none in the four later
+    fights against them (rounds 13, 16, 17 and 18), where several of their characters died."""
+
+    def test_the_odds_after_each_fight_have_just_the_hand_it_showed(self):
+        import gzip
+        import tempfile
+        from pathlib import Path
+        from sbbtracker import fight_replay
+        fixture = Path(__file__).parent / 'fixtures' / 'logs' / 'corpus' / '2026-12-23-time-flies-gone.log.gz'
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / 'Player.log'
+            log.write_bytes(gzip.decompress(fixture.read_bytes()))
+            updates = log_parser.replay(log)
+        after = []  # each fight's boards once it is over
+        for update in updates:
+            if update.job == log_parser.JOB_BOARDINFO:
+                after.append(update.state)
+            elif update.job == log_parser.JOB_HINDSIGHT:
+                after[-1] = update.state[0]
+        fights = fight_replay.read_fights(fixture)
+        self.assertEqual(len(after), len(fights))
+        assumed = {}
+        for fight, boards in zip(fights, after):
+            them = next(player for player in fight.data if player != fight.me)
+            hand = [(c.cardattack, c.cardhealth) for c in boards[them] if c.zone == 'Hand']
+            self.assertEqual(hand, [(c['attack'], c['health']) for c in fight.from_hand.get(them, [])], fight.round)
+            assumed[fight.round] = len(fight.data[them]['hand'])
+        # (the guess going into round 13; that fight settled it)
+        self.assertEqual({r: n for r, n in assumed.items() if n}, {13: 2})
 
 
 class NotesTest(unittest.TestCase):
