@@ -3,9 +3,11 @@ import json
 import logging
 import sys
 import os
+import re
 from collections import namedtuple
 from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple
 
 import pandas as pd
 
@@ -152,6 +154,30 @@ def get_subtypes(template_id):
     except TypeError:
         _warn_unknown(template_id)
         return ""
+
+
+class BrawlBonus(NamedTuple):
+    """The stats a spell gives "this brawl": gone once the brawl is over, or, for some, kept if you won it."""
+    attack: int
+    health: int
+    kept_if_won: bool = False
+    to_all: bool = False  # "Give your characters", not "Give a character"
+
+
+@lru_cache(maxsize=1)
+def this_brawl_spells() -> dict:
+    """{name without spaces (the log's): BrawlBonus} of the spells that give your characters stats for the brawl
+    ("Give a character +10 Attack this brawl"), read off their card text."""
+    text = re.compile(r"Give (a|your) [^.]*?\+(\d+)(?:/\+(\d+)| (Attack|Health)) this brawl\.(.*)")
+    bonuses = {}
+    for name, kind, words in zip(cardfile_df["Name"], cardfile_df["Type"], cardfile_df["Game Text"]):
+        match = text.match(words) if kind == "Spell" and isinstance(words, str) else None
+        if match:
+            who, first, second, stat, rest = match.groups()
+            attack, health = (int(first), int(second)) if second else \
+                (int(first), 0) if stat == "Attack" else (0, int(first))
+            bonuses[name.replace(' ', '')] = BrawlBonus(attack, health, "If you win" in rest, who == "your")
+    return bonuses
 
 
 @lru_cache(maxsize=1)

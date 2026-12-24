@@ -111,7 +111,7 @@ class DetailedReplayTest(unittest.TestCase):
     def setUpClass(cls):
         cls.fights = fr.read_fights(FIXTURE)
         cls.diverging = fr.detail_replay(cls.fights[21])
-        cls.clean = fr.detail_replay(cls.fights[24])
+        cls.clean = fr.detail_replay(cls.fights[23])
 
     def test_both_step_lists_are_aligned_by_index(self):
         d = self.diverging
@@ -178,7 +178,7 @@ class BeatsTest(unittest.TestCase):
         cls.fights = fr.read_fights(FIXTURE)
         cls.sim = [fr.replay_with_steps(fight)[1] for fight in cls.fights]
         cls.diverging = fr.detail_replay(cls.fights[21])
-        cls.clean = fr.detail_replay(cls.fights[24])
+        cls.clean = fr.detail_replay(cls.fights[23])
 
     def sides(self):
         for fight, sim_steps in zip(self.fights, self.sim):
@@ -270,9 +270,10 @@ class WithoutThePlantedBugTest(unittest.TestCase):
 
     def test_the_fixture_replays_cleanly(self):
         """Every fight of the fixture log, fight 21's Shoulder Faeries included, since the simulator plays deaths in
-        the game's order (SBBBattleSim's action.die_together) and Shoulder Faeries and Three of Swords as written."""
+        the game's order (SBBBattleSim's action.die_together) and Shoulder Faeries and Three of Swords as written.
+        All but fight 24: the game has changed since what Romeo's Juliet comes back with (TO-045)."""
         replays = [fr.replay_fight(fight) for fight in fr.read_fights(FIXTURE)]
-        self.assertEqual([r.index for r in replays if r.status != 'clean'], [])
+        self.assertEqual([r.index for r in replays if r.status != 'clean'], [24])
 
 
 class LogReaderTest(unittest.TestCase):

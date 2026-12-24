@@ -60,11 +60,13 @@ class ReportTest(unittest.TestCase):
         self.assertIsNone(re.search(r'[0-9A-F]{32}', self.report))
 
     def test_a_clean_fight_and_the_step_is_kept_in_range(self):
-        report = fight_share.report_text(fr.detail_replay(self.fights[24]), 999)
+        detail = fr.detail_replay(self.fights[23])
+        report = fight_share.report_text(detail, 999)
         self.assertIn('Replay: the simulator matches the log at every step', report)
         self.assertNotIn('Divergence:', report)
         self.assertNotIn('What looks wrong', report)
-        self.assertIn('Step 21 of 21', report)
+        last = len(detail.steps) - 1
+        self.assertIn(f'Step {last} of {last}', report)
 
 
 class FightLogTest(unittest.TestCase):

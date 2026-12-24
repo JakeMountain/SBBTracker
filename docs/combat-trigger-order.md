@@ -74,7 +74,10 @@ Simulator:   matches (the `OnStartAttack` phase; test_start_of_brawl_order.py)
 Heartwood Elder before Robin Wood and the Helm, and both before the Round Table: every logged fight (TO-007). Every
 other order between two bands (Ashwood Elm, Poison Apple, Ring of Meteors; Storm King's snapshot first; the setup
 bands) is *hypothesis*: the simulator's original authors' order.
-Several Dragons: the first player's, then the highest slot first; one fight shows Me then the opponent (hypothesis).
+Several Dragons: those of the player who attacks first (TO-033), then the other player's, each side from the lowest slot.
+Evidence: 8 of 8 logged fights with a Dragon on both sides (Player.log 2026-12-23 round 12: the opponent, Sad Dracula,
+had theirs go first; the simulator had the first seat's) and 45 of 45 pairs on one side. Likely. Hypothesis: with two or
+more on both sides, all of the first attacker's go before the other player's (no log). Code: `combat._fight`.
 
 ### TO-033  Who attacks first
 Rule:        Each "you attack first" source is worth 1: hero Sad Dracula, spell Hermes' Magic Beans, treasure
@@ -344,7 +347,7 @@ Simulator:   matches
 
 ### TO-022  Time Flies comes out after Last Breaths that summon, before every other Last Breath, on both sides
 Rule:        When a death brings Time Flies out of the hand (how many: TO-042), each takes the first free slot after the Last Breath
-             summons of that death step (a Black Cat's Cat takes the dead character's slot first), and before
+             summons of that death step, Muerte's double included (TO-048) (a Black Cat's Cat takes the dead character's slot first), and before
              every Last Breath that doesn't summon, on either side. So those Last Breaths can reach it: a Last
              Breath that gives to a group of "your characters" (Good Boy: "your other Good characters") includes
              it if it is Good, and the other side's Wretched Mummy ("a random enemy") can hit it. Time Flies is
@@ -406,6 +409,67 @@ Validator:   none (the replay corpus)
 Simulator:   matches (`combat.attack` hands `OnPostAttack` to `action.die_together` as `after_death_of`;
              test_after_attack_order.py). It used to play with the slays, before every death effect.
 
+### TO-045  Romeo's Juliet comes back with her own stats (the game changed in December 2026)
+Rule:        Romeo's Last Breath summons the dead Juliet with the stats she had by herself. What her board lent her
+             (auras, Supports) stays behind, and is lent to her again where she stands now, once.
+             Until 2026-12-16 she kept what she was lent when she died, and got it again on top.
+Evidence:    43 of her returns in this machine's record files (data-sources.md section 2) and 13 in logs. The same
+             treasure goes both ways, so it is the date and not the card:
+             - kept: 2026-12-06, Sword of Fire and Ice: a 7/7 came back 7/13. Also Mihri (2026-12-07), Jack's Giant
+               (2026-12-08), Sporko's Support (2026-12-10), The Fates and Three of Swords (2026-12-16 12:42).
+             - left behind: 2026-12-22, The Singing Sword: a 29/14 (+15 of it lent) came back 16/16. 2026-12-23, Sword
+               of Fire and Ice and Fountain of Youth: a 9/15 came back 7/7, then +14/+14, then +8/+2.
+             The client's BuildId and card database are the same on both sides: the server changed.
+Confidence:  likely (two returns with something lent since the change)
+Validator:   none
+Simulator:   matches the game as it is now (`Character.own_copy`, which Southern Siren's copies use too; test_romeo.py).
+             Five older corpus fights diverge at her return for this reason, and are so in the baseline: 2026-12-07 #24,
+             2026-12-11 #9, 2026-12-16 #25 and #27, shared-golden-pea #7. Tweedle Dee's Dum still had the Dee's lent
+             stats on 2026-12-21; no log since shows one that was lent any.
+
+### TO-048  Muerte's double plays straight after the Last Breath it doubles, before a Time Flies comes out
+Rule:        "Double your first Last Breath ability each brawl": the double plays right after the Last Breath it
+             doubles, before what the death sets off next, so a doubled summon takes the next free slot before a Time
+             Flies does. When several of your Last Breaths trigger together, the last one to play is the one doubled.
+             The log has one `LASTBREATH` line for both.
+Applies to:  deaths; Copycat's triggers alike (hypothesis, the original authors' test)
+Evidence:    Player.log 2026-12-23: round 16, line 159353, a Baby Bear in slot 3 died with slot 4 empty and two Time
+             Flies in the hand: two Papa Bears, no Time Flies; round 17, line 170604, a golden Wombats in Disguise summoned
+             Fanny and Empress Pea before any Time Flies. In every other logged double of a single Last Breath
+             (Friendly Spirit, Monster Book, Black Cat) nothing comes between the two. Several together, two fights
+             (corpus shared-burn-beard): fight 13, Friendly Spirits in slots 5 and 6: slot 6's once, then slot 5's
+             twice; fight 16, a Captain Croc, then Three Big Pigs that filled the board: the Croc wasn't doubled,
+             though two slots were free after it.
+Confidence:  likely (before a Time Flies); hypothesis for which of several is doubled (the lowest slot's, after all the
+             others, fits both fights too)
+Validator:   none
+Simulator:   matches (`action._play_deaths`; before, the double waited for the whole death step; test_muerte.py)
+
+### TO-046  The stats a summoner gives its summon are a bonus: Echowood gains them too
+Rule:        "Summon a character and give it my Attack and Health" (Wombats in Disguise, Tweedle Dee): the new character
+             gains what it is given, on top of its own stats. Echowood gains the gift, not the card's own stats, and
+             the summon's own ability on bonuses sees it (Burn Beard). The log's `CreateCard` already includes the gift.
+Applies to:  summons that are given stats by the character that summons them
+Evidence:    Player.log 2026-12-23 round 13, line 62352: a 16/16 Wombats summoned a Baba Yaga (3/6) at 19/22, and
+             Echowood went 97/26 -> 113/42. Another saved game, round 16: a golden Wombats 34/39 summoned a golden
+             Amy, 12/12 -> 103/118 with Geppetto and Summoning Portal, and Echowood gained the same +91/+106. Burn
+             Beard (4/20) came out 14/46 from a 10/16 gift. Tweedle Dee: Hatball Fork's ruling.
+Confidence:  likely
+Validator:   none
+Simulator:   matches (`Player.summon(gift=...)`; test_summon_gift.py)
+
+### TO-047  A Last Breath uses the stats its character died with, even when Phoenix Feather has brought it back
+Rule:        Phoenix Feather's return arrives before the Last Breath of the same death. What the return gains on arriving
+             (Summoning Portal, Bearstine) doesn't count for that Last Breath: "my Attack and Health" is what the
+             character had when it died.
+Applies to:  Last Breaths that give or deal the character's stats: Wombats in Disguise, Tweedle Dee, Good Boy, Friendly
+             Spirit, Empress Pea, Wretched Mummy
+Evidence:    Player.log 2026-12-23 round 17, line 170604: a golden Wombats died 30/30, came back 96/96, and its Last Breath
+             summoned a golden Fanny at 68/68 (8/8 + 2 x 30), not 200/200. The others: hypothesis, the same rule.
+Confidence:  likely
+Validator:   none
+Simulator:   matches (`Character.last_breath_stats`; test_phoenix_feather_return.py)
+
 ### Still to settle
 - Whether Friendly Spirit's pick can be the Time Flies that came out with it (one sighting: it picked another
   character), whether a summoning Last Breath on the *other* side also comes before the Time Flies (no log; the
@@ -458,9 +522,14 @@ of the Sheep that came first; the simulator had copied the last).
 
 Established by fight replay (SBBBattleSim#12): Three of Swords gives +3 Attack to every character, summons and
 transforms included; Shoulder Faeries copy the strongest Evil's Attack and keep the Wombats' buff; The Great Pumpkin
-summons itself first, then the other dead in the order they died (when there is no room for all, the highest levels;
-from one fight, *hypothesis*); a character summoned into the back row gets no Banner of Command support.
+summons for itself first, then for those that died in its own slot before it (a Croc that gave the Pumpkin), then for
+the other dead, each in the order they died (when there is no room for all, the highest levels; Hatball Fork's ruling
+says so too); a character summoned into the back row gets no Banner of Command support.
 
+- **The Great Pumpkin's own slot.** 52 Last Breaths in this machine's record files could be read well enough to test.
+  "Its own slot's dead first, then the rest in the order they died" explains 51. 7 of them don't fit plain death order
+  (nor does croc-bait-eleven round 12), and 4 others don't fit going slot by slot. The one left over has a Phoenix
+  Feather returning a Pumpkin, where the record doesn't tell which one died. Likely. Code: `PumpkinKingOnDeath`.
 - **Transforms.** A transform (Polywoggle, Medusa, Pigomorph) turns that character, and only if it is still there:
   a Polywoggle that died in its trade doesn't transform what was summoned into its slot. Evidence: a played fight;
   likely. Code: `Player.transform(old, new)`, `Player.can_transform`. Medusa's comes last before the blows, after the
@@ -499,11 +568,15 @@ from one fight, *hypothesis*); a character summoned into the back row gets no Ba
   Polywoggle).
 
 ### TO-035  What a Captain Croc summons
-Rule:        A Croc's Last Breath summons the character Croc Bait swallowed, into the Croc's slot. Inside, its own
-             stats are frozen (shop buffs to the Croc stay the Croc's). What auras give it is not: it comes out with
-             its own stats, as any summon does (the `CreateCard`), and the side's auras are lent to it again, its
-             own aura included (Scion of the Storm's "+2/+2 for each spell you have cast" counts the spells cast
-             while it was inside; Crafty's treasures). A golden Croc (three combined, or one upgraded) holds what
+Rule:        A Croc's Last Breath summons the character Croc Bait swallowed, into the Croc's slot, with the stats it
+             had by itself when it was swallowed (shop buffs to the Croc stay the Croc's). What the board lent it then
+             stays behind: auras, Supports, its own aura (Scion of the Storm's "+2/+2 for each spell you have cast").
+             It comes out as any summon does (the `CreateCard`), and the side's auras are lent to it again, its own
+             aura included, as they are at that moment. So a treasure you got after the swallow is not taken off it.
+             What it was given "this brawl" (Blaze of Glory) is still on it in the brawl of the same round.
+             A copy a card makes of a Croc in a fight (Southern Siren) holds the same card: each copy summons it too,
+             with its *lasting* stats only (no "this brawl" bonus), as they are when the copy dies: what the card has
+             gained permanently in the fight since is there. A golden Croc (three combined, or one upgraded) holds what
              the three held, in the order FX_TRIPLECARDS_START names them, and summons it all in that order: the
              first into its slot, the rest in the spawn order from there (TO-021). Croc Bait cast twice (Wand of
              Weirding, Forking Rod) swallows the character, then the Croc it made: a Croc holding a Croc, which comes
@@ -529,24 +602,43 @@ Evidence:    one played fight (2026-12-09 b, round 17: a golden Wicked Witch of 
              and in the hand (Black Prism: "When you buy and cast a spell directly on one of your characters, cast it
              on all of them"), the Scion last. The final fight's Crocs gave back exactly what each one's removal-then-Croc pair
              said, a golden Croc short of room leaving its last card inside.
-Confidence:  likely; hypothesis for a Croc copied by a card in a fight (Southern Siren, Reduplicator, Phoenix
-             Feather with a Mimic: taken to hold the same).
+             A copied Croc, and own stats: 2026-12-23-b round 16 (yours; three Crocs combined for a Fairy Queen's Wand,
+             +7/+7, after the swallow). An opponent's golden Southern Siren slew one of the Crocs, and both of its
+             copies summoned the same Darkwood Creeper.
+             - Creeper: 3/10, then Fierceify +10 Attack (permanent), Blaze of Glory +10 (this brawl) and Jekyll's
+               Concoction +3/+3 (permanent). Your own Croc summoned it 26/13. It survived a hit (+1 Attack
+               permanently), and both copies then summoned it 17/13: 26 - 10 + 1. The -10 fits exactly. That the +1
+               is the first Creeper's is *likely*: this fight only, no other log has a copied Croc.
+             - Aon came out 62/15 and became 69/22: the Wand is lent, never taken off.
+             - Cupid and Wombats in Disguise, swallowed while a golden Boom Hilda's Support gave them +20 Attack
+               (shown at 47 and 85), came out at 27 and 65.
+             Hatball Fork's ruling for the real game says the same of what lasts ("summoned with all of its permanent
+             bonuses. It doesn't keep bonuses that would normally wear off"), but not that yours keeps Blaze.
+Confidence:  likely; hypothesis for a Croc copied by Reduplicator or by Phoenix Feather with a Mimic (taken to be as
+             Southern Siren's copies).
 Validator:   none
-Simulator:   matches (`CaptainCrocLastBreath`, `Character.own_aura_stats`; tests/interactions/test_captain_croc.py).
-             A swallowed card is given with the stats the shop showed; at setup the Croc takes away what the side's
-             auras give it then (standing in for those at the swallow) and its own aura at the swallow
-             (`spells_cast` then), for what a Croc inside holds too (it arrives after setup). The tracker follows
-             your own Crocs from the cast, on the board and in the hand (`log_parser.Crocs`: during a Croc Bait
-             cast, the card removed is held by the Croc made on the next line; until 2026-12-16 it gave the cast's
-             target to the next Croc, which put the wrong card in the first Croc of a cast that swallowed several), and learns any Croc
-             from what came out of it (`own_stats`: already its own; the fight replay marks them too, since
-             2026-12-14: without it a golden Three Big Pigs seen at 20/20 came out 18/18, the Croc having taken
-             away Corrupted Heartwood's and a dead Bearstine's auras from stats that never had them). Your spell count is the log's `CastSpell`
-             lines, always given (2026-12-10: four Scions out of Crocs counted 56, 59, 75 and 94, each exactly the
-             lines); the simulator uses a given count as it is. Without one (an opponent) it reads the board's
+Simulator:   matches (`SwallowedCard`, `CaptainCrocLastBreath`, `Character.carried_by_a_copy`;
+             tests/interactions/test_captain_croc.py). A swallowed card is given with its own stats, and the part of
+             them that is for this brawl (`this_brawl`). Every copy of a Croc shares the card's lasting stats, and a
+             buff whose card says "permanently" (`permanent=True`) adds to them. `simulate.own_stats` takes off a
+             card what a board lends it.
+             The tracker follows your own Crocs from the cast, on the board and in the hand (`log_parser.Crocs`:
+             during a Croc Bait cast, the card removed is held by the Croc made on the next line), and works out a
+             card's own stats at the swallow, from the board the spell was cast on (`log_parser.ShopSide`). Until
+             2026-12-23 the simulator did that at the start of the fight, with that board's auras: wrong as soon as
+             the board had changed. What came out of a Croc has its own stats already.
+             Your spell count is the log's: one for each `ActionCastSpell`, but one for each of your characters, board
+             and hand, for a spell Black Prism casts on all of them (each is a spell cast: Scions of the Storm grew by
+             11 spells with 11 characters and by 9 with 9, on every such cast logged, 2026-12-16 and 2026-12-23). The
+             repeats of Wand of Weirding and Forking Rod don't count (2026-12-10: four Scions out of Crocs counted 56,
+             59, 75 and 94, each exactly the lines). Without a count (an opponent) the simulator reads the board's
              Scions as an upper bound: their stats include what they gained themselves, so a golden Scion with +5
-             Health of its own read one spell too many (2026-12-10 round 14). An older note had the log's count
-             running short (2026-12-07: 13 read off a Scion, 10 lines); that read was off the board too.
+             Health of its own read one spell too many (2026-12-10 round 14).
+             What a Croc's character gains permanently in a fight is the card's from then on: a golden Vain-Pire came
+             out 17/17, slew once (+2/+2), and next came out of its Croc 19/19 (2026-12-16 rounds 13 and 15). The
+             tracker takes it from the fight's replay, when that is clean (`Crocs.gained`).
+             Not followed: Dark Contract's bonus, what Dubly and Triply make of a "this brawl" bonus, and what a
+             character gains that came out of a Croc inside a Croc (for the next fight).
 
 ### TO-037  A knocked-out player's ghost fights without its hero's ability
 Rule:        A player knocked out of the game (health 0 or less) still fights, as a ghost: its last board and its
@@ -678,12 +770,12 @@ Simulator:   matches. `count_starting_board` (treasures, heroes), `Player.add_au
   1 - 3 = -2, came out 19/1 and then 19/4 under +6 Health (shared game, round 16). Confirmed, two cases (each fight
   replays clean with it, and diverged without). Hypothesis: a copy still below 1 Health after its new side's bonuses
   is a 1 Health character (no log). Polywoggle: the stats it gained itself, and the new card's tribes (a 4/4 under
-  Cloak of the Assassin became a 4/8 Riverwish Mermaid). Mirror Mirror: a new 1/1 of the same card (of
-  what it was turned into, if it was transformed: section 4) with its own tribes, and its player's "everywhere"
-  bonus for them (below). Reduplicator and Phoenix Feather: `Character.copy()`, which keeps what the board lends (a Tweedle Dum keeps
-  the stats Tweedle Dee gave it). Tweedle Dee's Dum and Romeo's Juliet: the character's current stats, lent ones
-  included (corpus fights 2026-12-07 #22 and #24 diverge otherwise). Hypothesis: a tribe a character got by itself
-  is copied by Mirror Mirror and not by `copy()`.
+  Cloak of the Assassin became a 4/8 Riverwish Mermaid). Mirror Mirror: a new 1/1 of the same card (of what it was
+  turned into, if it was transformed: section 4) with its own tribes, and its player's "everywhere" bonus for them
+  (below). Reduplicator and Phoenix Feather: `Character.copy()`, which keeps what the board lends (a Tweedle Dum keeps
+  the stats Tweedle Dee gave it). Tweedle Dee's Dum: the Dee's current stats, lent ones included (corpus fight
+  2026-12-07 #22 diverges otherwise). Romeo's Juliet: her own stats (TO-045). Hypothesis: a tribe a character got by
+  itself is copied by Mirror Mirror and not by `copy()`.
 - **Losing a bonus doesn't hurt.** When a bonus ends (a support's supporter leaves, an aura ends, a temporary buff runs
   out, including the doubled shares Dubly and Empress Pea hold), a damaged character keeps its current health unless
   that is above its new max, which it then equals. A debuff does reduce current health. Evidence: Player.log
@@ -798,9 +890,11 @@ Simulator:   matches. `count_starting_board` (treasures, heroes), `Player.add_au
   Chupacabra's Slay, golden +2) and "... all your Puff Puffs everywhere +1/+1" (Puff Puff's and Baby Puff Puff's Last
   Breath, golden +2/+2) give the characters on the board their share as a buff, and the game keeps the bonus on the
   player: it stays when the card that gave it is gone, and every new card of the tribe the player gets later comes
-  with it, in the same fight and after it: a Mirror Mirror copy is the card's 1/1 plus the bonus, then the board's
-  supports and auras. The bonus is the new card's own stats, not a gain: Echowood doesn't share it (it shared Boom
-  Hilda's +10 support on the same copy). Evidence: Player.log 2026-12-10 (fixture 2026-12-10-sphinx), one opponent:
+  with it, in the same fight and after it. The tribes that count are those the card has on that side: beside The World
+  Tree every new card is a Puff Puff and a Monster too (2026-12-22 rounds 17 and 18: a Baby Bear's and a Doombreath's
+  copies came 2/2 bigger, and 4/4 a round later, after two more Puff Puffs' Last Breaths). A Mirror Mirror
+  copy is the card's 1/1 plus the bonus, then the board's supports and auras. The bonus is the new card's own stats,
+  not a gain: Echowood doesn't share it (it shared Boom Hilda's +10 support on the same copy). Evidence: Player.log 2026-12-10 (fixture 2026-12-10-sphinx), one opponent:
   round 11, their Chupacabra slew once; rounds 16 and 17, no Chupacabra, and each of eight Mirror Mirror copies of
   Monsters (Medusa, Nian, Monster Book, Shadow Assassin) came out 1/1 then +6 Attack, +10 more in the slots Boom
   Hilda supports, while their golden Echowood gained 2 x 10. A copy of a card with no bonus came out 1/1 (corpus

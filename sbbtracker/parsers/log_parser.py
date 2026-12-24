@@ -12,7 +12,9 @@ from queue import Queue
 from typing import NamedTuple, Optional
 
 from pygtail import Pygtail
+from sbbtracker import sim_input
 from sbbtracker.paths import logfile, offsetfile
+from sbbtracker.utils import asset_utils
 
 import logging
 
@@ -513,10 +515,12 @@ class Card(Event):
     assumed: bool = False  # in a hand only because a fight revealed it (RevealedHands)
     # A Captain Croc's: the cards it holds (Crocs), placed where it is. None when that isn't known.
     swallowed: Optional[list] = None
-    # Your hero's on a fight board: the spells you have cast this game, as the log shows them (Crocs). A card a Croc
-    # holds: that count when it was swallowed (a Scion of the Storm's bonus grows with the spells cast since).
+    # Your hero's: the spells you have cast this game (ShopSide). A Scion of the Storm's bonus counts them.
     spells_cast: Optional[int] = None
-    own_stats: bool = False  # a card a Croc holds, learned from what came out of it: its stats are its own
+    # A card a Croc holds: the (attack, health) it has by itself, without what a board lends it, which is what it comes
+    # out with. `cardattack` and `cardhealth` are what the shop showed when it was swallowed, or what came out.
+    own_stats: Optional[tuple] = None
+    this_brawl: tuple = ()  # a card a Croc holds: the asset_utils.BrawlBonus in those stats that are for this brawl
     # A hero's on a fight board: what its player's "everywhere" bonuses are known to give each new card of a tribe,
     # {tribe: [attack, health]} (EverywhereBonuses). None when nothing is known.
     everywhere: Optional[dict] = None
@@ -1070,6 +1074,40 @@ def assumed_cards(playerid, hand):
             for slot, card in enumerate(hand)]
 
 
+class FightTape:
+    """The fight being played, as the log tells it: its boards and its lines, to replay it in the simulator once it is
+    over. That shows what the log never says outright (EverywhereBonuses, Crocs.gained)."""
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.lines = None  # the fight's [RECV] lines, from its ActionEnterBrawlPhase, while one is on
+        self.board_end = None  # the index in `lines` of the line that ended the fight's boards
+        self.boards = None
+        self.me = None
+
+    def line(self, line: str):
+        """A line of the log, as it is read, before its action is handled."""
+        if '[ActionEnterBrawlPhase]' in line:
+            self.lines, self.board_end, self.boards = [], None, None
+        if self.lines is not None and line.startswith('[RECV]'):
+            self.lines.append(line.rstrip('\n'))
+
+    def start_fight(self, brawldt, me):
+        self.boards, self.me = brawldt, me
+        self.board_end = len(self.lines) - 1 if self.lines else None
+
+    def end_fight(self, result: 'FightResult'):
+        """The fight that just ended (fight_replay.LoggedFight), or None if it wasn't seen whole."""
+        lines, board_end, boards, self.lines, self.board_end, self.boards = (self.lines, self.board_end, self.boards,
+                                                                              None, None, None)
+        if not lines or board_end is None or boards is None or self.me not in boards:
+            return None
+        from sbbtracker import fight_replay  # (it reads logs with this module)
+        return fight_replay.fight_from_lines(boards, lines, board_end, self.me, result)
+
+
 class EverywhereBonuses:
     """
     Each player's "everywhere" bonuses: "Give all your Monsters everywhere +1 Attack permanently" (The Chupacabra's
@@ -1086,8 +1124,8 @@ class EverywhereBonuses:
     This is the same for your own side: every effect that grows your bonuses plays in a fight of yours, which the log
     shows, so a replay of each counts it (and a new card of yours shows it, like an opponent's).
 
-    Learning replays the fight in the simulator, so it needs the fight's log lines (line()) and runs only when one of
-    the fight's characters is of a tribe with a bonus.
+    Learning takes a replay of the fight in the simulator, which is made only when one of the fight's characters is of
+    a tribe with a bonus (LogState.replay_of).
     """
 
     def __init__(self):
@@ -1095,17 +1133,6 @@ class EverywhereBonuses:
 
     def reset(self):
         self.known = {}  # playerid -> {tribe: [attack, health]}
-        self.lines = None  # the fight's [RECV] lines, from its ActionEnterBrawlPhase, while one is on
-        self.board_end = None  # the index in `lines` of the line that ended the fight's boards
-        self.boards = None
-        self.me = None
-
-    def line(self, line: str):
-        """A line of the log, as it is read, before its action is handled."""
-        if '[ActionEnterBrawlPhase]' in line:
-            self.lines, self.board_end, self.boards = [], None, None
-        if self.lines is not None and line.startswith('[RECV]'):
-            self.lines.append(line.rstrip('\n'))
 
     def learned(self, playerid, bonus: dict):
         """A player's bonuses are at least `bonus` ({tribe: [attack, health]})."""
@@ -1114,32 +1141,18 @@ class EverywhereBonuses:
             old = known.get(tribe, (0, 0))
             known[tribe] = [max(old[0], attack), max(old[1], health)]
 
-    def start_fight(self, brawldt, me):
+    def start_fight(self, brawldt):
         """Give each fight board's hero what its player's bonuses are known to be."""
-        self.boards, self.me = brawldt, me
-        self.board_end = len(self.lines) - 1 if self.lines else None
         for playerid, board in brawldt.items():
             if self.known.get(playerid):
                 for card in board:
                     if card.zone == 'Hero':
                         card.everywhere = {tribe: list(bonus) for tribe, bonus in self.known[playerid].items()}
 
-    def end_fight(self, result: 'FightResult'):
-        """When a fight ends: replay it and learn what it showed. Returns (boards, {playerid: {tribe: [attack,
-        health]}}) when it showed more than the boards had, for the odds to be worked out again; else None."""
-        lines, board_end, boards, self.lines, self.board_end, self.boards = (self.lines, self.board_end, self.boards,
-                                                                              None, None, None)
-        if not lines or board_end is None or boards is None or self.me not in boards:
-            return None
-        from sbbtracker import fight_replay  # (it reads logs with this module)
-        try:
-            fight = fight_replay.fight_from_lines(boards, lines, board_end, self.me, result)
-            if not fight_replay.may_show_everywhere(fight):
-                return None
-            replay = fight_replay.replay_fight(fight)
-        except Exception:
-            log_error_limited('learning a bonus from a fight', 'Could not replay a fight to learn from it')
-            return None
+    def end_fight(self, boards, replay):
+        """When a fight ends: learn what its replay (fight_replay.Replay) showed. Returns (boards, {playerid: {tribe:
+        [attack, health]}}) when it showed more than `boards`, the fight's, had, for the odds to be worked out again;
+        else None."""
         ids = {playerid.strip(): playerid for playerid in boards}
         for playerid, bonus in {**replay.everywhere, **replay.everywhere_after}.items():
             self.learned(ids.get(playerid, playerid), bonus)
@@ -1168,8 +1181,101 @@ def _held_view(card) -> dict:
     """A card a Croc holds, for Crocs.shop_view."""
     return {'id': card.content_id, 'golden': str(card.is_golden).lower() == 'true',
             'attack': int(card.cardattack or 0), 'health': int(card.cardhealth or 0),
-            'own_stats': bool(getattr(card, 'own_stats', False)),
+            'own_stats': card.own_stats == (int(card.cardattack or 0), int(card.cardhealth or 0)),
             'held': [_held_view(inside) for inside in card.swallowed or ()] if card.content_id == CROC else []}
+
+
+BLACK_PRISM = 'BlackPrism'
+WAND_OF_WEIRDING = 'WandofWeirding'
+FORKING_ROD = 'ForkingRod'
+MIMIC = 'Mimic'
+
+
+class ShopSide:
+    """
+    Your side as the shop shows it: your cards where they are now, how many spells you have cast this game, and what
+    your characters were given for this brawl only. Fed the log's actions outside fights.
+
+    - **What a cast reaches.** The log has one ActionCastSpell per spell. Black Prism ("When you buy and cast a spell
+      directly on one of your characters, cast it on all of them") casts it on every character you have, on the board
+      and in the hand, and each of those casts is a spell cast: with 11 characters a Scion of the Storm grew by 11
+      spells, with 9 by 9, on all 26 such casts logged with a Scion there (2026-12-16 and 2026-12-23). The repeats of
+      Wand of Weirding and Forking Rod are not counted by the game (2026-12-10: four Scions out of Crocs counted 56,
+      59, 75 and 94, each exactly the log's lines).
+    - **This brawl.** A spell's "this brawl" bonus (Blaze of Glory) is in the stats the shop shows like any other, and
+      ends with the brawl. Not followed: Dark Contract's bonus on an Evil character you buy, and what Dubly and Triply
+      make of a bonus (no log has had a Croc swallow one).
+    """
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.cards = {}  # uid -> the latest line of each card of yours, with the place it has moved to since
+        self.spells_cast = 0
+        self.this_brawl = defaultdict(tuple)  # uid of a character -> the BrawlBonus it was given this round
+
+    def new_round(self):
+        """A shop phase starts: the log shows your whole side again right after (all but the hero). What it doesn't
+        show again is gone, though nothing may have said so (a Heartwood Guardian of 2026-12-23 stayed for 17 casts)."""
+        self.cards = {uid: card for uid, card in self.cards.items() if card.zone == 'Hero'}
+        self.this_brawl.clear()
+
+    def observe(self, action):
+        if isinstance(action, Card):
+            if action.current_player and action.card_uid:
+                self.cards[action.card_uid] = action
+        elif isinstance(action, CardMove):
+            if action.task == TASK_REMOVECARD:
+                self.cards.pop(action.card_uid, None)
+            elif action.card_uid in self.cards:
+                card = copy.copy(self.cards[action.card_uid])
+                card.zone, card.slot = action.zone, action.slot
+                self.cards[action.card_uid] = card
+        elif isinstance(action, CardEffect) and action.action_type == EVENT_CASTSPELL:
+            self._cast(action)
+
+    def board(self) -> list:
+        """Your cards now, as on a fight board: characters, hand, treasures and hero."""
+        return [card for card in self.cards.values() if card.zone in ('Char', 'Hand', 'Treasure', 'Hero')]
+
+    def as_it_is(self) -> 'ShopSide':
+        """Your side as it is now, to look back at once it has changed."""
+        now = copy.copy(self)
+        now.cards = dict(self.cards)
+        return now
+
+    def characters(self) -> list:
+        """The uids of your characters, on the board and in the hand."""
+        return self._in('Char', 'Hand')
+
+    def _in(self, *zones) -> list:
+        return [uid for uid, card in self.cards.items() if card.zone in zones]
+
+    def _cast(self, spell):
+        target = spell.targets[0][1] if spell.targets else None
+        characters = self.characters()
+        treasures = [self.cards[uid].content_id for uid in self._in('Treasure')]
+        on = [target] if target in characters else []
+        if on and BLACK_PRISM in treasures:
+            on = characters
+        self.spells_cast += max(len(on), 1)
+
+        name, spell_uid = spell.source if spell.source else (None, None)
+        bonus = asset_utils.this_brawl_spells().get(name)
+        if bonus is None:
+            return
+        for uid in self._in('Char') if bonus.to_all else on:
+            # (Black Prism's casts on the others aren't repeated: Hatball Fork's ruling)
+            repeats = self._repeats(self.cards.get(spell_uid), treasures) if uid == target or bonus.to_all else 0
+            self.this_brawl[uid] += (bonus,) * (1 + repeats)
+
+    @staticmethod
+    def _repeats(spell, treasures) -> int:
+        """How many extra times a spell you cast is cast: Wand of Weirding, and Forking Rod when it costs 2 or less."""
+        repeating = (WAND_OF_WEIRDING in treasures) + (FORKING_ROD in treasures and spell is not None
+                                                       and int(spell.cost or 0) <= 2)
+        return repeating * (1 + (MIMIC in treasures))
 
 
 @dataclass(eq=False)
@@ -1190,12 +1296,15 @@ class Crocs:
 
     - Your own Crocs are followed through the shop by card uid. While Croc Bait is being cast, each of your cards
       removed is swallowed by the Croc made on the very next line, in its place (one cast can swallow several: the
-      cast's target is only one of them, and not always the first), with the stats it had then and the spells you had cast by then (its own stats stay as they
-      were while it is inside: the played Croc gave back a golden 208/52 Witch swallowed at 208/52; what auras gave
-      it, its own included, is worked out again when it comes out: TO-035). Three Crocs combined (FX_TRIPLECARDS_START names them) or one
-      upgraded (Knighthood, Hand of Midas: an ActionTransformCard and a new card) hold all that theirs held, in that
-      order. A spell cast twice (Wand of Weirding, Forking Rod) logs only the first cast: Croc Bait's second one
-      shows as the new Croc removed and another made in its place, which holds that Croc (and so what it holds).
+      cast's target is only one of them, and not always the first). It keeps the stats it had by itself (the
+      played Croc gave back a golden 208/52 Witch swallowed at 208/52); what your board lent it then (auras,
+      Supports, its own aura) stays behind, and what the fight's board lends is added when it comes out (TO-035). So
+      its own stats are worked out here, off the board it was swallowed from (`_swallowing`): by the fight that board
+      has changed (three Crocs combined give a treasure). What it was given for this brawl ends with the brawl,
+      inside a Croc too. Three Crocs combined (FX_TRIPLECARDS_START names them) or one upgraded (Knighthood, Hand of
+      Midas: an ActionTransformCard and a new card) hold all that theirs held, in that order. A spell cast twice (Wand
+      of Weirding, Forking Rod) logs only the first cast: Croc Bait's second one shows as the new Croc removed and
+      another made in its place, which holds that Croc (and so what it holds).
       A copy of a Croc (Evil Twin's "plain copy") holds nothing. A fight board's cards are copies with new uids, so
       your Croc there is matched by its place: its slot, or its place in your hand (a card can summon from there).
     - When a Croc dies its summons are logged: FX_GENERIC_LASTBREATH on the Croc, then each character with its own
@@ -1212,15 +1321,17 @@ class Crocs:
         self.reset()
 
     def reset(self):
-        self.cards = {}  # uid -> the latest line of each of your characters, outside fights
-        self.spells_cast = 0  # your ActionCastSpell lines this game: the game's own count (2026-12-10: four Scions
-        # out of Crocs counted 56, 59, 75 and 94 spells, each exactly these lines)
+        self.shop = ShopSide()
+        self.won = False  # whether you won the last fight
         self.held = {}  # uid of one of your Crocs -> the Cards it holds, in the order swallowed
         self.place = {}  # uid of one of your Crocs -> (zone, slot) on the board or in the hand, or None
         self.pending = None  # what the next Croc of yours is made with (a cast, a triple, an upgrade)
         self.casting = None  # the last spell you cast, until the next one or a triple: what its repeats do
+        self.cast_from = self.shop.as_it_is()  # your side as that spell was cast (the shop shows no new stats until
+        # the cast is done)
         self.swallowing = None  # what the Croc made by the very next line holds: a card Croc Bait just removed
         self.fight = None  # fight uid -> _FightCroc, while a fight is on
+        self.fought = {}  # slot (1-7) -> uid of the Croc of yours that stood there in the last fight
         self.created = {}  # fight uid -> the card's CreateCard line, during the fight
         self.last_breath = None  # the uid of the character whose Last Breath played last, during the fight
 
@@ -1229,11 +1340,21 @@ class Crocs:
     def observe(self, action):
         """Follow one action. Returns end_fight()'s result when a fight ends, else None."""
         if self.fight is not None:
-            return self._observe_fight(action)
+            shown = self._observe_fight(action)
+            if isinstance(action, RoundStart):  # (a fight cut off: its result never came)
+                self._after_the_brawl()
+            return shown
+        self._observe_shop(action)
+        self.shop.observe(action)  # (last: what a cast or a removal does is judged by your side before it)
+        return None
+
+    def _observe_shop(self, action):
         swallowing, self.swallowing = self.swallowing, None  # (only the line right after the removal makes its Croc)
-        if isinstance(action, Card):
+        if isinstance(action, RoundStart):
+            self._after_the_brawl()
+        elif isinstance(action, Card):
             if not action.current_player or action.zone not in ('Char', 'Hand'):
-                return None
+                return
             uid = action.card_uid
             if action.task == TASK_GETROUNDGATHER and action.content_id == CROC and swallowing is not None:
                 if swallowing is not _UNKNOWN:
@@ -1244,24 +1365,38 @@ class Crocs:
                     self.held[uid] = pending
             elif action.task == TASK_GETROUNDGATHER and action.content_id == CROC and self.casting == EVIL_TWIN:
                 self.held[uid] = []  # (a plain copy: nothing in it)
-            self.cards[uid] = action
             if action.content_id == CROC:
                 self.place[uid] = self._place(action)
         elif isinstance(action, CardMove):
             if action.card_uid in self.place:
                 self.place[action.card_uid] = self._place(action)
-            if action.task == TASK_REMOVECARD and self.casting == CROC_BAIT and action.card_uid in self.cards:
+            if (action.task == TASK_REMOVECARD and self.casting == CROC_BAIT
+                    and action.card_uid in self.shop.characters()):
                 # Croc Bait swallowing one of your cards: the Croc made next, in its place, holds it. A cast can
                 # swallow several, each removed and then its Croc made (Black Prism casts it on all your characters:
-                # 2026-12-16, eleven, the target last), and a cast repeated swallows the Croc the first one made (Wand of Weirding)
+                # 2026-12-16, eleven, the target last), and a cast repeated swallows the Croc the first one made (Wand
+                # of Weirding)
                 self.swallowing = self._swallowing(action.card_uid)
         elif isinstance(action, CardEffect):
             self._effect(action)
-        return None
+
+    def _after_the_brawl(self):
+        """What your Crocs' characters had for the brawl alone is over (some of it is kept if you won)."""
+        def after(card):
+            card = copy.copy(card)
+            lost = [bonus for bonus in card.this_brawl if not (bonus.kept_if_won and self.won)]
+            card.own_stats = (card.own_stats[0] - sum(bonus.attack for bonus in lost),
+                              card.own_stats[1] - sum(bonus.health for bonus in lost))
+            card.this_brawl = ()
+            card.swallowed = card.swallowed and [after(inside) for inside in card.swallowed]
+            return card
+
+        self.held = {uid: [after(card) for card in cards] for uid, cards in self.held.items()}
+        self.shop.new_round()
 
     def _effect(self, effect):
         if effect.action_type == EVENT_CASTSPELL:
-            self.spells_cast += 1
+            self.cast_from = self.shop.as_it_is()
             self.casting = effect.source[0] if effect.source else None
         if effect.action_type == EVENT_TRANSFORMCARD and effect.source and effect.source[0] == CROC:
             self.pending = self.held.get(effect.source[1], _UNKNOWN)
@@ -1276,19 +1411,26 @@ class Crocs:
         return (card.zone, card.slot) if card.zone in ('Char', 'Hand') else None
 
     def _swallowing(self, uid):
-        """What a Croc made by swallowing your character `uid` holds: [that card] with the spells cast before this
-        cast, or _UNKNOWN. A Croc swallowed keeps what it holds."""
-        target = self.cards.get(uid)
-        if target is not None and target.content_id == CROC:
+        """What a Croc made by swallowing your character `uid` holds: [that card] with its own stats, or _UNKNOWN. A
+        Croc swallowed keeps what it holds."""
+        # The side that lent it what it shows: the one the spell was cast on, or, for a Croc the same cast has just
+        # made, the one now.
+        side = self.cast_from if uid in self.cast_from.cards else self.shop
+        target = copy.copy(self.shop.cards[uid])
+        if target.content_id == CROC:
             held = self.held.get(uid)
             if held is None:
                 return _UNKNOWN
-            target = copy.copy(target)
             target.swallowed = self._placed(held, target)
-        if target is None:
-            return _UNKNOWN
-        target = copy.copy(target)
-        target.spells_cast = self.spells_cast - 1  # (before this cast)
+        try:
+            own = sim_input.own_stats(side.board(), uid, side.spells_cast)
+        except Exception:
+            # (a card the simulator can't build a board with: a rough answer beats none)
+            log_error_limited('own stats of a swallowed card', 'Took the stats a swallowed card showed as its own')
+            target.own_stats = (int(target.cardattack or 0), int(target.cardhealth or 0))
+        else:
+            target.own_stats, target.subtypes = (own['attack'], own['health']), own['tribes']
+        target.this_brawl = self.shop.this_brawl[uid]
         return [target]
 
     def shop_view(self) -> dict:
@@ -1299,7 +1441,7 @@ class Crocs:
         """
         view = {}
         for uid, place in self.place.items():
-            card = self.cards.get(uid)
+            card = self.shop.cards.get(uid)
             if place is None or card is None or card.content_id != CROC:  # (Shard of the Ice Queen: not a Croc now)
                 continue
             held = self.held.get(uid)
@@ -1314,9 +1456,19 @@ class Crocs:
         own = []
         for card in cards:
             card = copy.copy(card)
-            card.own_stats = True
+            card.own_stats = (int(card.cardattack or 0), int(card.cardhealth or 0))
             own.append(card)
         return own
+
+    def _confirmed(self, held, came_out) -> list:
+        """What your Croc holds after a fight showed it: the stats are the ones that came out. What only the shop
+        showed (what a Croc inside holds, what was for this brawl) stays known."""
+        shown = self._own(came_out)
+        if held is None or [card.content_id for card in held] != [card.content_id for card in shown]:
+            return shown
+        for card, before in zip(shown, held):
+            card.swallowed, card.this_brawl = before.swallowed, before.this_brawl
+        return shown
 
     @staticmethod
     def _placed(cards, croc: Card) -> list:
@@ -1330,7 +1482,7 @@ class Crocs:
 
     def start_fight(self, brawldt):
         """Give each Croc on the fight's boards what it holds, when that is known, and watch the fight for the rest."""
-        self.fight, self.created, self.last_breath = {}, {}, None
+        self.fight, self.created, self.last_breath, self.fought = {}, {}, None, {}
         self.casting = self.swallowing = None
         for playerid, board in brawldt.items():
             for card in board:  # (a Croc in the hand counts too: a card can summon from there)
@@ -1339,6 +1491,8 @@ class Crocs:
                 mine = None
                 if card.current_player:
                     mine = next((uid for uid, place in self.place.items() if place == self._place(card)), None)
+                    if mine is not None and card.zone == 'Char':
+                        self.fought[int(card.slot) + 1] = mine
                 held = self.held.get(mine)
                 if held is not None:
                     card.swallowed = self._placed(held, card)
@@ -1348,9 +1502,11 @@ class Crocs:
             # Scions, an upper bound only (their stats include what they gained themselves).
             for card in board:
                 if card.zone == 'Hero' and card.current_player:
-                    card.spells_cast = self.spells_cast
+                    card.spells_cast = self.shop.spells_cast
 
     def _observe_fight(self, action):
+        if isinstance(action, FightResult):
+            self.won = action.won
         if isinstance(action, Card) and action.task == TASK_GETROUNDGATHER:
             self.created[action.card_uid] = action
         elif isinstance(action, CardEffect) and action.fx == FX_LAST_BREATH and action.source:
@@ -1368,6 +1524,25 @@ class Crocs:
             return self.end_fight()
         return None
 
+    def may_have_gained(self) -> bool:
+        """Whether a character came out of one of your Crocs in this fight: it may have gained something for good."""
+        return any(croc.mine is not None and any(croc.came_out) for croc in (self.fight or {}).values())
+
+    def gained(self, lasting: dict):
+        """
+        What your Crocs' characters gained permanently in the fight that just ended is theirs from now on, though they
+        are back in the Croc (a golden Vain-Pire came out 17/17, slew once, and next came out 19/19: 2026-12-16
+        rounds 13 and 15). The log shows a gain, but not whether it lasts, so it is taken from the fight's
+        clean replay: `lasting`, {the Croc's slot: [(attack, health) that lasts, of each card it holds]}.
+        """
+        for slot, stats in lasting.items():
+            held = self.held.get(self.fought.get(slot))
+            if held is None or len(held) != len(stats):
+                continue
+            for card, (attack, health) in zip(held, stats):
+                card.own_stats = (attack + sum(bonus.attack for bonus in card.this_brawl),
+                                  health + sum(bonus.health for bonus in card.this_brawl))
+
     def end_fight(self):
         """
         What the fight showed. Your Crocs that came out are known from now on. Returns ({fight uid of a Croc whose
@@ -1383,7 +1558,7 @@ class Crocs:
             if croc.mine is not None and len(came_out) >= len(self.held.get(croc.mine) or ()):
                 # (what came out is what the game holds, with its own stats; a golden Croc short of room showed
                 # only part of it)
-                self.held[croc.mine] = self._own(came_out)
+                self.held[croc.mine] = self._confirmed(self.held.get(croc.mine), came_out)
             if not croc.known:
                 card = copy.copy(croc.card)
                 card.swallowed = self._placed(self._own(came_out), croc.card)
@@ -1551,6 +1726,7 @@ class LogState:
         self.reveals = RevealedHands()
         self.crocs = Crocs()
         self.everywhere = EverywhereBonuses()
+        self.tape = FightTape()
         self.new_game()
 
     def new_game(self):
@@ -1563,6 +1739,7 @@ class LogState:
         self.reveals.reset()
         self.crocs.reset()
         self.everywhere.reset()
+        self.tape.reset()
         self.me = None  # your player id, from the last fight's start
         self.fight_boards = None
         self.last_hero_card = {}
@@ -1574,9 +1751,9 @@ class LogState:
         self.croc_view = {}  # the last JOB_CROCS sent (the overlay forgets its Crocs with a new game)
 
     def read(self, lines):
-        """The log's lines, passed on as they are read: the fight's are kept, to learn from (EverywhereBonuses)."""
+        """The log's lines, passed on as they are read: the fight's are kept, to learn from (FightTape)."""
         for line in lines:
-            self.everywhere.line(line)
+            self.tape.line(line)
             yield line
 
     def handle(self, action) -> list:
@@ -1621,8 +1798,11 @@ class LogState:
             # (and the event that ended the boards is handled as usual)
 
         self.hands.observe(action)
-        everywhere = self.everywhere.end_fight(action) if isinstance(action, FightResult) else None
+        replay = self.replay_of(action) if isinstance(action, FightResult) else None
+        everywhere = self.everywhere.end_fight(self.fight_boards, replay) if replay is not None else None
         hindsight = self.hindsight(self.reveals.observe(action), self.crocs.observe(action), everywhere)
+        if replay is not None:
+            self.crocs.gained(replay.swallowed_after.get(self.me.strip(), {}))
         if hindsight is not None:
             out.append(Update(JOB_HINDSIGHT, hindsight))
         if isinstance(action, Card) and action.zone == 'Hero':
@@ -1659,6 +1839,19 @@ class LogState:
 
         if isinstance(action, FightResult):
             out.append(Update(JOB_FIGHTRESULT, action))
+
+    def replay_of(self, result: 'FightResult'):
+        """The fight that just ended replayed in the simulator (fight_replay.Replay), when that can teach something the
+        log doesn't say (it takes a moment). Else None."""
+        from sbbtracker import fight_replay  # (it reads logs with this module)
+        try:
+            fight = self.tape.end_fight(result)
+            if fight is None or not (self.crocs.may_have_gained() or fight_replay.may_show_everywhere(fight)):
+                return None
+            return fight_replay.replay_fight(fight)
+        except Exception:
+            log_error_limited('learning from a fight', 'Could not replay a fight to learn from it')
+            return None
 
     def hindsight(self, hand, crocs, everywhere=None):
         """
@@ -1701,7 +1894,8 @@ class LogState:
         self.hands.add_to(brawldt)
         self.reveals.start_fight(brawldt)
         self.crocs.start_fight(brawldt)
-        self.everywhere.start_fight(brawldt, self.me)
+        self.everywhere.start_fight(brawldt)
+        self.tape.start_fight(brawldt, self.me)
         self.fight_boards = brawldt
         for playerid, board in brawldt.items():
             if not any(card.zone == 'Hero' for card in board):
