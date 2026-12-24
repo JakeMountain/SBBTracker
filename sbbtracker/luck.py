@@ -7,7 +7,9 @@ among those:
 
     luck = P(sim margin < real margin) - P(sim margin > real margin)       -1 ... +1
 
-0 is the simulator's median outcome, +1 the best it thought possible, -1 the worst. A fight saved before the margins
+0 is the simulator's median outcome, +1 the best it thought possible, -1 the worst. When the fight showed that the
+simulator had the boards wrong (a card came out of an opponent's hand, or one it assumed there didn't), the odds are
+the ones worked out again after the fight (`known_odds`): what wasn't known before it isn't luck. A fight saved before the margins
 were (only win / tie / loss percentages) is ranked by outcome alone: loss < draw < win.
 """
 import math
@@ -100,12 +102,22 @@ def expected_margin(sim_results: dict, margins: dict) -> Optional[float]:
     return win * win_damage - loss * loss_damage
 
 
+def known_odds(sim_results: dict) -> dict:
+    """The odds of a fight as it really was: worked out again after it with what it showed ("hindsight", saved with the
+    fight's own odds: main_windows.end_hindsight) when there are such, else the ones from before it."""
+    after = sim_results.get("hindsight")
+    if isinstance(after, dict) and _outcome_odds(after, _count_map(after.get("margins"))) is not None:
+        return after
+    return sim_results
+
+
 def fight_luck(sim_results, result, damage) -> Optional[FightLuck]:
     """The luck of one fight, from the simulator's summary saved with it (`sim_summary.summarize_simulation`), the real
     `result` ("win" / "loss" / "draw") and the `damage` it dealt or took. None when it can't be told: the simulator
     errored or never ran, or the fight has no result."""
     if not isinstance(sim_results, dict) or result not in RESULTS:
         return None
+    sim_results = known_odds(sim_results)
     margins = _count_map(sim_results.get("margins"))
     margin = real_margin(result, damage)
     if margins and margin is not None:

@@ -69,6 +69,17 @@ class FightLuckTest(unittest.TestCase):
         self.assertAlmostEqual(result.luck, 0.25)
         self.assertIsNone(result.health_luck)
 
+    def test_the_odds_worked_out_again_after_the_fight_count_when_there_are_some(self):
+        after = sim({-6: 3, 6: 1})  # (what the fight showed made it much harder than the odds before it said)
+        for before in (sim({-6: 1, 6: 3}), sim(win=75, tie=0, loss=25), {"error": "Captain Croc: contents unknown"}):
+            with self.subTest(before=before):
+                fight = luck.fight_luck({**before, "hindsight": after}, "win", 6)
+                self.assertEqual(fight, luck.fight_luck(after, "win", 6))
+                self.assertEqual(fight.luck, 0.75)
+        for unusable in (None, {}, {"error": "x"}):
+            fight = luck.fight_luck({**sim({-6: 1, 6: 3}), "hindsight": unusable}, "win", 6)
+            self.assertEqual(fight.luck, 0.25)
+
     def test_what_cant_be_ranked_is_none(self):
         self.assertIsNone(luck.fight_luck({"error": "Simulation timed out!"}, "win", 3))
         self.assertIsNone(luck.fight_luck(None, "win", 3))
@@ -257,6 +268,22 @@ class IndexLuckTest(unittest.TestCase):
         self.assertEqual({row["session_id"] for row in index.luck_fights()}, {"luck-00001"})
         self.assertEqual(set(index.game_luck()), {"luck-00001"})
 
+    def test_the_odds_stored_are_the_ones_its_luck_was_measured_against(self):
+        folder = Path(tempfile.mkdtemp(prefix="luck-after-"))
+        self.addCleanup(shutil.rmtree, folder, True)
+        luck_history.write_history(folder, games=1, seed=1, fights=2)
+        path = folder / "matches" / "luck-00000.json"
+        data = json.loads(path.read_text())
+        after = sim({-6: 3, 6: 1}, win=25, tie=0, loss=75)
+        data["combat-info"][0].update(result="win", damage=6)
+        data["combat-info"][0]["sim-results"]["hindsight"] = after
+        path.write_text(json.dumps(data))
+        index = HistoryIndex(folder / "history.db", folder / "stats.csv", folder / "matches")
+        self.addCleanup(index.close)
+        index.rebuild()
+        first = min(index.luck_fights(any_mode=True), key=lambda row: row["fight_no"])
+        self.assertEqual((first["win_pct"], first["loss_pct"], first["luck"]), (25, 75, 0.75))
+
     def test_game_luck_is_the_average_of_a_games_fights(self):
         rows = self.index.luck_fights(session_ids=["luck-00001"], any_mode=True)
         mean, fights = self.index.game_luck(["luck-00001"])["luck-00001"]
@@ -265,7 +292,7 @@ class IndexLuckTest(unittest.TestCase):
 
     def test_the_schema_version_was_bumped(self):
         con = self.index._conn()
-        self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 3)
+        self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 4)
         columns = {row[1] for row in con.execute("PRAGMA table_info(fights)")}
         self.assertTrue({"luck", "luck_basis", "health_luck"} <= columns)
 

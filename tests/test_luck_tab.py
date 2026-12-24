@@ -2,6 +2,7 @@
 fight in both overlay windows, and the main window ranking a fight whichever of its result and odds arrives first."""
 import tests  # noqa: F401  (isolates APPDATA first)
 
+import functools
 import gc
 import shutil
 import tempfile
@@ -355,8 +356,10 @@ class MainWindowLuckTest(unittest.TestCase):
         self.shown = []
         self.state.luck_changed.connect(self.shown.append)
         self.window = SimpleNamespace(fight_results={}, sim_results={}, game_luck={}, overlay_state=self.state,
-                                      luck_tab=mock.Mock())
-        self.window.update_luck = lambda round_num: mw.SBBTracker.update_luck(self.window, round_num)
+                                      luck_tab=mock.Mock(), last_fight_round=3, saved_match=None,
+                                      player_stats=mock.Mock(), refresh_stats_views=mock.Mock())
+        for name in ("update_luck", "end_hindsight", "save_hindsight"):
+            setattr(self.window, name, functools.partial(getattr(mw.SBBTracker, name), self.window))
         self.window.end_simulation = lambda round_num, summary: mw.SBBTracker.end_simulation(self.window, round_num,
                                                                                            summary)
         self.window.fight_result_seen = lambda *args: mw.SBBTracker.fight_result_seen(self.window, *args)
@@ -378,6 +381,7 @@ class MainWindowLuckTest(unittest.TestCase):
 
     def test_the_game_average_follows_the_fights(self):
         for round_number, result in ((1, "win"), (2, "loss")):
+            self.window.last_fight_round = round_number
             self.window.end_simulation(round_number, self.summary)
             self.window.fight_result_seen(round_number, result, 6)
         self.assertEqual(self.shown, [(0.5, 0.5), (-0.5, 0.0)])
@@ -387,6 +391,43 @@ class MainWindowLuckTest(unittest.TestCase):
         self.window.fight_result_seen(3, "win", 6)
         self.window.end_simulation(3, self.summary)  # (a repeat)
         self.assertEqual(len(self.shown), 1)
+
+    # what the fight showed (a card from their hand, or none where one was assumed) made it 1 in 4 to win
+    AFTER = {"win-percent": 25, "tie-percent": 0, "loss-percent": 75, "win-dmg": 6, "loss-dmg": 6,
+             "margins": {-6: 3, 6: 1}}
+
+    def test_odds_worked_out_again_after_the_fight_replace_its_luck(self):
+        self.window.end_simulation(3, self.summary)
+        self.window.fight_result_seen(3, "win", 6)
+        self.window.end_hindsight(3, self.AFTER, {"hand": "Time Flies x1"})
+        self.assertEqual(self.shown, [(0.5, 0.5), (0.75, 0.75)])
+        self.assertEqual([fight.luck for fight in self.window.game_luck.values()], [0.75])  # (still one fight)
+        self.window.player_stats.save_match_info.assert_not_called()  # (the game goes on)
+
+    def test_a_fight_with_no_odds_until_it_was_over_gets_its_luck_then(self):
+        self.window.sim_results[3] = {"error": "Captain Croc: contents unknown"}
+        self.window.fight_result_seen(3, "win", 6)
+        self.window.end_hindsight(3, self.AFTER, {"croc": "Cat x1"})
+        self.assertEqual(self.shown, [(0.75, 0.75)])
+
+    def test_odds_that_come_after_the_next_board_leave_the_overlay_line_alone(self):
+        self.window.end_simulation(3, self.summary)
+        self.window.fight_result_seen(3, "win", 6)
+        self.state.clear_luck()
+        self.window.last_fight_round = 4
+        self.window.end_hindsight(3, self.AFTER, {"hand": "Time Flies x1"})
+        self.assertIsNone(self.state.luck)
+        self.assertEqual(self.window.game_luck[3].luck, 0.75)
+
+    def test_a_game_already_saved_is_saved_again_with_its_last_fights_odds(self):
+        match = {"combat-info": [{"round": 3}]}
+        self.window.end_simulation(3, self.summary)
+        self.window.fight_result_seen(3, "win", 6)
+        self.window.saved_match = (match, "game1")
+        self.window.end_hindsight(3, self.AFTER, {"hand": "Time Flies x1"})
+        self.window.player_stats.save_match_info.assert_called_once_with(match, "game1")
+        self.assertEqual(match["combat-info"][0]["sim-results"]["hindsight"]["margins"], self.AFTER["margins"])
+        self.window.refresh_stats_views.assert_called_once()
 
     def test_a_failed_simulation_has_no_luck(self):
         self.window.sim_results[3] = {"error": "Simulation timed out!"}
