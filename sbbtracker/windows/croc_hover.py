@@ -38,8 +38,9 @@ def slot_rect(size: QSize, zone: str, slot: int) -> QRect:
 def held_lines(held, depth=0) -> list:
     """
     The popup's rows for what a Croc holds (Crocs.shop_view): (depth, log name, golden, text, note). A Croc inside a
-    Croc has what it holds under it. Stats learned from a fight are the card's own; ones from the swallow are what the
-    shop showed then, auras included. Either way the board's auras are worked out again when it comes out (TO-035).
+    Croc has what it holds under it. The stats are what the shop showed when it was swallowed, or what came out in a
+    fight. "When swallowed" says that they had something in them the board lent, so that isn't what the card has by
+    itself; the board's auras are worked out again when it comes out (TO-035).
     """
     rows = []
     for card in held:

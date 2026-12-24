@@ -7,8 +7,9 @@ nothing about the parser. No Qt, so it can be tested on its own.
                                  "cost": 4, "position": 1-7, "tribes": ["evil", "monster"], "quest_counter": 0}],
                  "treasures": ["SBB_TREASURE_..."], "hero": "SBB_HERO_...", "spells": ["SBB_SPELL_..."],
                  "level": 2, "hand": [<characters, as above>],
-                 (a Captain Croc's character also has "swallowed": [<characters, as above>], when it is known,
-                  each with "spells_cast" then, or "own_stats": True when its stats are its own)
+                 (a Captain Croc's character also has "swallowed": [<characters, as above>], when it is known, each
+                  with its own stats (own_stats below), and "this_brawl": [attack, health], the part of them that is
+                  only for this brawl, when there is one)
                  "spells_cast": n   (yours: the spells you have cast this game, as the log shows them)
                  "everywhere": {"monster": [attack, health]}   (what the player's "everywhere" effects give each new
                                 card of a tribe, when a fight has shown it: log_parser.EverywhereBonuses)
@@ -44,13 +45,27 @@ def _character(card) -> dict:
 
 
 def _swallowed(card) -> dict:
-    """A card a Captain Croc holds: the spell count when it was swallowed, or that its stats are its own."""
+    """A card a Captain Croc holds: with the stats it has by itself, and what of them is for this brawl only."""
     character = _character(card)
-    if getattr(card, 'own_stats', False):
-        character['own_stats'] = True
-    elif getattr(card, 'spells_cast', None) is not None:
-        character['spells_cast'] = card.spells_cast
+    if card.own_stats is not None:
+        character['attack'], character['health'] = card.own_stats
+    if card.this_brawl:
+        character['this_brawl'] = [sum(bonus.attack for bonus in card.this_brawl),
+                                   sum(bonus.health for bonus in card.this_brawl)]
     return character
+
+
+def own_stats(board: list, uid: str, spells_cast: int) -> dict:
+    """
+    {'attack', 'health', 'tribes'} that your character `uid` has by itself, off your side as the shop shows it
+    (log_parser.ShopSide.board), with `spells_cast` spells cast by then: the stats shown, less what the board lends
+    it. The simulator knows what a board lends (simulate.own_stats).
+    """
+    from sbbbattlesim.simulate import own_stats as sim_own_stats  # (only a Croc Bait needs it: the parser starts fast)
+    zone = next(card.zone for card in board if card.card_uid == uid)
+    index = [card.card_uid for card in board if card.zone == zone].index(uid)
+    (side,) = to_sim_input({'': board}).values()
+    return sim_own_stats({**side, 'spells_cast': spells_cast}, {'Char': 'characters', 'Hand': 'hand'}[zone], index)
 
 
 def from_boards(boards: dict) -> dict:
@@ -72,7 +87,7 @@ def from_boards(boards: dict) -> dict:
                     if int(card.cardhealth) <= 0:
                         player_data['knocked_out'] = True
                 player_data['level'] = int(card.level) if getattr(card, 'level', None) else 0
-                if getattr(card, 'spells_cast', None) is not None:  # (yours: log_parser.Crocs)
+                if getattr(card, 'spells_cast', None) is not None:  # (yours: log_parser.ShopSide)
                     player_data['spells_cast'] = card.spells_cast
                 if getattr(card, 'everywhere', None):  # (what a fight showed: log_parser.EverywhereBonuses)
                     player_data['everywhere'] = {tribe: list(bonus) for tribe, bonus in card.everywhere.items()}

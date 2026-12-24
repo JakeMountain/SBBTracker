@@ -131,6 +131,7 @@ class Step:
     deaths: list = field(default_factory=list)  # keys
     damage: list = field(default_factory=list)  # (target key, amount, source card id)
     stats: dict = field(default_factory=dict)  # key -> (attack, health), at the end of the step
+    tribes: dict = field(default_factory=dict)  # (simulator only) key of a character that arrived -> its tribes there
     # for steering random choices: characters the step's effects picked (in order), and card ids that appeared
     hints: list = field(default_factory=list)  # (key, source card id) of single-target effects (PlayFX, CastSpell)
     hint_ids: list = field(default_factory=list)  # (the cards created: summons, and spells cast at random)
@@ -393,7 +394,7 @@ def read_fights_text(text: str, name: str = '') -> list:
         recv = _RECV.match(line) if line.startswith('[RECV]') else None
         if recv and recv.group(1) == log_parser.EVENT_ENTERBRAWLPHASE:
             start_line, brawl_line = recv.group(2), line_no
-        state.everywhere.line(line)
+        state.tape.line(line)
         for action in log_parser.parse([line + '\n']):
             for update in state.handle(action):
                 if update.job == log_parser.JOB_PLAYERINFO and update.state.current_player:
@@ -438,7 +439,7 @@ def _result(action) -> Optional[str]:
 
 
 def fight_from_lines(boards: dict, lines: list, board_end: int, me: str, result) -> LoggedFight:
-    """A fight as the tracker follows it (log_parser.EverywhereBonuses): its boards as the parser gave them, its log
+    """A fight as the tracker follows it (log_parser.FightTape): its boards as the parser gave them, its log
     lines from its ActionEnterBrawlPhase (`board_end`: the one that ended the boards) up to its ActionBrawlComplete,
     and that line's FightResult. Read as read_fights_text reads a fight."""
     start = _RECV.match(lines[0])
@@ -457,10 +458,14 @@ def fight_from_lines(boards: dict, lines: list, board_end: int, me: str, result)
 
 
 def may_show_everywhere(fight: LoggedFight) -> bool:
-    """Whether a fight can show or grow a player's "everywhere" bonus: a character of a tribe that has one is in it."""
-    cards = {char['id'] for board in fight.data.values() for char in board.get('characters', ())}
-    cards |= {key[2] for step in fight.steps for key in step.summons}
-    return any(everywhere_tribes(card) for card in cards)
+    """Whether a fight can show or grow a player's "everywhere" bonus: a character of a tribe that has one is in it, by
+    itself or because its side makes it one (The World Tree)."""
+    from sbbbattlesim.player import Player
+    if any(set(Player.EVERYWHERE_STEPS) & char.tribes for player, board in
+           with_what_the_fight_showed(fight, fight.data).items()
+           for char in Player(id=player, **board).valid_characters()):
+        return True
+    return any(everywhere_tribes(_card_tribes(key[2])) for step in fight.steps for key in step.summons)
 
 
 # --- the simulator's side -----------------------------------------------------------------------------------------
@@ -531,9 +536,11 @@ class _Recorder:
             self._note(('death', step.deaths[-1]), deaths=[step.deaths[-1]])
         elif kind == 'summon':
             step.summons.append(_sim_key(d['character']))
+            step.tribes[step.summons[-1]] = {tribe.value for tribe in d['character'].tribes}
             self._note(('summon', step.summons[-1]), summons=[step.summons[-1]])
         elif kind == 'transform':
             step.summons.append(_sim_key(d['new']))
+            step.tribes[step.summons[-1]] = {tribe.value for tribe in d['new'].tribes}
             self._note(('transform', _sim_key(d['old']), step.summons[-1]), summons=[step.summons[-1]])
         elif kind == 'damage':
             source = d['source']
@@ -723,6 +730,10 @@ class Replay:
     everywhere: dict = field(default_factory=dict)
     everywhere_shown: dict = field(default_factory=dict)
     everywhere_after: dict = field(default_factory=dict)
+    # What each Captain Croc of the boards held at the fight's end, when the replay came out clean: {player id: {slot:
+    # [(attack, health) that lasts, of each card in the order they come out]}}. More than it was given where a character
+    # came out and gained something permanently (Vain-Pire's Slay).
+    swallowed_after: dict = field(default_factory=dict)
 
     def to_dict(self):
         return asdict(self)
@@ -826,8 +837,7 @@ def with_what_the_fight_showed(fight: LoggedFight, data: dict) -> dict:
         if crocs:
             # What a Croc swallowed is never logged, only what its Last Breath summoned, after its Last Breath line
             # (the reader pairs them by the Croc's slot; one it can't place goes to the first Croc). Its stats as it
-            # came out (its CreateCard, before the side's auras are lent to it) are its own: the Croc must not take
-            # auras away from them (log_parser.Crocs._own marks them the same way for later fights). A Croc that the
+            # came out (its CreateCard, before the side's auras are lent to it) are its own, as the simulator takes them. A Croc that the
             # fight never shows releasing anything holds nothing as far as the replay goes: while the replay follows
             # the log, what it held never comes out (the tracker's live odds still refuse an unknown Croc).
             held = {char['position']: [] for char in crocs}
@@ -837,8 +847,7 @@ def with_what_the_fight_showed(fight: LoggedFight, data: dict) -> dict:
                         continue
                     position = slot + 1 if slot is not None and slot + 1 in held else crocs[0]['position']
                     held[position].append({'id': card_id_, 'attack': attack, 'health': health, 'golden': golden,
-                                           'cost': 0, 'tribes': card_tribes(card_id_), 'quest_counter': 0,
-                                           'own_stats': True})
+                                           'cost': 0, 'tribes': card_tribes(card_id_), 'quest_counter': 0})
             for char in crocs:
                 char['swallowed'] = held[char['position']]
         treasures = board['treasures']
@@ -865,9 +874,22 @@ def _card_tribes(content_id: str) -> set:
         return set()
 
 
-def everywhere_tribes(content_id: str) -> set:
-    """The tribes of a card that an "everywhere" bonus can be kept for (Monster, Puff Puff)."""
-    return _card_tribes(content_id) & set(_everywhere_steps())
+def everywhere_tribes(tribes) -> set:
+    """Those of `tribes` that an "everywhere" bonus can be kept for (Monster, Puff Puff)."""
+    return set(tribes) & set(_everywhere_steps())
+
+
+def _everywhere_counts(surplus: tuple, tribes: set) -> Optional[dict]:
+    """How many steps of each of `tribes`' "everywhere" bonuses add up to `surplus` (attack, health): {tribe: count},
+    or None if none do. A Puff Puff's step has Health and a Monster's doesn't, so there is one answer at most, for a
+    card that is both too (beside The World Tree)."""
+    steps, (attack, health) = _everywhere_steps(), surplus
+    counts = {}
+    for tribe in sorted(tribes, key=lambda tribe: -steps[tribe][1]):
+        step_attack, step_health = steps[tribe]
+        count = counts[tribe] = health // step_health if step_health else attack // step_attack
+        attack, health = attack - count * step_attack, health - count * step_health
+    return counts if attack == health == 0 and min(counts.values(), default=0) >= 0 else None
 
 
 def everywhere_shown(fight: LoggedFight, divergence: Optional['Divergence'], sim_steps: list) -> dict:
@@ -879,7 +901,8 @@ def everywhere_shown(fight: LoggedFight, divergence: Optional['Divergence'], sim
     one: when the first difference is in the stats, only of characters that arrived in that step, each more than the
     simulator made it by a whole number of the effect's steps (Monsters: Attack only; Puff Puffs: both alike), alike for
     a player's tribe, that is the bonus the simulator lacked (a Mirror Mirror copy of a Monster came out 1/1 and then
-    +6 Attack, Player.log 2026-12-10 rounds 16 and 17). {player: {tribe: (attack, health)}}, or {} when it shows none.
+    +6 Attack, Player.log 2026-12-10 rounds 16 and 17). A character's tribes are those it has on its side (The World
+    Tree makes every one of them both). {player: {tribe: (attack, health)}}, or {} when it shows none.
     """
     if divergence is None or divergence.aspect != 'stats' or divergence.step >= len(sim_steps):
         return {}
@@ -892,18 +915,15 @@ def everywhere_shown(fight: LoggedFight, divergence: Optional['Divergence'], sim
             continue
         if logged is None or simulated is None or key not in log_step.summons or key not in sim_step.summons:
             return {}
-        tribes = everywhere_tribes(key[2])
-        if len(tribes) != 1:
+        counts = _everywhere_counts((logged[0] - simulated[0], logged[1] - simulated[1]),
+                                    everywhere_tribes(sim_step.tribes.get(key, ())))
+        if not counts:
             return {}
-        tribe, = tribes
-        surplus = (logged[0] - simulated[0], logged[1] - simulated[1])
-        step_attack, step_health = steps[tribe]
-        count = surplus[0] // step_attack if step_attack else surplus[1] // step_health
-        if count <= 0 or surplus != (count * step_attack, count * step_health):
-            return {}
-        if shown.setdefault(key[0], {}).setdefault(tribe, surplus) != surplus:
-            return {}
-    return shown
+        for tribe, count in counts.items():
+            if shown.setdefault(key[0], {}).setdefault(tribe, count) != count:
+                return {}
+    return {player: {tribe: (count * steps[tribe][0], count * steps[tribe][1]) for tribe, count in counts.items()
+                     if count} for player, counts in shown.items()}
 
 
 def _with_everywhere(data: dict, shown: dict) -> dict:
@@ -981,6 +1001,10 @@ def replay_with_steps(fight: LoggedFight, data: dict = None, tries: int = 5):
         replay.everywhere_after = {player.id.strip(): {tribe.value: list(bonus) for tribe, bonus in
                                                        player.everywhere.items()}
                                    for player in players if player.everywhere}
+        replay.swallowed_after = {
+            player.id.strip(): {slot: [tuple(card.lasting) for card in char.swallowed]
+                                for slot, char in player.starting_board.items() if char is not None
+                                and getattr(char, 'swallowed', None)} for player in players}
     return replay, sim_steps
 
 

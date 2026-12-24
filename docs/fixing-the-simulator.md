@@ -152,6 +152,12 @@ don't add stats at setup: a test of a support's stats needs the supporter to arr
 corpus is also evidence. If changing a card makes a clean corpus fight diverge, the game disagrees with the change.
 That's how the Tweedle Dee and Romeo "double counts" turned out to be what the game does.
 
+The game's server can also change, with no new client version and no notice: Romeo's did in December 2026 (TO-045).
+Suspect that when two fights contradict each other on the same card, and settle it by date: the record files on this
+machine (data-sources.md section 2, `parsers/record_actions.py`) hold every game played, with what each summon came
+out as. The simulator follows the game as it is now; older fights that then diverge stay in the corpus, listed in the
+rule.
+
 ## Card data
 
 The simulator's test `tests/test_card_data.py` checks every card against `assets/CardFile.txt`: tribes, level, cost,

@@ -131,7 +131,7 @@ Counts are from one 5-game, 25 MB log.
 | `ActionAttack` | per attack | `Attacker<uid> --> Melee!0 --> Defender<uid>` (`Ranged!0` for ranged) | Fight replay only |
 | `ActionDealDamage` | per hit | `Source<uid> --> N --> Target<uid>`. Damage from a treasure is credited to its owner's hero | Fight replay only |
 | `ActionDeath` | per death | `Name<uid>` | Fight replay only |
-| `ActionCastSpell` | | `Spell<uid> --> Target<uid>` or `NONE<00000000>`. Seen in the shop; spells in a fight show as `PlayFX` | Fight replay; Croc Bait's target (what your Captain Croc holds) |
+| `ActionCastSpell` | | `Spell<uid> --> Target<uid>` or `NONE<00000000>`. Seen in the shop; spells in a fight show as `PlayFX`. One per spell, though Black Prism's cast on all your characters counts as one spell for each (TO-035) | Fight replay; Croc Bait's target (what your Captain Croc holds); your spell count |
 | `ActionTransformCard` | | `Name<uid>`. Seen in the shop (triples, Lonely Prince); in a fight a transform is a `RemoveCard` and a `CreateCard` | An upgraded Captain Croc keeps what it holds |
 | `ActionBrawlComplete` | 1/fight, the last one included | `Winner<x> --> damage --> Loser<U>`, or `<?> --> Draw:0 --> <?>` | The fight's result (`JOB_FIGHTRESULT`), saved with the fight since 4.21; also revealed-hand bookkeeping |
 | `ActionEnterResultsPhase` | 1/game | Your final block plus `Placement:`, `Rank:` (MMR change), `Dust:`, `Crowns:`, `WinOfDay:`, and your **final board** in `{…}` | End of game: placement and MMR |
@@ -215,9 +215,12 @@ fight through the simulator. What it relies on, checked on 0.74.16 logs:
   (`RevealedHands`).
 - **What a Captain Croc holds.** A fight board shows only the Croc. `log_parser.Crocs` follows your Crocs from the
   Croc Bait cast (each card it removes, then the Croc made in its place; one cast can swallow several, and the
-  `ActionCastSpell` target is only one of them), through triples and upgrades, matches them to the fight board by slot or hand place, and
-  learns any Croc,
-  an opponent's included, from what its Last Breath summons. A fight with a Croc whose contents are unknown has no
+  `ActionCastSpell` target is only one of them), through triples and upgrades, matches them to the fight board by
+  slot or hand place, and learns any Croc, an opponent's included, from what its Last Breath summons. The shop shows a
+  card's stats with what the board lends it; `log_parser.ShopSide` keeps your side as the shop shows it, to take that
+  off a swallowed card. The stats shown don't change until a cast is done, so the board that lent them is the one at
+  the `ActionCastSpell`. **Each shop phase creates your whole side again** (all but the hero), and a card that is gone
+  may have had no `ActionRemoveCard`: start over from there. A fight with a Croc whose contents are unknown has no
   odds; once every such Croc has come out, the odds are worked out again (hindsight). **A spell cast twice** (Wand of
   Weirding, Forking Rod) logs one `ActionCastSpell`: the second cast shows only in what it does (Croc Bait: the
   Croc it made removed and another made; Evil Twin: a second copy).
