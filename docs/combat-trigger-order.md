@@ -74,7 +74,10 @@ Simulator:   matches (the `OnStartAttack` phase; test_start_of_brawl_order.py)
 Heartwood Elder before Robin Wood and the Helm, and both before the Round Table: every logged fight (TO-007). Every
 other order between two bands (Ashwood Elm, Poison Apple, Ring of Meteors; Storm King's snapshot first; the setup
 bands) is *hypothesis*: the simulator's original authors' order.
-Several Dragons: the first player's, then the highest slot first; one fight shows Me then the opponent (hypothesis).
+Several Dragons: those of the player who attacks first (TO-033), then the other player's, each side from the lowest slot.
+Evidence: 8 of 8 logged fights with a Dragon on both sides (Player.log 2026-12-23 round 12: the opponent, Sad Dracula,
+had theirs go first; the simulator had the first seat's) and 45 of 45 pairs on one side. Likely. Hypothesis: with two or
+more on both sides, all of the first attacker's go before the other player's (no log). Code: `combat._fight`.
 
 ### TO-033  Who attacks first
 Rule:        Each "you attack first" source is worth 1: hero Sad Dracula, spell Hermes' Magic Beans, treasure
@@ -344,7 +347,7 @@ Simulator:   matches
 
 ### TO-022  Time Flies comes out after Last Breaths that summon, before every other Last Breath, on both sides
 Rule:        When a death brings Time Flies out of the hand (how many: TO-042), each takes the first free slot after the Last Breath
-             summons of that death step (a Black Cat's Cat takes the dead character's slot first), and before
+             summons of that death step, Muerte's double included (TO-048) (a Black Cat's Cat takes the dead character's slot first), and before
              every Last Breath that doesn't summon, on either side. So those Last Breaths can reach it: a Last
              Breath that gives to a group of "your characters" (Good Boy: "your other Good characters") includes
              it if it is Good, and the other side's Wretched Mummy ("a random enemy") can hit it. Time Flies is
@@ -423,6 +426,49 @@ Simulator:   matches the game as it is now (`Character.own_copy`, which Southern
              Five older corpus fights diverge at her return for this reason, and are so in the baseline: 2026-12-07 #24,
              2026-12-11 #9, 2026-12-16 #25 and #27, shared-golden-pea #7. Tweedle Dee's Dum still had the Dee's lent
              stats on 2026-12-21; no log since shows one that was lent any.
+
+### TO-048  Muerte's double plays straight after the Last Breath it doubles, before a Time Flies comes out
+Rule:        "Double your first Last Breath ability each brawl": the double plays right after the Last Breath it
+             doubles, before what the death sets off next, so a doubled summon takes the next free slot before a Time
+             Flies does. When several of your Last Breaths trigger together, the last one to play is the one doubled.
+             The log has one `LASTBREATH` line for both.
+Applies to:  deaths; Copycat's triggers alike (hypothesis, the original authors' test)
+Evidence:    Player.log 2026-12-23: round 16, line 159353, a Baby Bear in slot 3 died with slot 4 empty and two Time
+             Flies in the hand: two Papa Bears, no Time Flies; round 17, line 170604, a golden Wombats in Disguise summoned
+             Fanny and Empress Pea before any Time Flies. In every other logged double of a single Last Breath
+             (Friendly Spirit, Monster Book, Black Cat) nothing comes between the two. Several together, two fights
+             (corpus shared-burn-beard): fight 13, Friendly Spirits in slots 5 and 6: slot 6's once, then slot 5's
+             twice; fight 16, a Captain Croc, then Three Big Pigs that filled the board: the Croc wasn't doubled,
+             though two slots were free after it.
+Confidence:  likely (before a Time Flies); hypothesis for which of several is doubled (the lowest slot's, after all the
+             others, fits both fights too)
+Validator:   none
+Simulator:   matches (`action._play_deaths`; before, the double waited for the whole death step; test_muerte.py)
+
+### TO-046  The stats a summoner gives its summon are a bonus: Echowood gains them too
+Rule:        "Summon a character and give it my Attack and Health" (Wombats in Disguise, Tweedle Dee): the new character
+             gains what it is given, on top of its own stats. Echowood gains the gift, not the card's own stats, and
+             the summon's own ability on bonuses sees it (Burn Beard). The log's `CreateCard` already includes the gift.
+Applies to:  summons that are given stats by the character that summons them
+Evidence:    Player.log 2026-12-23 round 13, line 62352: a 16/16 Wombats summoned a Baba Yaga (3/6) at 19/22, and
+             Echowood went 97/26 -> 113/42. Another saved game, round 16: a golden Wombats 34/39 summoned a golden
+             Amy, 12/12 -> 103/118 with Geppetto and Summoning Portal, and Echowood gained the same +91/+106. Burn
+             Beard (4/20) came out 14/46 from a 10/16 gift. Tweedle Dee: Hatball Fork's ruling.
+Confidence:  likely
+Validator:   none
+Simulator:   matches (`Player.summon(gift=...)`; test_summon_gift.py)
+
+### TO-047  A Last Breath uses the stats its character died with, even when Phoenix Feather has brought it back
+Rule:        Phoenix Feather's return arrives before the Last Breath of the same death. What the return gains on arriving
+             (Summoning Portal, Bearstine) doesn't count for that Last Breath: "my Attack and Health" is what the
+             character had when it died.
+Applies to:  Last Breaths that give or deal the character's stats: Wombats in Disguise, Tweedle Dee, Good Boy, Friendly
+             Spirit, Empress Pea, Wretched Mummy
+Evidence:    Player.log 2026-12-23 round 17, line 170604: a golden Wombats died 30/30, came back 96/96, and its Last Breath
+             summoned a golden Fanny at 68/68 (8/8 + 2 x 30), not 200/200. The others: hypothesis, the same rule.
+Confidence:  likely
+Validator:   none
+Simulator:   matches (`Character.last_breath_stats`; test_phoenix_feather_return.py)
 
 ### Still to settle
 - Whether Friendly Spirit's pick can be the Time Flies that came out with it (one sighting: it picked another
