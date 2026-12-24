@@ -154,7 +154,7 @@ Releases are built by GitHub Actions, so anyone with push rights can make one:
    `git push origin v<version>`). Only repo admins can create `v*` tags.
 2. The `Release` workflow tests, builds `SBBTracker_installer.exe` and `SBBTracker-v<version>-portable.zip`, and
    creates a **draft** release for the tag. It fails if the tag isn't `v` + the version in `version.py`.
-3. Open the draft on GitHub, write the notes, and publish.
+3. Open the draft on GitHub, write the notes following [docs/release-notes.md](docs/release-notes.md), and publish.
 
 To try a build on volunteers first, mark the release a **pre-release**: only users who turned on Settings →
 General → "Get beta updates" are offered it. Publishing a full release updates every user: the in-app updater looks for an asset named exactly

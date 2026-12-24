@@ -10,8 +10,8 @@ Bug reports and pull requests are welcome at https://github.com/JakeMountain/SBB
   merge commit, so the commits this repo pins stay reachable.
 - **Releasing:** a PR bumps `sbbtracker/version.py` (`./scripts/release.sh patch`), then an admin tags the merge
   commit on `main` (`./scripts/release.sh tag`); CI builds the installer and portable zip and
-  creates a **draft** GitHub release. The maintainer writes the notes and publishes it; nothing reaches users until
-  then. Details in the README.
+  creates a **draft** GitHub release. The maintainer writes the notes ([docs/release-notes.md](docs/release-notes.md)) and
+  publishes it; nothing reaches users until then. Details in the README.
 - **Branching:** trunk-based. Pull requests go to `main`, and releases are tags on `main`; there are no long-lived
   release branches. Only when an old release needs a fix while `main` has moved on: branch `release/X.Y` from tag
   `vX.Y.Z`, fix there (cherry-pick from `main` where possible), bump to X.Y.Z+1 (through a PR into that branch), and tag it there. The tag
