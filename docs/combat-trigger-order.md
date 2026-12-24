@@ -489,6 +489,13 @@ says so too); a character summoned into the back row gets no Banner of Command s
   likely. Code: `Player.transform(old, new)`, `Player.can_transform`. Medusa's comes last before the blows, after the
   defender's own reaction (TO-039). Her Statue is a character of the defender's side, so that side's auras reach it
   (a Sword of Fire and Ice's +6 Health in the front row: 0/3 -> 0/9 in a shared game; the simulator matches).
+  What a character is turned into has none of its abilities (a Good Boy turned to stone has no Last Breath), but it is
+  still the same starting character, so Mirror Mirror summons a 1/1 copy of what it was turned into. Evidence: corpus
+  2026-12-23, rounds 17 to 19: all 4 starting front-row characters Medusa turned to stone left a 1/1 Statue when they
+  died (0/6 plus its side's auras, then 1/1 plus the same auras), and those copies left nothing when they died; a
+  Hercules turned to stone in the back row left nothing. No other log has a transform on a Mirror Mirror board (119
+  looked at). Confirmed for Medusa; hypothesis for a golden Medusa, Polywoggle and Pigomorph (same code). Code:
+  `Event.kept_through_transform`.
 - **Phoenix Feather return.** The same character comes back with the stats it died with, at full health, not as a
   fresh card: its own "when I'm summoned" effects don't run again (Shoulder Faeries keeps its Attack). Evidence:
   Player.log 2026-12-09 fights 29 and 31 (a Shoulder Faeries died 77/92 and came back 77/92; one that started
@@ -549,7 +556,7 @@ Evidence:    one played fight (2026-12-09 b, round 17: a golden Wicked Witch of 
              and in the hand (Black Prism: "When you buy and cast a spell directly on one of your characters, cast it
              on all of them"), the Scion last. The final fight's Crocs gave back exactly what each one's removal-then-Croc pair
              said, a golden Croc short of room leaving its last card inside.
-             A copied Croc, and own stats: 2026-12-23 round 16 (yours; three Crocs combined for a Fairy Queen's Wand,
+             A copied Croc, and own stats: 2026-12-23-b round 16 (yours; three Crocs combined for a Fairy Queen's Wand,
              +7/+7, after the swallow). An opponent's golden Southern Siren slew one of the Crocs, and both of its
              copies summoned the same Darkwood Creeper.
              - Creeper: 3/10, then Fierceify +10 Attack (permanent), Blaze of Glory +10 (this brawl) and Jekyll's
@@ -717,8 +724,9 @@ Simulator:   matches. `count_starting_board` (treasures, heroes), `Player.add_au
   1 - 3 = -2, came out 19/1 and then 19/4 under +6 Health (shared game, round 16). Confirmed, two cases (each fight
   replays clean with it, and diverged without). Hypothesis: a copy still below 1 Health after its new side's bonuses
   is a 1 Health character (no log). Polywoggle: the stats it gained itself, and the new card's tribes (a 4/4 under
-  Cloak of the Assassin became a 4/8 Riverwish Mermaid). Mirror Mirror: a new 1/1 of the same card with its own
-  tribes, and its player's "everywhere" bonus for them (below). Reduplicator and Phoenix Feather: `Character.copy()`, which keeps what the board lends (a Tweedle Dum keeps
+  Cloak of the Assassin became a 4/8 Riverwish Mermaid). Mirror Mirror: a new 1/1 of the same card (of what it was
+  turned into, if it was transformed: section 4) with its own tribes, and its player's "everywhere" bonus for them
+  (below). Reduplicator and Phoenix Feather: `Character.copy()`, which keeps what the board lends (a Tweedle Dum keeps
   the stats Tweedle Dee gave it). Tweedle Dee's Dum: the Dee's current stats, lent ones included (corpus fight
   2026-12-07 #22 diverges otherwise). Romeo's Juliet: her own stats (TO-045). Hypothesis: a tribe a character got by
   itself is copied by Mirror Mirror and not by `copy()`.
