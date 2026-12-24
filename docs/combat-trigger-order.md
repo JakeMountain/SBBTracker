@@ -347,7 +347,7 @@ Simulator:   matches
 
 ### TO-022  Time Flies comes out after Last Breaths that summon, before every other Last Breath, on both sides
 Rule:        When a death brings Time Flies out of the hand (how many: TO-042), each takes the first free slot after the Last Breath
-             summons of that death step, Muerte's double included (TO-045) (a Black Cat's Cat takes the dead character's slot first), and before
+             summons of that death step, Muerte's double included (TO-048) (a Black Cat's Cat takes the dead character's slot first), and before
              every Last Breath that doesn't summon, on either side. So those Last Breaths can reach it: a Last
              Breath that gives to a group of "your characters" (Good Boy: "your other Good characters") includes
              it if it is Good, and the other side's Wretched Mummy ("a random enemy") can hit it. Time Flies is
@@ -409,7 +409,7 @@ Validator:   none (the replay corpus)
 Simulator:   matches (`combat.attack` hands `OnPostAttack` to `action.die_together` as `after_death_of`;
              test_after_attack_order.py). It used to play with the slays, before every death effect.
 
-### TO-045  Muerte's double plays straight after the Last Breath it doubles, before a Time Flies comes out
+### TO-048  Muerte's double plays straight after the Last Breath it doubles, before a Time Flies comes out
 Rule:        "Double your first Last Breath ability each brawl": the double plays right after the Last Breath it
              doubles, before what the death sets off next, so a doubled summon takes the next free slot before a Time
              Flies does. When several of your Last Breaths trigger together, the last one to play is the one doubled.
