@@ -1,6 +1,6 @@
 """
 Downloads Hatball Fork's card data, card rulings and rules sections into docs/reference/hatball/ as JSON. Hatball Fork
-is a community Storybook Brawl reference: https://hatball-fork.bookofheroessbb.workers.dev/ . Its pages load three
+is a community Storybook Brawl reference: https://hatballfork.com/ . Its pages load three
 scripts that each assign JSON literals to window.NAME, and this tool turns each assignment into one file:
 
     venv/Scripts/python tools/fetch_hatball.py
@@ -28,7 +28,7 @@ import urllib.request
 from datetime import date
 from pathlib import Path
 
-BASE_URL = "https://hatball-fork.bookofheroessbb.workers.dev/"
+BASE_URL = "https://hatballfork.com/"
 SCRIPTS = ["cards-data.js", "rulings-data.js", "site-data.js"]
 OUT_DIR = Path(__file__).resolve().parent.parent / "docs" / "reference" / "hatball"
 USER_AGENT = "SBBTracker-tools"

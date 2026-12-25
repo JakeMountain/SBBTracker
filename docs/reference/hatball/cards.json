@@ -651,8 +651,9 @@
    "Dwarf"
   ],
   "text": "Double bonuses to my Attack and Health.",
-  "upText": "Becomes Triply when upgraded",
-  "upImage": "Triply upgraded.png"
+  "upText": "Triple bonuses to my Attack and Health.",
+  "upImage": "Triply upgraded.png",
+  "upName": "Triply"
  },
  {
   "name": "Triply",
@@ -3600,13 +3601,23 @@
   "name": "Apocalypse",
   "kind": "Hero",
   "image": "Apocalypse.png",
-  "text": "When you reach level 6, devour all your characters. Then fill your board with random level 6 characters."
+  "text": "When you reach level 6, devour all your characters. Then fill your board with random level 6 characters.",
+  "themes": [
+   "Late bloomer",
+   "Drawback"
+  ],
+  "synergy": []
  },
  {
   "name": "Beauty",
   "kind": "Hero",
   "image": "Beauty.png",
-  "text": "All your characters are Good. Your abilities that affect Evil characters affect Good characters."
+  "text": "All your characters are Good. Your abilities that affect Evil characters affect Good characters.",
+  "themes": [],
+  "synergy": [
+   "Good",
+   "Evil"
+  ]
  },
  {
   "name": "Big Bad Wolf",
@@ -3614,259 +3625,490 @@
   "image": "Big Bad Wolf.png",
   "special": true,
   "obtained": "Grandmother becomes Big Bad Wolf at level 6",
-  "text": "Your characters have +5/+5."
+  "text": "Your characters have +5/+5.",
+  "themes": [
+   "Board stats"
+  ],
+  "synergy": []
  },
  {
   "name": "Celestial Tiger",
   "kind": "Hero",
   "image": "Celestial Tiger.png",
-  "text": "Double the abilities of your level 2 and 3 treasures."
+  "text": "Double the abilities of your level 2 and 3 treasures.",
+  "themes": [
+   "Treasures"
+  ],
+  "synergy": []
  },
  {
   "name": "Charon",
   "kind": "Hero",
   "image": "Charon.png",
-  "text": "Give your first character that dies each brawl +2/+1 permanently."
+  "text": "Give your first character that dies each brawl +2/+1 permanently.",
+  "themes": [],
+  "synergy": []
  },
  {
   "name": "Evella",
   "kind": "Hero",
   "image": "Evella.png",
-  "text": "Your Evil characters have +1 Attack. They have an additional +1 Attack for each of your Animals that died this brawl."
+  "text": "Your Evil characters have +1 Attack. They have an additional +1 Attack for each of your Animals that died this brawl.",
+  "themes": [
+   "Board stats"
+  ],
+  "synergy": [
+   "Evil",
+   "Animal"
+  ]
  },
  {
   "name": "Fallen Angel",
   "kind": "Hero",
   "image": "Fallen Angel.png",
-  "text": "Your characters have +2 Attack if you start with three Evil characters, and +2 Health if you start with three Good characters."
+  "text": "Your characters have +2 Attack if you start with three Evil characters, and +2 Health if you start with three Good characters.",
+  "themes": [
+   "Board stats"
+  ],
+  "synergy": [
+   "Good",
+   "Evil"
+  ]
  },
  {
   "name": "Geppetto",
   "kind": "Hero",
   "image": "Geppetto.png",
-  "text": "When you summon a character during a brawl, give it Attack and Health equal to your level."
+  "text": "When you summon a character during a brawl, give it Attack and Health equal to your level.",
+  "themes": [
+   "Free heroes",
+   "Board stats"
+  ],
+  "synergy": [
+   "Summon"
+  ]
  },
  {
   "name": "Goldilocks",
   "kind": "Hero",
   "image": "Goldilocks.png",
-  "text": "When you level up, you get +2 gold and your next shop is all characters of your level."
+  "text": "When you level up, you get +2 gold and your next shop is all characters of your level.",
+  "themes": [
+   "Gold",
+   "Shop"
+  ],
+  "synergy": []
  },
  {
   "name": "Grandmother",
   "kind": "Hero",
   "image": "Grandmother.png",
-  "text": "When you reach level 6, become the Big Bad Wolf. (Your characters have +5/+5.)"
+  "text": "When you reach level 6, become the Big Bad Wolf. (Your characters have +5/+5.)",
+  "themes": [
+   "Late bloomer",
+   "Board stats"
+  ],
+  "synergy": []
  },
  {
   "name": "Gwen",
   "kind": "Hero",
   "image": "Gwen.png",
-  "text": "You start with Knighthood. (Permanently Upgrade a character.)"
+  "text": "You start with Knighthood. (Permanently Upgrade a character.)",
+  "themes": [
+   "Upgrade synergy",
+   "Spells in hand"
+  ],
+  "synergy": []
  },
  {
   "name": "Hoard Dragon",
   "kind": "Hero",
   "image": "Hoard Dragon.png",
-  "text": "When you pick a treasure, your choices are all 1 level higher."
+  "text": "When you pick a treasure, your choices are all 1 level higher.",
+  "themes": [
+   "Free heroes",
+   "Treasures"
+  ],
+  "synergy": []
  },
  {
   "name": "Iggy",
   "kind": "Hero",
   "image": "Iggy.png",
   "special": true,
-  "text": "You gain +1 Health each round."
+  "text": "You gain +1 Health each round.",
+  "themes": [],
+  "synergy": []
  },
  {
   "name": "Jack's Giant",
   "kind": "Hero",
   "image": "Jacks Giant.png",
-  "text": "Characters in your front row have +2 Health."
+  "text": "Characters in your front row have +2 Health.",
+  "themes": [
+   "Free heroes",
+   "Board stats"
+  ],
+  "synergy": []
  },
  {
   "name": "King Midas",
   "kind": "Hero",
   "image": "King Midas.png",
-  "text": "You only need two copies to Upgrade a character, but they don't give you a treasure."
+  "text": "You only need two copies to Upgrade a character, but they don't give you a treasure.",
+  "themes": [
+   "Upgrade synergy",
+   "Drawback"
+  ],
+  "synergy": []
  },
  {
   "name": "Krampus",
   "kind": "Hero",
   "image": "Krampus.png",
-  "text": "Your Evil characters have +1/+1."
+  "text": "Your Evil characters have +1/+1.",
+  "themes": [
+   "Free heroes",
+   "Board stats"
+  ],
+  "synergy": [
+   "Evil"
+  ]
  },
  {
   "name": "Loki",
   "kind": "Hero",
   "image": "Loki.png",
-  "text": "Cast a random spell each round. (Instead of being able to buy spells)"
+  "text": "Cast a random spell each round. (Instead of being able to buy spells)",
+  "themes": [
+   "Spellcasting",
+   "Drawback"
+  ],
+  "synergy": []
  },
  {
   "name": "Mad Catter",
   "kind": "Hero",
   "image": "Mad Catter.png",
-  "text": "When you roll, add Attack and Health equal to your level to a random character in your shop."
+  "text": "When you roll, add Attack and Health equal to your level to a random character in your shop.",
+  "themes": [
+   "Shop"
+  ],
+  "synergy": []
  },
  {
   "name": "Mask",
   "kind": "Hero",
   "image": "Mask.png",
-  "text": "When you reach level 3, you get two spells that let you pick a new hero."
+  "text": "When you reach level 3, you get two spells that let you pick a new hero.",
+  "themes": [
+   "Late bloomer",
+   "Spells in hand"
+  ],
+  "synergy": []
  },
  {
   "name": "Merlin",
   "kind": "Hero",
   "image": "Merlin.png",
-  "text": "When you cast a spell, give a random character +1/+1 permanently."
+  "text": "When you cast a spell, give a random character +1/+1 permanently.",
+  "themes": [
+   "Free heroes",
+   "Board stats",
+   "Spellcasting"
+  ],
+  "synergy": []
  },
  {
   "name": "Mihri, King Lion",
   "kind": "Hero",
   "image": "Mihri King Lion.png",
-  "text": "Your Royals have +1/+2 for each Royal you've Upgraded."
+  "text": "Your Royals have +1/+2 for each Royal you've Upgraded.",
+  "themes": [
+   "Upgrade synergy",
+   "Board stats"
+  ],
+  "synergy": [
+   "Royal"
+  ]
  },
  {
   "name": "Mordred",
   "kind": "Hero",
   "image": "Mordred.png",
-  "text": "The first time one of your characters dies each brawl, summon the leftmost character from your hand."
+  "text": "The first time one of your characters dies each brawl, summon the leftmost character from your hand.",
+  "themes": [],
+  "synergy": [
+   "Summon"
+  ]
  },
  {
   "name": "Morgan le Fay",
   "kind": "Hero",
   "image": "Morgan le Fay.png",
-  "text": "When your health drops to 20 or less, pick a treasure of your level. Pick again when you drop to 5 or less."
+  "text": "When your health drops to 20 or less, pick a treasure of your level. Pick again when you drop to 5 or less.",
+  "themes": [
+   "Late bloomer",
+   "Treasures",
+   "Low health"
+  ],
+  "synergy": []
  },
  {
   "name": "Mrs. Claus",
   "kind": "Hero",
   "image": "Mrs. Claus.png",
-  "text": "Your Good characters have +1/+1."
+  "text": "Your Good characters have +1/+1.",
+  "themes": [
+   "Free heroes",
+   "Board stats"
+  ],
+  "synergy": [
+   "Good"
+  ]
  },
  {
   "name": "Muerte",
   "kind": "Hero",
   "image": "Muerte.png",
-  "text": "Double your first Last Breath ability each brawl."
+  "text": "Double your first Last Breath ability each brawl.",
+  "themes": [],
+  "synergy": [
+   "Last Breath"
+  ]
  },
  {
   "name": "Pan's Shadow",
   "kind": "Hero",
   "image": "Pans Shadow.png",
-  "text": "When you reach level 4, level 2 and 3 characters no longer appear in your shop."
+  "text": "When you reach level 4, level 2 and 3 characters no longer appear in your shop.",
+  "themes": [
+   "Late bloomer",
+   "Shop",
+   "Drawback"
+  ],
+  "synergy": []
  },
  {
   "name": "Peter Pants",
   "kind": "Hero",
   "image": "Peter Pants.png",
-  "text": "You start at level 3 and never grow up! Characters in your shop have +1/+1 for each time you would have leveled."
+  "text": "You start at level 3 and never grow up! Characters in your shop have +1/+1 for each time you would have leveled.",
+  "themes": [
+   "Shop",
+   "Drawback"
+  ],
+  "synergy": []
  },
  {
   "name": "Phoenix Angel",
   "kind": "Hero",
   "image": "Phoenix Angel.png",
-  "text": "When you level up, get a random Good character of your level."
+  "text": "When you level up, get a random Good character of your level.",
+  "themes": [],
+  "synergy": [
+   "Good"
+  ]
  },
  {
   "name": "Pied Piper",
   "kind": "Hero",
   "image": "Pied Piper.png",
-  "text": "Your shop sells an extra Animal with +1/+1."
+  "text": "Your shop sells an extra Animal with +1/+1.",
+  "themes": [
+   "Shop"
+  ],
+  "synergy": [
+   "Animal"
+  ]
  },
  {
   "name": "Potion Master",
   "kind": "Hero",
   "image": "Potion Master.png",
-  "text": "Your shop sells an extra spell. When you cast a spell directly on a character, give it +1/+1 permanently."
+  "text": "Your shop sells an extra spell. When you cast a spell directly on a character, give it +1/+1 permanently.",
+  "themes": [
+   "Board stats",
+   "Spellcasting",
+   "Shop"
+  ],
+  "synergy": []
  },
  {
   "name": "Puffy",
   "kind": "Hero",
   "image": "Puffy.png",
-  "text": "You start with a 1/1 Baby Puff Puff. (Last Breath: Give all your Puff Puffs everywhere +1/+1 permanently.)"
+  "text": "You start with a 1/1 Baby Puff Puff. (Last Breath: Give all your Puff Puffs everywhere +1/+1 permanently.)",
+  "themes": [
+   "Board stats"
+  ],
+  "synergy": [
+   "Puff Puff",
+   "Last Breath"
+  ]
  },
  {
   "name": "Pup the Magic Dragon",
   "kind": "Hero",
   "image": "Pup the Magic Dragon.png",
-  "text": "Your characters with Support give an additional +2/+1."
+  "text": "Your characters with Support give an additional +2/+1.",
+  "themes": [
+   "Free heroes",
+   "Board stats"
+  ],
+  "synergy": [
+   "Support"
+  ]
  },
  {
   "name": "Rumplestiltskin",
   "kind": "Hero",
   "image": "Rumplestiltskin.png",
-  "text": "You start with Spinning Gold. (Double your gold.)"
+  "text": "You start with Spinning Gold. (Double your gold.)",
+  "themes": [
+   "Spells in hand",
+   "Gold"
+  ],
+  "synergy": []
  },
  {
   "name": "Sad Dracula",
   "kind": "Hero",
   "image": "Sad Dracula.png",
-  "text": "You get the first attack each brawl. Your first character has \"Slay: +2 Attack permanently.\""
+  "text": "You get the first attack each brawl. Your first character has \"Slay: +2 Attack permanently.\"",
+  "themes": [],
+  "synergy": [
+   "Slay"
+  ]
  },
  {
   "name": "Sharebear",
   "kind": "Hero",
   "image": "Sharebear.png",
-  "text": "After each brawl, you and your last opponent gain +1 gold."
+  "text": "After each brawl, you and your last opponent gain +1 gold.",
+  "themes": [
+   "Gold",
+   "Drawback"
+  ],
+  "synergy": []
  },
  {
   "name": "Sir Galahad",
   "kind": "Hero",
   "image": "Sir Galahad.png",
-  "text": "When you find a treasure, give your characters +1/+1 permanently."
+  "text": "When you find a treasure, give your characters +1/+1 permanently.",
+  "themes": [
+   "Board stats",
+   "Treasures"
+  ],
+  "synergy": []
  },
  {
   "name": "Skip, the Time Skipper",
   "kind": "Hero",
   "image": "Skip the Time Skipper.png",
-  "text": "You start with +2 XP and skip your first round."
+  "text": "You start with +2 XP and skip your first round.",
+  "themes": [
+   "Drawback"
+  ],
+  "synergy": []
  },
  {
   "name": "The Cursed King",
   "kind": "Hero",
   "image": "The Cursed King.png",
-  "text": "+1 Gold each round, but you take 3 damage if you don't buy a spell."
+  "text": "+1 Gold each round, but you take 3 damage if you don't buy a spell.",
+  "themes": [
+   "Spellcasting",
+   "Gold",
+   "Drawback"
+  ],
+  "synergy": []
  },
  {
   "name": "The Fates",
   "kind": "Hero",
   "image": "The Fates.png",
-  "text": "Your Upgraded characters have +3/+3. The first character you buy is destined to Upgrade."
+  "text": "Your Upgraded characters have +3/+3. The first character you buy is destined to Upgrade.",
+  "themes": [
+   "Free heroes",
+   "Upgrade synergy",
+   "Board stats"
+  ],
+  "synergy": []
  },
  {
   "name": "The Headless Horseman",
   "kind": "Hero",
   "image": "The Headless Horseman.png",
-  "text": "You start with 3 Kidnaps. (Get an exact copy of the first enemy character that dies this brawl.)"
+  "text": "You start with 3 Kidnaps. (Get an exact copy of the first enemy character that dies this brawl.)",
+  "themes": [
+   "Spells in hand"
+  ],
+  "synergy": []
  },
  {
   "name": "The Sphinx",
   "kind": "Hero",
   "image": "The Sphinx.png",
-  "text": "When you cast a spell, it's free for the rest of the game. Your shop sells an extra spell if you have 20 or less Health."
+  "text": "When you cast a spell, it's free for the rest of the game. Your shop sells an extra spell if you have 20 or less Health.",
+  "themes": [
+   "Late bloomer",
+   "Spellcasting",
+   "Shop",
+   "Low health"
+  ],
+  "synergy": []
  },
  {
   "name": "Trophy Hunter",
   "kind": "Hero",
   "image": "Trophy Hunter.png",
-  "text": "Your Last Breath abilities are also Slay abilities. Your Last Breath characters have +2 Attack."
+  "text": "Your Last Breath abilities are also Slay abilities. Your Last Breath characters have +2 Attack.",
+  "themes": [
+   "Board stats"
+  ],
+  "synergy": [
+   "Last Breath",
+   "Slay"
+  ]
  },
  {
   "name": "Wonder Waddle",
   "kind": "Hero",
   "image": "Wonder Waddle.png",
-  "text": "You need just two copies to Upgrade level 2 Animals."
+  "text": "You need just two copies to Upgrade level 2 Animals.",
+  "themes": [
+   "Upgrade synergy"
+  ],
+  "synergy": [
+   "Animal"
+  ]
  },
  {
   "name": "Xelhua",
   "kind": "Hero",
   "image": "Xelhua.png",
-  "text": "Your level 4, 5, and 6 characters only cost 3 Gold."
+  "text": "Your level 4, 5, and 6 characters only cost 3 Gold.",
+  "themes": [
+   "Gold",
+   "Shop"
+  ],
+  "synergy": []
  },
  {
   "name": "Zippee the Zombee",
   "kind": "Hero",
   "image": "Zippee the Zombee.png",
-  "text": "You get an Evil Twin every 15 enemies you kill. (Create a plain copy of a Good character, but it's Evil!)"
+  "text": "You get an Evil Twin every 15 enemies you kill. (Create a plain copy of a Good character, but it's Evil!)",
+  "themes": [
+   "Late bloomer",
+   "Spells in hand"
+  ],
+  "synergy": [
+   "Good",
+   "Evil"
+  ]
  }
 ]

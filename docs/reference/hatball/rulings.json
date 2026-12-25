@@ -20,7 +20,8 @@
   "Apocalypse also devours the characters in your hand.",
   "The characters Apocalypse gives you are 7 different level 6 characters, and none of them are upgraded.",
   "If an XP spell takes you to level 6 during a shop phase, Apocalypse triggers immediately.",
-  "The characters Apocalypse gives you don't get bonuses that apply to characters in your shop, such as from Gingerbread Party or Peter Pants."
+  "The characters Apocalypse gives you don't get bonuses that apply to characters in your shop, such as from Gingerbread Party or Peter Pants.",
+  "If you switch to Apocalypse with It Was All a Dream at level 6, Apocalypse's ability triggers right away."
  ],
  "Ashwood Elm": [
   "Ashwood Elm's ability is applied after start-of-brawl bonuses that don't depend on other stats, such as Ivory Owl, so Ashwood Elm's Health includes those bonuses (see Order of effects)."
@@ -101,7 +102,9 @@
   "After Brave Princess completes her Quest, she still counts as having a Slay ability, so she still works with Cloak of the Assassin, Bad Moon and Shadow Assassin."
  ],
  "Burn Beard": [
-  "When Burn Beard gets an Attack bonus that lasts this brawl, it also gets the same amount of Health this brawl."
+  "When Burn Beard gets an Attack bonus that lasts this brawl, it also gets the same amount of Health this brawl.",
+  "If you have The Round Table and Burn Beard's Health is higher than its Attack, Burn Beard's Attack rises to match its Health, and Burn Beard also gains that much Health. For example, a 4/20 Burn Beard becomes 20/36.",
+  "If you have The Round Table and Mimic, The Round Table applies twice, so Burn Beard gets the bonus twice. For example, a 4/20 Burn Beard becomes 20/36, then 36/52."
  ],
  "Candy Cannon": [
   "Candy Cannon also buffs characters transformed in your shop this round.",
@@ -112,7 +115,8 @@
   "Captain Croc is a level 6 character, even though you can't buy it directly from the shop.",
   "When Captain Croc dies, the swallowed character is summoned with all of its permanent bonuses. It doesn't keep bonuses that would normally wear off.",
   "An upgraded Captain Croc is made by tripling Captain Croc, which requires casting Croc Bait three times. As with any level 6 character, tripling Captain Croc gives you a level 6 treasure.",
-  "If Croc Bait swallows a character that Mixawizzle transformed, Captain Croc summons the transformed character when it dies, and the transformation becomes permanent."
+  "If Croc Bait swallows a character that Mixawizzle transformed, Captain Croc summons the transformed character when it dies, and the transformation becomes permanent.",
+  "If Wand of Weirding or Forking Rod casts Croc Bait twice, the second Croc Bait swallows the Captain Croc the first one made. You get a Captain Croc with another Captain Croc inside it, which has the character you first swallowed inside it. Forking Rod can only do this if discounts bring Croc Bait's cost down to 2 or less, such as an upgraded Aon's Slay together with Merlin's Hat."
  ],
  "Cat": [
   "Cat can't be bought. It's summoned by Black Cat, and by The Great Pumpkin in place of a level 2 character.",
@@ -166,7 +170,8 @@
   "Croc Bait can only swallow one of your own characters.",
   "When Captain Croc dies, the swallowed character is summoned with all of its permanent bonuses. It doesn't keep bonuses that would normally wear off.",
   "An upgraded Captain Croc is made by tripling Captain Croc, which requires casting Croc Bait three times. As with any level 6 character, tripling Captain Croc gives you a level 6 treasure.",
-  "If Croc Bait swallows a character that Mixawizzle transformed, Captain Croc summons the transformed character when it dies, and the transformation becomes permanent."
+  "If Croc Bait swallows a character that Mixawizzle transformed, Captain Croc summons the transformed character when it dies, and the transformation becomes permanent.",
+  "If Wand of Weirding or Forking Rod casts Croc Bait twice, the second Croc Bait swallows the Captain Croc the first one made. You get a Captain Croc with another Captain Croc inside it, which has the character you first swallowed inside it. Forking Rod can only do this if discounts bring Croc Bait's cost down to 2 or less, such as an upgraded Aon's Slay together with Merlin's Hat."
  ],
  "Crown of Atlas": [
   "Crown of Atlas also makes Animals in your shop Good, so buying one counts as buying a Good character.",
@@ -235,7 +240,8 @@
   "When Shoulder Faeries, Crafty or Scion of the Storm is summoned during a brawl, including by Mirror Mirror or Croc Bait, it gains the stats from its ability at that moment, and Echowood gains those stats too (see Types of bonuses).",
   "Shoulder Faeries, Crafty and Scion of the Storm already have their stats from their ability while in your hand, so when Mordred summons one of them, Echowood gains nothing extra.",
   "The Round Table sets Echowood's stats before Echowood gains any Attack or Health from other characters' Round Table changes.",
-  "When Ambrosia upgrades a character, Echowood doesn't gain the stats from the upgrade itself. It does gain bonuses the upgraded character gives or gets, such as Support bonuses, Shoulder Faeries's or Scion of the Storm's stats, or Fallen Angel's bonus."
+  "When Ambrosia upgrades a character, Echowood doesn't gain the stats from the upgrade itself. It does gain bonuses the upgraded character gives or gets, such as Support bonuses, Shoulder Faeries's or Scion of the Storm's stats, or Fallen Angel's bonus.",
+  "If you have The Round Table and Mimic, Echowood gains Attack and Health again from your other characters' changes the second time The Round Table applies."
  ],
  "Embiggening Stone": [
   "Characters already in your shop keep Embiggening Stone's bonus after you replace it. Characters added to your shop after that don't get the bonus."
@@ -327,7 +333,8 @@
   "If you have Forking Rod, Wand of Weirding and Mimic, a spell you buy that costs 2 or less is cast five times.",
   "If you also have Crystal Ball, it adds a spell to your shop for each cast Forking Rod makes, up to the shop's limit of 7 cards (see Shop limit and cards added to your hand).",
   "If you're playing Loki, Forking Rod doesn't double the spell Loki casts each round.",
-  "Forking Rod doesn't double the extra casts Black Prism makes on your other characters."
+  "Forking Rod doesn't double the extra casts Black Prism makes on your other characters.",
+  "If discounts bring Croc Bait's cost down to 2 or less, such as an upgraded Aon's Slay together with Merlin's Hat, Forking Rod casts it twice. The second Croc Bait swallows the Captain Croc the first one made, so you get a Captain Croc with another Captain Croc inside it, which has the character you first swallowed inside it."
  ],
  "Fountain of Youth": [
   "Fountain of Youth's bonus is an aura bonus, so Good characters summoned during a brawl get it too (see Types of bonuses)."
@@ -385,7 +392,8 @@
  "Gwen": [
   "Gwen's Knighthood stays in your hand until you choose to cast it.",
   "Because you don't buy Gwen's Knighthood from the shop when you cast it, it's not affected by Forking Rod, Wand of Weirding or Black Prism.",
-  "If you have Crystal Ball, casting Gwen's Knighthood on a character triggers it, even though you don't buy the Knighthood."
+  "If you have Crystal Ball, casting Gwen's Knighthood on a character triggers it, even though you don't buy the Knighthood.",
+  "If you switch to Gwen with It Was All a Dream, you get Gwen's Knighthood right away."
  ],
  "Hand of Midas": [
   "Upgrading a character with Hand of Midas doesn't give you a treasure.",
@@ -438,16 +446,28 @@
  ],
  "It Was All a Dream": [
   "If you switch to a hero with more than 40 starting health, you don't get extra health.",
+  "You can switch to a hero you haven't purchased.",
+  "You won't be offered a hero you've already played this game, a hero a living opponent is playing, or a hero an opponent is being offered by their own It Was All a Dream. If there aren't enough other heroes, you can be offered ones you've played before this game.",
+  "A hero goes back into the pool as soon as a player switches away from it, so you can be offered a hero an opponent just left.",
+  "When you switch away from a hero, you lose any bonus its ability built up, such as Peter Pants's bonus on your shop.",
+  "If your hand is full when you switch, spells your new hero gives you go to your shop instead.",
+  "If you're level 6 when you switch to Apocalypse, Apocalypse's ability triggers right away: your characters are devoured and your board fills with random level 6 characters.",
   "If you switch to Beauty while you have Corrupted Heartwood, Beauty's ability still works normally on your Animals and Treants.",
+  "If you switch to Gwen, you get Gwen's Knighthood right away.",
+  "If you switch to The Headless Horseman, you get The Headless Horseman's 3 Kidnaps right away.",
+  "If you switch to King Midas, pairs of characters you already have upgrade right away. You don't get a treasure for them.",
   "If you switch to Loki, Loki doesn't cast a spell that round.",
-  "If you're playing Loki, Loki can cast It Was All a Dream once you're level 6.",
+  "If you switch to Mask, you get both of Mask's spells right away.",
   "If you switch to Merlin, the It Was All a Dream you cast to switch doesn't trigger Merlin's ability.",
   "If you switch to Mihri, King Lion, Royals you upgraded earlier in the game count for Mihri's ability. If you switch away from Mihri, King Lion, your Royals lose the bonus.",
   "If you switch to Morgan le Fay and your health is 20 or less, you pick a treasure immediately. If it's 5 or less, you pick two.",
   "If you switch to Peter Pants, you keep your current level but can't level up any more. Your shop characters immediately get +1/+1 for each level you're above 3. If you're already level 6, you start gaining XP again, and your shop characters get +1/+1 for every 3 XP.",
   "If you switch to Pied Piper or Potion Master, the extra card doesn't appear in your shop until you roll.",
+  "If you switch to Sir Galahad, treasures you found earlier don't give Sir Galahad's bonus.",
+  "If you switch to Skip, the Time Skipper, you get 2 XP right away. You don't skip a round.",
   "If you switch to The Fates, the next character you buy becomes destined.",
-  "If you switch to The Sphinx, spells you cast before switching are also free, including It Was All a Dream itself."
+  "If you switch to The Sphinx, spells you cast before switching are also free, including It Was All a Dream itself.",
+  "If you switch to Wonder Waddle, pairs of level 2 Animals you already have upgrade right away."
  ],
  "Jack's Giant": [
   "Jack's Giant's bonus is an aura bonus on your front row. Any character in your front row has it, including one summoned there during a brawl (see Types of bonuses)."
@@ -473,7 +493,8 @@
  "King Midas": [
   "Completing a Quest still gives King Midas a treasure.",
   "If you're playing King Midas, Nian, Sea Terror still needs two copies to upgrade.",
-  "If you're playing King Midas and get Locked Chest, such as from Cinder-Ella's Quest, you still get a treasure when it opens."
+  "If you're playing King Midas and get Locked Chest, such as from Cinder-Ella's Quest, you still get a treasure when it opens.",
+  "If you switch to King Midas with It Was All a Dream, pairs of characters you already have upgrade right away. You don't get a treasure for them."
  ],
  "Kitty Cutpurse": [
   "The Gold from Kitty Cutpurse's Slay ability is added at the start of the next shop phase."
@@ -525,7 +546,6 @@
   "Loki only casts a spell that's cast directly on a character if there's a character on your board or in your hand it can be cast on. The character is chosen at random.",
   "Loki can't cast Croc Bait, Drink Me Potion, Feed the Kraken, Genie's Wish, Mixawizzle, Shard of the Ice Queen, The End or True Love's Kiss.",
   "At level 6, Loki doesn't cast spells that give XP, such as Turkish Delight and Wish Upon a Star.",
-  "Loki can cast It Was All a Dream once you're level 6.",
   "For example, on your first turn your board and hand are empty, so Loki can cast For Glory!, Forbidden Fruit, Free Roll, Roll the Dice or Shrink Drink.",
   "On your second turn, if you bought a character on your first turn, Loki can also cast Magic Research. It can also cast Sugar and Spice if you have a Good character, and Witch's Brew if you have an Evil character.",
   "If you're playing Loki and have Boiling Beaker, a spell Loki casts directly on a character triggers Boiling Beaker, even though the character is chosen at random.",
@@ -566,7 +586,8 @@
  ],
  "Mask": [
   "The spells Mask gives you stay in your hand until you cast them. You can cast one and keep the other.",
-  "Because you don't buy the spells Mask gives you from the shop when you cast them, they're not affected by Forking Rod or Wand of Weirding."
+  "Because you don't buy the spells Mask gives you from the shop when you cast them, they're not affected by Forking Rod or Wand of Weirding.",
+  "If you switch to Mask with It Was All a Dream, you get both of Mask's spells right away."
  ],
  "Masquerade Ball": [
   "Masquerade Ball transforms a level 6 character into a different random level 6 character.",
@@ -606,7 +627,8 @@
   "With Mimic, Piggie Bank's interest is added twice, and the second time includes the Gold from the first.",
   "With Mimic, Reduplicator summons two exact copies.",
   "With Mimic, Treasure Map makes your next treasure pick 4 levels higher instead of 2.",
-  "With Mimic, Wand of Weirding casts each spell you buy three times. If you also have Forking Rod, a spell that costs 2 or less is cast five times."
+  "With Mimic, Wand of Weirding casts each spell you buy three times. If you also have Forking Rod, a spell that costs 2 or less is cast five times.",
+  "If you have Mimic, The Round Table's effect applies twice. Usually the second time changes nothing, because your characters' Attack and Health are already equal. But characters whose stats change in response to The Round Table, such as Burn Beard and Echowood, get The Round Table's bonus a second time."
  ],
  "Mirror Mirror": [
   "Your starting characters are the characters on your board when the brawl begins. A character summoned during the brawl isn't a starting character, even if it's in your front row.",
@@ -692,7 +714,6 @@
   "The 8/8 Papa Bear from an upgraded Baby Bear isn't upgraded, and neither is the 12/12 Mama Bear it summons."
  ],
  "Peter Pants": [
-  "XP from spells counts as leveling for Peter Pants's ability.",
   "Your first shop always includes at least one level 2 character.",
   "If you switch to Peter Pants with It Was All a Dream, you keep your current level but can't level up any more. Your shop characters immediately get +1/+1 for each level you're above 3. If you're already level 6, you start gaining XP again, and your shop characters get +1/+1 for every 3 XP.",
   "If you're playing Peter Pants and have Staff of the Old Toad, your shop only shows characters of your level."
@@ -779,7 +800,8 @@
   "Your weakest character is your character with the lowest Attack.",
   "If Robin Wood's −7 Attack takes an enemy below 0 Attack, the game keeps track of the negative Attack, even though it shows as 0. Later Attack bonuses are added to the negative value. For example, if Robin Wood gives a 2/10 character −7 Attack, it's really −5/10. If it then gets +2/+1, it's −3/11, which still shows as 0/11.",
   "If Robin Wood gives an enemy Dubly −7 Attack, Dubly doesn't double it.",
-  "If two of your characters tie for weakest, Robin Wood's +7 Attack goes to the lower-level one. If they're the same level, it goes to the one with the lower base Attack. If that's also a tie, it's chosen at random."
+  "If two of your characters tie for weakest, Robin Wood's +7 Attack goes to the lower-level one. If they're the same level, it goes to the one with the lower base Attack. If that's also a tie, it's chosen at random.",
+  "If you also have Ugly Gosling Helm, Robin Wood and Ugly Gosling Helm take effect in the same step at the start of the brawl, in random order (see Order of effects). Whichever goes first gives its bonus to your lowest-Attack character. The other then picks your lowest-Attack character after that bonus, so the two bonuses usually go to different characters."
  ],
  "Roll the Dice": [
   "If your hand is full, it's added to your shop with a cost of 0 instead (see Shop limit and cards added to your hand)."
@@ -845,14 +867,16 @@
  ],
  "Sir Galahad": [
   "Sir Galahad's ability triggers when you're offered a treasure, even if you skip the pick.",
-  "Locked Chest triggers Sir Galahad's ability twice: once when you get it and once when it opens."
+  "Locked Chest triggers Sir Galahad's ability twice: once when you get it and once when it opens.",
+  "If you switch to Sir Galahad with It Was All a Dream, treasures you found earlier don't give Sir Galahad's bonus."
  ],
  "Skip's Skipping Stone": [
   "If you also have Mimic, replacing Skip's Skipping Stone gives you +4 XP and +4 Health."
  ],
  "Skip, the Time Skipper": [
   "\"Skip your first round\" means you have 0 Gold during your first round, so you can only cast spells that cost 0.",
-  "On your second round, your shop always shows only level 3 characters."
+  "On your second round, your shop always shows only level 3 characters.",
+  "If you switch to Skip, the Time Skipper with It Was All a Dream, you get 2 XP right away. You don't skip a round."
  ],
  "Sky Castle": [
   "Wonder Waddle has no additional effect with Sky Castle."
@@ -943,7 +967,8 @@
  ],
  "The Headless Horseman": [
   "The Headless Horseman's three Kidnaps stay in your hand until you choose to cast them, and you can cast them in different rounds.",
-  "Because you don't buy The Headless Horseman's Kidnaps from the shop when you cast them, they're not affected by Forking Rod or Wand of Weirding."
+  "Because you don't buy The Headless Horseman's Kidnaps from the shop when you cast them, they're not affected by Forking Rod or Wand of Weirding.",
+  "If you switch to The Headless Horseman with It Was All a Dream, you get The Headless Horseman's 3 Kidnaps right away."
  ],
  "The Holy Grail": [
   "The Holy Grail gives you 1,000 Gold after the next brawl, then destroys itself.",
@@ -954,8 +979,9 @@
   "Once you buy The Nutcracker, it no longer appears in your shop, even if you sell it."
  ],
  "The Round Table": [
-  "The Round Table's effect applies at the start of the brawl (see Order of effects). If The Round Table increases Burn Beard's Attack, Burn Beard also gains that much Health.",
-  "The Round Table sets Echowood's stats before Echowood gains any Attack or Health from other characters' Round Table changes."
+  "If you have The Round Table and Burn Beard's Health is higher than its Attack, Burn Beard's Attack rises to match its Health, and Burn Beard also gains that much Health. For example, a 4/20 Burn Beard becomes 20/36.",
+  "The Round Table sets Echowood's stats before Echowood gains any Attack or Health from other characters' Round Table changes.",
+  "If you have Mimic, The Round Table's effect applies twice. Usually the second time changes nothing, because your characters' Attack and Health are already equal. But characters whose stats change in response to The Round Table, such as Burn Beard and Echowood, get The Round Table's bonus a second time."
  ],
  "The Singing Sword": [
   "The Singing Sword's bonus is an aura bonus on your front row. Any character in your front row has it, including one summoned there during a brawl (see Types of bonuses)."
@@ -1032,7 +1058,8 @@
   "Tweedle Dum is never upgraded, even if the Tweedle Dee that summoned it was."
  ],
  "Ugly Gosling Helm": [
-  "If two of your characters tie for lowest Attack, Ugly Gosling Helm's +10/+10 goes to the lower-level one. If they're the same level, it goes to the one with the lower base Attack. If that's also a tie, it's chosen at random."
+  "If two of your characters tie for lowest Attack, Ugly Gosling Helm's +10/+10 goes to the lower-level one. If they're the same level, it goes to the one with the lower base Attack. If that's also a tie, it's chosen at random.",
+  "If you also have Robin Wood, Ugly Gosling Helm and Robin Wood take effect in the same step at the start of the brawl, in random order (see Order of effects). Whichever goes first gives its bonus to your lowest-Attack character. The other then picks your lowest-Attack character after that bonus, so the two bonuses usually go to different characters."
  ],
  "Wand of Weirding": [
   "If you also have Mimic, Wand of Weirding casts each spell you buy three times.",
@@ -1040,7 +1067,8 @@
   "If you also have Forking Rod, a spell you buy that costs 2 or less is cast three times.",
   "If you have Forking Rod, Wand of Weirding and Mimic, a spell you buy that costs 2 or less is cast five times.",
   "If you also have Crystal Ball, it adds a spell to your shop for each cast Wand of Weirding makes, up to the shop's limit of 7 cards (see Shop limit and cards added to your hand).",
-  "Wand of Weirding doesn't double the extra casts Black Prism makes on your other characters."
+  "Wand of Weirding doesn't double the extra casts Black Prism makes on your other characters.",
+  "If Wand of Weirding casts Croc Bait twice, the second Croc Bait swallows the Captain Croc the first one made. You get a Captain Croc with another Captain Croc inside it, which has the character you first swallowed inside it."
  ],
  "Wombats in Disguise": [
   "The character Wombats in Disguise summons is chosen at random from characters of your level or lower.",
@@ -1049,7 +1077,8 @@
  "Wonder Waddle": [
   "Wonder Waddle can combine two Lonely Princes only if at least one of them has already transformed into Frog Prince.",
   "Wonder Waddle has no additional effect with Sky Castle.",
-  "Wonder Waddle lets you find the Blind Mice with two copies of Blind Mouse instead of three, so you get a level 4 treasure for upgrading it with two copies."
+  "Wonder Waddle lets you find the Blind Mice with two copies of Blind Mouse instead of three, so you get a level 4 treasure for upgrading it with two copies.",
+  "If you switch to Wonder Waddle with It Was All a Dream, pairs of level 2 Animals you already have upgrade right away."
  ],
  "Zebracorn": [
   "Zebracorn's bonus is an aura bonus, so your other Good characters summoned during a brawl get it too (see Types of bonuses)."

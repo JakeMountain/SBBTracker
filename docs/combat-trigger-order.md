@@ -74,6 +74,12 @@ Simulator:   matches (the `OnStartAttack` phase; test_start_of_brawl_order.py)
 Heartwood Elder before Robin Wood and the Helm, and both before the Round Table: every logged fight (TO-007). Every
 other order between two bands (Ashwood Elm, Poison Apple, Ring of Meteors; Storm King's snapshot first; the setup
 bands) is *hypothesis*: the simulator's original authors' order.
+Hatball Fork's rules ("Order of effects") give the same order: Ambrosia; Ivory Owl, King Arthur,
+Heartwood Guardian, Lordy, Toil and Trouble and Jack's Jumping Beans; Ashwood Elm; Robin Wood and the Helm; the Round
+Table; Poison Apple; the other spells; Ring of Meteors; the Dragon's attack. So Ashwood Elm, Poison Apple and Ring of
+Meteors now have a source besides the simulator. Two differences: they put Jack's Beans before Robin Wood (one logged fight has Robin
+Wood first, and the log wins), and they say effects within any one step play in random order, where the simulator has a
+fixed order for all but Robin Wood and the Helm.
 Several Dragons: those of the player who attacks first (TO-033), then the other player's, each side from the lowest slot.
 Evidence: 8 of 8 logged fights with a Dragon on both sides (Player.log 2026-12-23 round 12: the opponent, Sad Dracula,
 had theirs go first; the simulator had the first seat's) and 45 of 45 pairs on one side. Likely. Hypothesis: with two or
@@ -115,7 +121,7 @@ Rule:        Each side keeps the slot of its last attacker. If that character st
              the slots after it, wrapping past slot 7. If it doesn't (it died), the search starts at that slot, so a
              character that arrived in it since attacks next: a Last Breath's token, what a Captain Croc swallowed,
              one of Three Big Pigs' Pigs, a Phoenix Feather's return. That holds however many times in a row it
-             happens: there is no cap.
+             happens, at least up to the 3 in the logs (see the guard below).
 Evidence:    every logged case where a character arrived in a dead attacker's slot before its side's next turn
              (corpus, saved logs, the Sphinx game of 2026-12-10): it attacked next, 105 times, never skipped. Twice the
              last attacker had been transformed (Polywoggle: 2026-12-09-b fights 3 and 25) and the turn moved on.
@@ -123,8 +129,9 @@ Evidence:    every logged case where a character arrived in a dead attacker's sl
              Croc, then Three Big Pigs, then a Big Pig, from slot 6). That fight is what disproved the simulator's
              old cap: it gave the turn away after five calls in a row that didn't advance the slot, counting dead
              attackers' empty slots, so it skipped the Three Big Pigs and the Queen of Hearts in slot 7 attacked.
-             The game's own guard against a slot that refills forever, if it has one, is unknown (no log); the
-             simulator relies on its fight's turn limit.
+             The game's own guard against a slot that refills forever: "if the same slot attacks 5 times in a row,
+             the order moves to the next slot anyway" (Hatball Fork's rules, Combat; hypothesis, no log). It fits the
+             logs, where the longest run is 3. The simulator has no such guard and relies on its fight's turn limit.
 Confidence:  confirmed
 Validator:   none (the replay corpus covers it)
 Simulator:   matches (`Player.get_attack_slot`; SBBBattleSim test_attack_order.py)
