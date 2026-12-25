@@ -796,17 +796,22 @@ Simulator:   matches. `count_starting_board` (treasures, heroes), `Player.add_au
   text; no golden one's summon in the logs yet). Romeo's Juliet and Siren's copies keep the golden flag of the
   character they bring back. Confirmed for the Bears (log flags), card data for the rest. Simulator:
   SBB_CHARACTER_PAPABEAR_GOLDEN / MAMABEAR_GOLDEN; tests/interactions/test_golden_summons.py.
-- **What a bonus is** (`OnBuff.bonuses`), for Dubly ("Double bonuses to my Attack and Health", Triply: triple), Burn
-  Beard ("Bonuses to my Attack also add to my Health", golden: double) and Echowood. A gain is a bonus, whatever its
+- **What Dubly multiplies** ("Double bonuses to my Attack and Health", Triply: triple): every amount given to its
+  stats, a debuff's too, despite "bonuses" in the text. A regular enemy Robin Wood's -7 Attack took a Dubly 52/72 to
+  38/72, the only change in that update (Player.log 2026-12-24 fight 35). The record files (data-sources.md section 2)
+  have seven more, back to 2026-11-22, all multiplied: Dubly 36/20 -> 22/20 and 12/12 -> 0/12, Triply -21 five times
+  (28/19 -> 7/19). No log has a golden Robin Wood on one. This disproves Hatball's ruling ("Dubly
+  doesn't double debuffs, such as the -7 Attack from an enemy Robin Wood"), which the simulator had followed without a
+  log. A stat reduced *to* 1 is 1 (`sets`): a Dubly 62/62 attacking a Rotten Appletree was 62/1, not killed (Player.log
+  2026-12-09 fight 28; the game deals that as damage, `ActionDealDamage 61`); hypothesis for Poison Apple and Fog.
+  Hypothesis: Shrivel gives a Dubly -24 Attack, and its -12 Health, which the game shows as damage, stays 12.
+- **What a bonus is** (`OnBuff.bonuses`), for Burn
+  Beard ("Bonuses to my Attack also add to my Health", golden: double), Echowood and Dubly's multiplied share. A gain is a bonus, whatever its
   duration (Support, aura, "this brawl", permanent: Angry's this-brawl +2/+2 made a Triply +6/+6). A bonus ending
   (`takes_back`) takes back what it gave, the multiplied share too: a Triply lost 48 = 3 x 16 when Pigomorph took
   the Fanny supporting it (Player.log 2026-12-09 fight 32); a Burn Beard went 32/50 -> 28/46 when the Sporko (+4
   Attack Support) behind it died, and a damaged one 110/111 (max 126) -> 106/111 (two shared games' logs, rounds 13
-  and 14). A debuff is not a bonus, nor its end: Shrivel took a Burn Beard 27/63 -> 15/51; a Dubly 62/62 attacking a
-  Rotten Appletree was 62/1, not killed (Player.log 2026-12-09 fight 28; the game deals Appletree's reduction as
-  damage, `ActionDealDamage 61`). Confirmed for Supports, auras, Burn Beard and Appletree; a stat debuff on Dubly
-  (Robin Wood, Shrivel, Poison Apple) rests on Hatball's ruling ("Dubly doesn't double debuffs, such as the -7
-  Attack from an enemy Robin Wood"): no log has one. Echowood copies only bonuses gained and never gives them back.
+  and 14). A debuff is not a bonus, nor its end: Shrivel took a Burn Beard 27/63 -> 15/51. Echowood copies only bonuses gained and never gives them back.
 - **Mimic and Celestial Tiger.** A Mimic doubles every other treasure; Celestial Tiger (`SBB_HERO_THECOLLECTOR`)
   doubles its player's level 2 and 3 treasures ("Double the abilities of your level 2 and 3 treasures"; no treasure is
   level 1), everything each does: Monster Manual's +2 is +4 (2026-12-10 fight 7). Not on a ghost (TO-037). A
@@ -947,6 +952,8 @@ Simulator:   matches
   shows the Health as damage taken, `0/19(-12)`, with no `ActionDealDamage` line. So max Health stays (a heal gives it
   back, a copy doesn't take it, Tweedle Dee's Last Breath reads the max). Confirmed by the copy case above (game.log
   2026-12-14 fight 11). Hypothesis: no damage is dealt, so nothing that answers damage sees it (no log has had one).
+  Last Breaths that give the character's own stats give the Health without the -12, and the Attack with it: a golden
+  Good Boy 17/23, Shrivelled to 5/11(-12), gave each Good character +10/+46 = 2 x 5 / 2 x 23 (2026-12-23, corpus).
   Code: `SBB_SPELL_ENFEEBLEMENT`.
 - The Great Pumpkin's picks: see section 4.
 - Everything else the replay can't match to the log is listed per fight as "left to chance".
