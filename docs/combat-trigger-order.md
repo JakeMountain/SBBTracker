@@ -72,7 +72,7 @@ Validator:   none (to do: a start-of-brawl Dragon's ATTACK_EXTRA follows every o
 Simulator:   matches (the `OnStartAttack` phase; test_start_of_brawl_order.py)
 
 Heartwood Elder before Robin Wood and the Helm, and both before the Round Table: every logged fight (TO-007). Every
-other order between two bands (Ashwood Elm, Poison Apple, Ring of Meteors; Storm King's snapshot first; the setup
+other order between two bands (Ashwood Elm, Poison Apple; Storm King's snapshot first; the setup
 bands) is *hypothesis*: the simulator's original authors' order.
 Hatball Fork's rules ("Order of effects") give the same order: Ambrosia; Ivory Owl, King Arthur,
 Heartwood Guardian, Lordy, Toil and Trouble and Jack's Jumping Beans; Ashwood Elm; Robin Wood and the Helm; the Round
@@ -84,6 +84,28 @@ Several Dragons: those of the player who attacks first (TO-033), then the other 
 Evidence: 8 of 8 logged fights with a Dragon on both sides (Player.log 2026-12-23 round 12: the opponent, Sad Dracula,
 had theirs go first; the simulator had the first seat's) and 45 of 45 pairs on one side. Likely. Hypothesis: with two or
 more on both sides, all of the first attacker's go before the other player's (no log). Code: `combat._fight`.
+
+### TO-049  Start-of-brawl spells: the first attacker's, then the other player's; each one's Deck of Many Things last
+Rule:        The player who attacks first (TO-033) casts all of their start-of-brawl spells before the other player
+             casts any. Each player casts the spells they hold first, then the one their Deck of Many Things makes. The
+             Deck glows (`FX_GENERIC_TREASURE_TRIGGER`) before any spell is cast, but its spell card is only created
+             when its turn comes. Jack's Jumping Beans, either player's, come before all the spells; the Ring of Meteors,
+             either player's, after them all.
+Applies to:  start of brawl
+Evidence:    27 of 27 fights where both players cast a start spell, from the record files on this machine (December
+             2026; two more looked like exceptions, but their second spell was a Monster Book's, killed by the first).
+             "The Deck after every held spell, both players'" is not the rule: a Deck whose player attacked first
+             cast before the other player's held spell in 3 fights (records 11db8af0, 5cf06c86, d8a82d85), one of them
+             with a Deck on both sides. The fight that showed the simulator wrong: Player.log 2026-12-25 round 14:
+             the first attacker's Shrivel twice, then the other player's Pigomorph and their Deck's Falling Stars, which
+             hurt the Pig. Jack's Beans first 14 of 14, Ring of Meteors last 13 of 13. A Lightning Dragon's bonus attack
+             isn't the first attacker's turn: skip it when reading who attacked first.
+             Hypothesis: a Poison Apple still comes before every other spell (TO-030): in the logged fights its player
+             always attacked first, which fits either way.
+Confidence:  likely
+Validator:   none (the replay corpus covers the fights)
+Simulator:   matches (`combat._fight` prepares the first attacker first; `Player.prepare_combat`,
+             `Treasure.register_start_spells`; tests/interactions/test_start_of_brawl_order.py)
 
 ### TO-033  Who attacks first
 Rule:        Each "you attack first" source is worth 1: hero Sad Dracula, spell Hermes' Magic Beans, treasure
