@@ -72,7 +72,7 @@ git -C <root>/wt/<name>/sbbtracker/SBBBattleSim switch -c simfix-<name> origin/m
 
 ### 4. Scouts (cheap model, all groups in parallel)
 
-Spawn one agent per group with `model: haiku`. Prompt: the brief path (`docs/simfix/scout.md`, absolute), the log
+Spawn one agent per group with `model: haiku` and `effort: medium`. Prompt: the brief path (`docs/simfix/scout.md`, absolute), the log
 path, the fight indices and what fight_replay said diverged, the main checkout, and where to write the packet
 (scratchpad `simfix/PACKET-<name>.md`). Scouts change no code.
 
