@@ -37,7 +37,7 @@ class OverlayState(QObject):
     portrait_order_applied = Signal()
     brawl_changed = Signal(bool)  # hovers on: a game is on
     turn_display_changed = Signal(bool)
-    hero_rates_changed = Signal(int, object, object, object)  # hero card, avg placement, matches, win status
+    hero_rates_changed = Signal(int, object, object)  # hero card, avg placement, matches
     hero_rates_hidden = Signal()
     game_reset = Signal()
     # the simulator's odds
@@ -60,7 +60,7 @@ class OverlayState(QObject):
         self.portrait_generation = 0  # bumped whenever the standings change: a portrait read is for one of them
         self.history = {}  # player index -> [(health, xp, round)] this game, for a window made later
         self.comps = {}  # player index -> (board, round) latest
-        self.hero_rates = {}  # hero card -> (placement, matches, win status) while shown
+        self.hero_rates = {}  # hero card -> (placement, matches) while shown
         self.in_brawl = False
         self.turn_display_visible = False
         self.sim_events = []  # what the odds panel was told since the last board, in order
@@ -143,10 +143,10 @@ class OverlayState(QObject):
     def set_hover(self, index, over: bool):
         self.hover_changed.emit(index, over)
 
-    def update_hero_rates(self, index, placement, matches, win_status=None):
+    def update_hero_rates(self, index, placement, matches):
         if settings.get(settings.enable_hero_stats):
-            self.hero_rates[index] = (placement, matches, win_status)
-            self.hero_rates_changed.emit(index, placement, matches, win_status)
+            self.hero_rates[index] = (placement, matches)
+            self.hero_rates_changed.emit(index, placement, matches)
 
     def hide_hero_rates(self):
         self.hero_rates.clear()

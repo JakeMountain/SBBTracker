@@ -82,9 +82,9 @@ class EachUpdateReachesEachWindowOnceTest(OverlayStateTestCase):
     def test_hero_rates(self):
         for window in self.windows():
             window.hero_rates[1].update_info = mock.Mock()
-        self.state.update_hero_rates(1, 3.5, 20, "1 wins")
+        self.state.update_hero_rates(1, 3.5, 20)
         for window in self.windows():
-            window.hero_rates[1].update_info.assert_called_once_with(3.5, 20, "1 wins")
+            window.hero_rates[1].update_info.assert_called_once_with(3.5, 20)
             self.assertTrue(window.hero_rates[1].isVisibleTo(window))
         self.state.hide_hero_rates()
         for window in self.windows():
@@ -94,7 +94,7 @@ class EachUpdateReachesEachWindowOnceTest(OverlayStateTestCase):
         settings.set_(settings.enable_hero_stats, False)
         for window in self.windows():
             window.hero_rates[0].update_info = mock.Mock()
-        self.state.update_hero_rates(0, 3.5, 20, None)
+        self.state.update_hero_rates(0, 3.5, 20)
         for window in self.windows():
             window.hero_rates[0].update_info.assert_not_called()
 
@@ -158,7 +158,7 @@ class NewGameTest(OverlayStateTestCase):
         self.players(place=3)
         self.state.set_round(5)
         self.state.update_comp(1, ["board"], 5)
-        self.state.update_hero_rates(0, 3.0, 10, None)
+        self.state.update_hero_rates(0, 3.0, 10)
         self.state.update_chances(60.0, 10.0, 30.0, 5.0, 7.0, 5, {"a": "b"})
         self.state.show_chances()
         self.state.new_game(False)
@@ -189,7 +189,7 @@ class WindowMadeLaterTest(OverlayStateTestCase):
         self.players(place=2)
         self.state.set_round(6)
         self.state.update_comp(4, ["board"], 6)
-        self.state.update_hero_rates(2, 4.25, 31, "2 wins")
+        self.state.update_hero_rates(2, 4.25, 31)
         self.state.update_chances(60.0, 10.0, 30.0, 5.0, 7.0, 6, {"Avg": "1.5"})
         self.state.show_chances()
         self.state.add_adv_lines({"Extra": "yes"})

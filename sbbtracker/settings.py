@@ -22,8 +22,17 @@ def load():
     return {}
 
 
-VERSION = 3
+VERSION = 4
 COMPS_SIZE_AT_100 = 0.8  # the board popup at "100%" is what 80% was before settings version 1
+
+
+class Setting:
+    def __init__(self, key, default):
+        self.key = key
+        self.default = default
+
+
+overlay_comps_scaling = Setting("overlay-comps-scaling", 70)  # (here: migrate reads it, when this module loads)
 
 
 def default_threads():
@@ -56,17 +65,16 @@ def migrate(loaded: dict) -> dict:
         # a setting stores its default, so a saved 3 is nearly always that default.
         if loaded.get("number-threads") == 3:
             loaded["number-threads"] = default_threads()
+    if loaded and loaded.get("settings-version", 0) < 4:
+        # Version 4 made the board popup 30% smaller: it covered the game's own panel for the hovered player (hero,
+        # win streak, alignment). Move the old defaults: 100, and 125, which version 1 made of the default before it.
+        if loaded.get("overlay-comps-scaling") in (100, 125):
+            loaded["overlay-comps-scaling"] = overlay_comps_scaling.default
     loaded["settings-version"] = VERSION
     return loaded
 
 
 settings_dict = migrate(load())
-
-
-class Setting:
-    def __init__(self, key, default):
-        self.key = key
-        self.default = default
 
 
 # hidden
@@ -111,7 +119,6 @@ enable_comps = Setting("enable-comps", True)
 enable_turn_display = Setting("enable-turn-display", True)
 enable_hero_stats = Setting("enable-hero-stats", True)
 disable_scaling = Setting("disable-scaling", False)
-overlay_comps_scaling = Setting("overlay-comps-scaling", 100)
 overlay_comps_position = Setting("overlay-comps-position", (0,0))
 hide_overlay_in_bg = Setting("hide-overlay-in-bg", False)
 show_tracker_button = Setting("show-tracker-button", True)
