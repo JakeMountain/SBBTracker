@@ -115,6 +115,16 @@ it were a card bug:
 A special case is sometimes right: the game has card-specific exceptions too. When it is, say in a comment what game
 behaviour it models and why the general rule doesn't cover it.
 
+## When the game changes a rule
+
+The simulator follows the game as it is now. Fights played before a change would then look like simulator mistakes, so
+the old behaviour is kept for them: name it in `sbbbattlesim/old_rules.py`, branch on `player.old_rules` where the rule
+lives, and add it to `fight_replay.OLD_RULES` (the card whose fights it can touch, and what it did in words). A fight
+that diverges is tried again under those rules and, if that matches the log, is shown as played before the change.
+
+This is only for the game changing (its developers said so, or the same setup behaves differently from some date on).
+A rule the simulator had wrong is fixed, not kept.
+
 ## Sweep for the rest of the family
 
 Once you know which mechanic was wrong, find every other card it touches *before* you decide the fix is done:

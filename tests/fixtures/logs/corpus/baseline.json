@@ -147,11 +147,9 @@
   "file": "2026-12-07.log.gz",
   "index": 24,
   "round": 13,
-  "status": "diverged",
-  "step": 17,
-  "aspect": "stats",
-  "cards": [
-   "Juliet"
+  "status": "clean",
+  "old_rules": [
+   "juliet-keeps-lent"
   ]
  },
  "2026-12-07.log.gz#25": {
@@ -914,11 +912,9 @@
   "file": "2026-12-11.log.gz",
   "index": 9,
   "round": 10,
-  "status": "diverged",
-  "step": 9,
-  "aspect": "stats",
-  "cards": [
-   "Juliet"
+  "status": "clean",
+  "old_rules": [
+   "juliet-keeps-lent"
   ]
  },
  "2026-12-11.log.gz#10": {
@@ -1039,11 +1035,9 @@
   "file": "2026-12-14.log.gz",
   "index": 11,
   "round": 12,
-  "status": "diverged",
-  "step": 4,
-  "aspect": "stats",
-  "cards": [
-   "Cupid"
+  "status": "clean",
+  "old_rules": [
+   "shrivel-is-damage"
   ]
  },
  "2026-12-14.log.gz#12": {
@@ -1404,11 +1398,9 @@
   "file": "2026-12-16.log.gz",
   "index": 25,
   "round": 12,
-  "status": "diverged",
-  "step": 16,
-  "aspect": "stats",
-  "cards": [
-   "Juliet"
+  "status": "clean",
+  "old_rules": [
+   "juliet-keeps-lent"
   ]
  },
  "2026-12-16.log.gz#26": {
@@ -1421,11 +1413,9 @@
   "file": "2026-12-16.log.gz",
   "index": 27,
   "round": 14,
-  "status": "diverged",
-  "step": 10,
-  "aspect": "stats",
-  "cards": [
-   "Juliet"
+  "status": "clean",
+  "old_rules": [
+   "juliet-keeps-lent"
   ]
  },
  "2026-12-16.log.gz#28": {
@@ -2493,14 +2483,9 @@
   "file": "2026-12-23.log.gz",
   "index": 17,
   "round": 18,
-  "status": "diverged",
-  "step": 1,
-  "aspect": "stats",
-  "cards": [
-   "Good Boy",
-   "Soltak Ancient",
-   "The Green Knight",
-   "Hercules"
+  "status": "clean",
+  "old_rules": [
+   "shrivel-is-damage"
   ]
  },
  "2026-12-23.log.gz#18": {
@@ -3293,11 +3278,9 @@
   "file": "shared-golden-pea.log.gz",
   "index": 7,
   "round": 8,
-  "status": "diverged",
-  "step": 8,
-  "aspect": "stats",
-  "cards": [
-   "Juliet"
+  "status": "clean",
+  "old_rules": [
+   "juliet-keeps-lent"
   ]
  },
  "shared-golden-pea.log.gz#8": {

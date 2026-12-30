@@ -24,6 +24,8 @@ def entry(replay) -> dict:
     out = {"file": replay.log, "index": replay.index, "round": replay.round, "status": replay.status}
     if replay.status == "skipped":
         out["reason"] = replay.reason
+    if replay.old_rules:
+        out["old_rules"] = replay.old_rules
     d = replay.divergence
     if d:
         out.update(step=d.step, aspect=d.aspect, cards=[fr.card_name(c) for c in d.cards[:4]])
@@ -46,6 +48,8 @@ def replay_logs(logs, tries: int = 5) -> dict:
 
 def describe(e: dict) -> str:
     where = f"step {e['step']} {e['aspect']}: {', '.join(e.get('cards', []))}" if "step" in e else e.get("reason", "")
+    if e.get("old_rules"):
+        where = f"with old rules: {', '.join(e['old_rules'])}"
     return f"{e['file']} fight {e['index']} (round {e['round']}): {e['status']} {where}".rstrip()
 
 
@@ -70,8 +74,7 @@ def compare(baseline: dict, current: dict) -> tuple:
             regressions.append((k, was, now))
         elif rank(now) > rank(was):
             improvements.append((k, was, now))
-        elif (was["status"], was.get("step"), was.get("aspect"), was.get("reason")) != \
-                (now["status"], now.get("step"), now.get("aspect"), now.get("reason")):
+        elif any(was.get(f) != now.get(f) for f in ("status", "step", "aspect", "reason", "old_rules")):
             changes.append((k, was, now))
     return regressions, improvements, changes
 
@@ -80,4 +83,6 @@ def summary(current: dict) -> str:
     counts = {}
     for e in current.values():
         counts[e["status"]] = counts.get(e["status"], 0) + 1
-    return f"{len(current)} fights: " + ", ".join(f"{n} {status}" for status, n in sorted(counts.items()))
+    old = sum(1 for e in current.values() if e.get("old_rules"))
+    return f"{len(current)} fights: " + ", ".join(f"{n} {status}" for status, n in sorted(counts.items())) \
+        + (f" ({old} of the clean ones under rules the game has since changed)" if old else "")

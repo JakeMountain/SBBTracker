@@ -452,7 +452,7 @@ Evidence:    43 of her returns in this machine's record files (data-sources.md s
 Confidence:  likely (two returns with something lent since the change)
 Validator:   none
 Simulator:   matches the game as it is now (`Character.own_copy`, which Southern Siren's copies use too; test_romeo.py).
-             Five older corpus fights diverge at her return for this reason, and are so in the baseline: 2026-12-07 #24,
+             Five older corpus fights replay under the old rule (`old_rules.JULIET_KEEPS_LENT`): 2026-12-07 #24,
              2026-12-11 #9, 2026-12-16 #25 and #27, shared-golden-pea #7. Tweedle Dee's Dum still had the Dee's lent
              stats on 2026-12-21; no log since shows one that was lent any.
 
@@ -981,8 +981,8 @@ Simulator:   matches
   5/11, gives +10/+22. Source: the game's developers, 2026-12-30 (their example), who called the old behaviour a bug
   and fixed it; no log has a Shrivel since. Before the fix the -12 was taken off current Health only and counted as
   damage (`0/19(-12)`, no `ActionDealDamage`), so max Health stayed. Two corpus fights depend on the old behaviour and
-  diverge now: 2026-12-14 fight 11 (a Southern Siren's copy of a Shrivelled golden Cupid kept her Health) and
-  2026-12-23 fight 17 (that Good Boy gave +10/+46). A character that arrives again with no Health left (a Siren's copy,
+  replay under it (`old_rules.SHRIVEL_IS_DAMAGE`): 2026-12-14 fight 11 (a Southern Siren's copy of a Shrivelled
+  golden Cupid kept her Health) and 2026-12-23 fight 17 (that Good Boy gave +10/+46). A character that arrives again with no Health left (a Siren's copy,
   a Phoenix Feather return) has 1: hypothesis, no log. Code: `SBB_SPELL_ENFEEBLEMENT`,
   `Character.stand_with_one_health`.
 - The Great Pumpkin's picks: see section 4.

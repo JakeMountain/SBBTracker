@@ -32,6 +32,7 @@ divergence is reported only if no try got past it. No Qt here, so it can be test
 import copy
 import dataclasses
 import difflib
+import itertools
 import random
 import re
 import sys
@@ -730,6 +731,8 @@ class Replay:
     everywhere: dict = field(default_factory=dict)
     everywhere_shown: dict = field(default_factory=dict)
     everywhere_after: dict = field(default_factory=dict)
+    # The rules since changed that this replay used (OLD_RULES): the fight was played before the game changed
+    old_rules: list = field(default_factory=list)
     # What each Captain Croc of the boards held at the fight's end, when the replay came out clean: {player id: {slot:
     # [(attack, health) that lasts, of each card in the order they come out]}}. More than it was given where a character
     # came out and gained something permanently (Vain-Pire's Slay).
@@ -953,8 +956,38 @@ def replay_fight(fight: LoggedFight, data: dict = None, tries: int = 5) -> Repla
     return replay_with_steps(fight, data, tries)[0]
 
 
+# Rules the game has since changed (the simulator's old_rules): the card whose fights they can touch, and in words
+OLD_RULES = {
+    'shrivel-is-damage': ('Shrivel', "Shrivel's Health loss counted as damage"),
+    'juliet-keeps-lent': ('Juliet', "Romeo's Juliet kept what she had been lent"),
+}
+
+
+def old_rules_words(rules: list) -> str:
+    return '; '.join(OLD_RULES[rule][1] for rule in rules if rule in OLD_RULES)
+
+
 def replay_with_steps(fight: LoggedFight, data: dict = None, tries: int = 5):
-    """(replay_fight's Replay, the simulator's Steps of the replay it reports: [] if the fight was skipped)."""
+    """(replay_fight's Replay, the simulator's Steps of the replay it reports: [] if the fight was skipped).
+
+    A fight that doesn't come out clean is tried again under the rules the game has since changed, for the cards it
+    shows: if that matches the log, the fight was played before the change and that replay is the one reported
+    (Replay.old_rules says so). A difference the old rules don't fully explain is reported under the current ones."""
+    replay, sim_steps = _replay(fight, data, tries)
+    if replay.status != 'diverged':
+        return replay, sim_steps
+    lines = fight.lines[fight.brawl_line:fight.end_line]
+    shown = [rule for rule, (card, _) in OLD_RULES.items() if any(f'{card}<' in line for line in lines)]
+    for count in range(1, len(shown) + 1):
+        for rules in itertools.combinations(shown, count):
+            old, old_steps = _replay(fight, data, tries, rules)
+            if old.status == 'clean':
+                old.old_rules = list(rules)
+                return old, old_steps
+    return replay, sim_steps
+
+
+def _replay(fight: LoggedFight, data: dict, tries: int, rules: tuple = ()):
     from sbbbattlesim.combat import fight as sim_fight
     from sbbbattlesim.player import Player
     replay = Replay(fight.log, fight.index, fight.round, 'skipped', reason=skip_reason(fight),
@@ -962,6 +995,8 @@ def replay_with_steps(fight: LoggedFight, data: dict = None, tries: int = 5):
     if replay.reason:
         return replay, []
     data = with_what_the_fight_showed(fight, data if data is not None else fight.data)
+    if rules:
+        data = {player: dict(board, old_rules=list(rules)) for player, board in data.items()}
     revealed = {}  # what the fight showed of the players' "everywhere" bonuses, beyond `data`
     for attempt in range(4):  # (again with what the fight showed of the players' "everywhere" bonuses: below)
         best = None

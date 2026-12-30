@@ -13,7 +13,7 @@ from typing import Optional
 
 from sbbtracker import version
 from sbbtracker.anonymize import Anonymizer
-from sbbtracker.fight_replay import (CharView, DetailedReplay, LoggedFight, card_name, describe_divergence,
+from sbbtracker.fight_replay import (CharView, DetailedReplay, LoggedFight, card_name, describe_divergence, old_rules_words,
                                      read_fights_text)
 from sbbtracker.parsers import log_parser
 
@@ -49,6 +49,8 @@ def report_text(detail: DetailedReplay, step: int, note: str = '') -> str:
               'diverged': f'the simulator first differs at step {replay.divergence.step} '
                           f'({replay.divergence.aspect})' if replay.divergence else 'diverged',
               'skipped': f'not replayed ({replay.reason})'}[replay.status]
+    if replay.old_rules:
+        status += f', under rules the game has since changed: {old_rules_words(replay.old_rules)}'
     out = [f'SBBTracker fight report (tracker {version.__version__}, simulator {simulator_version()})',
            f'Fight: round {fight.round}, result in the log: {result}, damage {fight.damage}',
            f'Replay: {status}', '',

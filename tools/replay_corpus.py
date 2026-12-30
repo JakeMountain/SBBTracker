@@ -45,7 +45,7 @@ def main():
                     print(f"  was:  {rc.describe(was) if was else '(not in the baseline)'}")
         if not (regressions or improvements or changes):
             print("same as the baseline")
-        for fight in (e for e in current.values() if e["status"] != "clean"):
+        for fight in (e for e in current.values() if e["status"] != "clean" or e.get("old_rules")):
             print(f"  {rc.describe(fight)}")
     extra = [p for p in a.logs if p.resolve() not in {c.resolve() for c in corpus}]
     if extra:
