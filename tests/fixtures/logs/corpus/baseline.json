@@ -1039,7 +1039,12 @@
   "file": "2026-12-14.log.gz",
   "index": 11,
   "round": 12,
-  "status": "clean"
+  "status": "diverged",
+  "step": 4,
+  "aspect": "stats",
+  "cards": [
+   "Cupid"
+  ]
  },
  "2026-12-14.log.gz#12": {
   "file": "2026-12-14.log.gz",
@@ -2488,7 +2493,15 @@
   "file": "2026-12-23.log.gz",
   "index": 17,
   "round": 18,
-  "status": "clean"
+  "status": "diverged",
+  "step": 1,
+  "aspect": "stats",
+  "cards": [
+   "Good Boy",
+   "Soltak Ancient",
+   "The Green Knight",
+   "Hercules"
+  ]
  },
  "2026-12-23.log.gz#18": {
   "file": "2026-12-23.log.gz",

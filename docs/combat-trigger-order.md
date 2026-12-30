@@ -793,8 +793,7 @@ Simulator:   matches. `count_starting_board` (treasures, heroes), `Player.add_au
   new side's auras. An opponent's Sheep, 8/8 under Crown of Atlas, was copied as 7/7; an aura that changes no tribe
   (Trophy Hunter's) takes none away. A hero's aura is lent the same way: a golden Cupid logged 7/31 under Big Bad
   Wolf's +5/+5 and its side's Sword of Fire and Ice (+6 Health) was copied with 20 Health (game.log 2026-12-14 fight
-  11). Damage is not copied, and Shrivel's -12 Health is damage-like (below), so that Cupid, Shrivelled to 0/19, kept
-  the -12 Attack and not the Health. Own stats below zero stay below zero, shown as 0 Attack and 1 Health, and the
+  11). Damage is not copied (Shrivel's loss is not damage, and is: section 6). Own stats below zero stay below zero, shown as 0 Attack and 1 Health, and the
   new side's bonuses add to them: the Cupid, own Attack -10, was still 0 Attack after +9; a golden Medusa, own Health
   1 - 3 = -2, came out 19/1 and then 19/4 under +6 Health (shared game, round 16). Confirmed, two cases (each fight
   replays clean with it, and diverged without). Hypothesis: a copy still below 1 Health after its new side's bonuses
@@ -833,7 +832,7 @@ Simulator:   matches. `count_starting_board` (treasures, heroes), `Player.add_au
   doesn't double debuffs, such as the -7 Attack from an enemy Robin Wood"), which the simulator had followed without a
   log. A stat reduced *to* 1 is 1 (`sets`): a Dubly 62/62 attacking a Rotten Appletree was 62/1, not killed (Player.log
   2026-12-09 fight 28; the game deals that as damage, `ActionDealDamage 61`); hypothesis for Poison Apple and Fog.
-  Hypothesis: Shrivel gives a Dubly -24 Attack, and its -12 Health, which the game shows as damage, stays 12.
+  Hypothesis: Shrivel gives a Dubly -24/-24 (golden Triply -36/-36).
 - **What a bonus is** (`OnBuff.bonuses`), for Burn
   Beard ("Bonuses to my Attack also add to my Health", golden: double), Echowood and Dubly's multiplied share. A gain is a bonus, whatever its
   duration (Support, aura, "this brawl", permanent: Angry's this-brawl +2/+2 made a Triply +6/+6). A bonus ending
@@ -977,13 +976,15 @@ Simulator:   matches
   Southern Siren copy below shows the same "stats below 1" display: a copy of a golden Medusa that an Appletree had
   left 25/1, with +3 Health lent by her side's Easter Egg, came out 19/1 and then 19/4 under its new side's Sword of
   Fire and Ice (+6 Health): its own Health was 1 - 3 = -2, shown as 1 until the Sword's +6 (shared game, round 16).
-- Shrivel ("-12/-12 this brawl"): -12 Attack, and -12 taken off *current* Health. Every Shrivel in the logs (40-odd)
-  shows the Health as damage taken, `0/19(-12)`, with no `ActionDealDamage` line. So max Health stays (a heal gives it
-  back, a copy doesn't take it, Tweedle Dee's Last Breath reads the max). Confirmed by the copy case above (game.log
-  2026-12-14 fight 11). Hypothesis: no damage is dealt, so nothing that answers damage sees it (no log has had one).
-  Last Breaths that give the character's own stats give the Health without the -12, and the Attack with it: a golden
-  Good Boy 17/23, Shrivelled to 5/11(-12), gave each Good character +10/+46 = 2 x 5 / 2 x 23 (2026-12-23, corpus).
-  Code: `SBB_SPELL_ENFEEBLEMENT`.
+- Shrivel ("-12/-12 this brawl"): a debuff to Attack and max Health. A heal doesn't give the Health back, a copy takes
+  the loss along, and a Last Breath that reads "my Health" reads the lowered one: a golden Good Boy 17/23, Shrivelled to
+  5/11, gives +10/+22. Source: the game's developers, 2026-12-30 (their example), who called the old behaviour a bug
+  and fixed it; no log has a Shrivel since. Before the fix the -12 was taken off current Health only and counted as
+  damage (`0/19(-12)`, no `ActionDealDamage`), so max Health stayed. Two corpus fights depend on the old behaviour and
+  diverge now: 2026-12-14 fight 11 (a Southern Siren's copy of a Shrivelled golden Cupid kept her Health) and
+  2026-12-23 fight 17 (that Good Boy gave +10/+46). A character that arrives again with no Health left (a Siren's copy,
+  a Phoenix Feather return) has 1: hypothesis, no log. Code: `SBB_SPELL_ENFEEBLEMENT`,
+  `Character.stand_with_one_health`.
 - The Great Pumpkin's picks: see section 4.
 - Everything else the replay can't match to the log is listed per fight as "left to chance".
 
