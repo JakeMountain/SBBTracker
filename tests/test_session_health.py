@@ -126,6 +126,22 @@ class HiddenGraphsTest(unittest.TestCase):
         heroes.update_heroes(["SBB_HERO_GWEN"], player_stats, overlay)
         self.assertEqual(len(draws), 5)  # visible: drawn right away
 
+    def test_hero_pick_wins_count_the_same_games_as_the_other_numbers(self):
+        heroes = mw.HeroSelection(None)
+        self.addCleanup(heroes.close)
+        games = random_matches(40)
+        games["StartingHero"] = games["EndingHero"] = "Merlin"
+        games["Mode"] = "Ranked"
+        games["Timestamp"] = ["2022-05-01"] * 30 + ["2026-12-01"] * 10
+        games["Placement"] = [1] * 20 + [5] * 10 + [1] * 3 + [5] * 7
+        player_stats = make_stats(games)
+        widget = heroes.heroes[0]
+        for chosen, matches, wins in ((mw.all_matches, 40, 23), (mw.since_revival, 10, 3)):
+            with mock.patch.dict(settings.settings_dict, {settings.filter_.key: chosen}):
+                heroes.update_heroes(["Merlin"], player_stats, mock.MagicMock())  # (the log names heroes)
+            self.assertEqual(widget.num_matches.text(), f"# Matches: {matches}")
+            self.assertEqual(widget.num_wins.text(), f"Wins: {wins}")
+
     def test_live_graphs_draw_more_players_than_the_palette_has_colors(self):
         states = live_states(players=11)
         for draw in (graphs.live_health_graph, graphs.xp_graph):

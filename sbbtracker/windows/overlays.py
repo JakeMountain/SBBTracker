@@ -212,8 +212,8 @@ class OverlayWindow(QMainWindow):
                 self.record_player(index, health, xp, round_num)
         for index, (board, round_num) in state.comps.items():
             self.update_comp(index, board, round_num)
-        for index, (placement, matches, win_status) in state.hero_rates.items():
-            self.update_hero_rates(index, placement, matches, win_status)
+        for index, (placement, matches) in state.hero_rates.items():
+            self.update_hero_rates(index, placement, matches)
         self.turn_display.setVisible(state.turn_display_visible)
         self.set_brawl(state.in_brawl)
         events = {"chances": self.update_chances, "error": self.show_sim_error, "shown": self.show_chances,
@@ -526,8 +526,8 @@ class OverlayWindow(QMainWindow):
         else:
             self.setWindowFlags(Qt.SubWindow)
 
-    def update_hero_rates(self, index, placement, matches, win_status=None):
-        self.hero_rates[index].update_info(placement, matches, win_status)
+    def update_hero_rates(self, index, placement, matches):
+        self.hero_rates[index].update_info(placement, matches)
         self.hero_rates[index].setVisible(True)
 
     def hide_hero_rates(self):
@@ -1261,25 +1261,19 @@ class WinrateWidget(QFrame):
         layout = QVBoxLayout(self)
         self.placement_label = QLabel("Avg Placement: 0.0")
         self.matches_label = QLabel("Matches: 0")
-        self.win_status_label = QLabel("NOWIN")
-        
+
         self.placement_label.setObjectName("WinLabel")
         self.matches_label.setObjectName("WinLabel")
-        self.win_status_label.setObjectName("WinLabel")
-        
+
         layout.addWidget(self.placement_label, alignment=Qt.AlignHCenter)
         layout.addWidget(self.matches_label, alignment=Qt.AlignHCenter)
-        layout.addWidget(self.win_status_label, alignment=Qt.AlignHCenter)
-        # the All Heroes Challenge count ("N attempts") reads as noise on the overlay; it stays in the app's Hero Selection tab
-        self.win_status_label.setVisible(False)
 
     def resizeEvent(self, event):
         w = event.size().width()
-        for  label in [self.matches_label, self.placement_label, self.win_status_label]:
+        for  label in [self.matches_label, self.placement_label]:
             # pixels (the box is a share of the game's height): points also grew with Windows' display scaling
             label.setStyleSheet(f"QLabel#WinLabel{{font-size:{max(1, round(16 * w / 300))}px }}")
 
-    def update_info(self, placement, matches, win_status = None):
+    def update_info(self, placement, matches):
         self.placement_label.setText(tr("Avg Place")+ f": {placement}")
         self.matches_label.setText(tr("# Matches")+ f": {matches}")
-        self.win_status_label.setText(tr(f"{win_status}"))

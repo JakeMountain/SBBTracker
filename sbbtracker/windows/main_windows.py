@@ -1544,25 +1544,16 @@ class HeroSelection(QWidget):
             layout.addWidget(widget)
 
     def update_heroes(self, hero_ids, player_stats: stats.PlayerStats, overlay_state):
-        hero_names = []
-        win_list, to_win_list = player_stats.generate_around_the_world_stats()  # once, not once per hero
         for i in range(0, min(4, len(hero_ids))):
             hero_id = hero_ids[i]
             hero_name = asset_utils.get_card_name(hero_id)
-            hero_names.append(hero_name)
             placement, matches, histogram = player_stats.get_stats_for_hero(
                 *get_date_range(settings.get(settings.filter_)), hero_name, get_mode_filter())
-            win_status = None
-            for record in win_list:
-                if record[0] == hero_name:
-                    win_status = f"{record[2]} wins"
-            if win_status == None:
-                for record in to_win_list:
-                    if record[0] == hero_name:
-                        win_status = f"{record[1]} attempts"
+            # first places among the same games as the other numbers (the All Hero Challenge tab has its own dates)
+            wins = int(histogram[0][0])
 
-            self.heroes[i].update_hero(placement, matches, histogram, hero_id, win_status)
-            overlay_state.update_hero_rates(i, placement, matches, win_status)
+            self.heroes[i].update_hero(placement, matches, wins, histogram, hero_id)
+            overlay_state.update_hero_rates(i, placement, matches)
 
     def draw_when_shown(self):
         for widget in self.heroes:
@@ -1578,8 +1569,8 @@ class HeroStatsWidget(QWidget):
         self.placement.setFont(font)
         self.num_matches = QLabel("Matches: " + "0")
         self.num_matches.setFont(font)
-        self.atw_status = QLabel("AHC Status: " + "Winless")
-        self.atw_status.setFont(font)
+        self.num_wins = QLabel(tr("Wins") + ": 0")
+        self.num_wins.setFont(font)
         self.hero_label = QLabel()
         self.hero_label.setFont(font)
         self.hero_name_label = QLabel()
@@ -1592,19 +1583,18 @@ class HeroStatsWidget(QWidget):
         layout.addWidget(self.hero_label, alignment=Qt.AlignCenter)
         layout.addWidget(self.placement, alignment=Qt.AlignHCenter | Qt.AlignTop)
         layout.addWidget(self.num_matches, alignment=Qt.AlignCenter | Qt.AlignTop)
-        layout.addWidget(self.atw_status, alignment=Qt.AlignCenter | Qt.AlignTop)
+        layout.addWidget(self.num_wins, alignment=Qt.AlignCenter | Qt.AlignTop)
         layout.addWidget(self.histogram, alignment=Qt.AlignCenter | Qt.AlignTop)
         layout.addStretch()
 
-    def update_hero(self, placement, matches, histogram, hero_id, win_status = None):
+    def update_hero(self, placement, matches, wins, histogram, hero_id):
         hero_name = asset_utils.get_card_name(hero_id)
         pixmap = QPixmap(asset_utils.get_card_path(hero_id))
         self.hero_label.setPixmap(pixmap)
         self.hero_name_label.setText(hero_name)
         self.placement.setText(tr("Avg Place") + ": " + str(placement))
         self.num_matches.setText(tr("# Matches") + ": " + str(matches))
-        if win_status != None:
-            self.atw_status.setText(win_status)
+        self.num_wins.setText(tr("Wins") + ": " + str(wins))
         self.histogram.draw_hist(histogram)
 
 

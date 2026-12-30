@@ -218,7 +218,7 @@ class PortraitHoverTest(unittest.TestCase):
 class SettingsMigrationTest(unittest.TestCase):
     def test_old_board_popup_settings_keep_their_size_and_get_the_new_transparency(self):
         migrated = settings.migrate({"overlay-comps-scaling": 80, "boardcomp-transparency": 0})
-        self.assertEqual(migrated["overlay-comps-scaling"], 100)  # 100% is now what 80% was
+        self.assertEqual(migrated["overlay-comps-scaling"], 70)  # 100% is now what 80% was, and then the default
         self.assertEqual(migrated["boardcomp-transparency"], 30)
         self.assertEqual(migrated["settings-version"], settings.VERSION)
 
@@ -239,6 +239,14 @@ class SettingsMigrationTest(unittest.TestCase):
         self.assertEqual(settings.migrate({"settings-version": 1, "boardcomp-transparency": 50})["boardcomp-transparency"], 30)
         self.assertEqual(settings.migrate({"settings-version": 1, "boardcomp-transparency": 70})["boardcomp-transparency"], 70)
         self.assertEqual(settings.migrate({"settings-version": 2, "boardcomp-transparency": 50})["boardcomp-transparency"], 50)
+
+    def test_the_old_board_popup_defaults_move_to_the_smaller_one_and_choices_stay(self):
+        for saved, expected in ((100, 70), (125, 70), (69, 69), (90, 90), (150, 150)):
+            migrated = settings.migrate({"settings-version": 3, "overlay-comps-scaling": saved})
+            self.assertEqual(migrated["overlay-comps-scaling"], expected, saved)
+        # chosen since: not moved again
+        self.assertEqual(settings.migrate({"settings-version": 4, "overlay-comps-scaling": 100})
+                         ["overlay-comps-scaling"], 100)
 
 
 if __name__ == "__main__":
