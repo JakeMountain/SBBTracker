@@ -39,6 +39,11 @@ STATUS_MARKS = {'clean': ("●", "#9e9e9e"), 'diverged': ("◆", "#ff5252"), 'sk
 
 # --- what the panels show, as plain functions of the replay (so tests don't need the window) -------------------------
 
+def old_rules_note(rules: list) -> str:
+    return tr("Played before a game change: {0}. The simulator matches the game under the rules of that time; "
+              "odds for new fights use the current ones.").format(fr.old_rules_words(rules))
+
+
 def _plain(text: str) -> str:
     return re.sub(r'[^a-z0-9]', '', text.lower())
 
@@ -1105,6 +1110,8 @@ class FightReplayWindow(QMainWindow):
             tip = {'clean': tr("The simulator matched the game."), 'skipped': tr("Not compared: {0}").format(replay.reason),
                    'diverged': (tr("The simulator parted ways at step {0}: {1}").format(
                        replay.divergence.step, fr.divergence_parts(detail)['words']) if replay.divergence else '')}[replay.status]
+            if replay.old_rules:
+                tip = old_rules_note(replay.old_rules)
             row.set_status(replay.status, tip)
         if index == self.model.fight_index:
             self.update_page()
@@ -1170,6 +1177,9 @@ class FightReplayWindow(QMainWindow):
         show = parts is not None and side_by_side and divergence is not None and step >= divergence
         self.banner.setVisible(show)
         self.note_label.setVisible(False)
+        if detail.replay.old_rules:
+            self.note_label.setText(old_rules_note(detail.replay.old_rules))
+            self.note_label.setVisible(True)
         if parts is None or not side_by_side:
             return
         if show:

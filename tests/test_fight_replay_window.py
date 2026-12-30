@@ -66,9 +66,9 @@ class ModelTest(unittest.TestCase):
         model = loaded_model()
         self.assertEqual((model.state, len(model.fights)), (READY, 25))
         statuses = [model.status(i) for i in range(25)]
-        # (24: Romeo's Juliet, as she was before the game changed: TO-045)
-        self.assertEqual([i for i, status in enumerate(statuses) if status == 'diverged'], [DIVERGING, 24])
-        self.assertEqual(statuses.count('clean'), 23)
+        # (24 is Romeo's Juliet from before the game changed, TO-045: clean under that rule)
+        self.assertEqual([i for i, status in enumerate(statuses) if status == 'diverged'], [DIVERGING])
+        self.assertEqual(statuses.count('clean'), 24)
 
     def test_stepping_stays_in_range(self):
         model = loaded_model(first=DIVERGING)

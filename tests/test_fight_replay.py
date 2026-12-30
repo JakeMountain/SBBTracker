@@ -271,9 +271,10 @@ class WithoutThePlantedBugTest(unittest.TestCase):
     def test_the_fixture_replays_cleanly(self):
         """Every fight of the fixture log, fight 21's Shoulder Faeries included, since the simulator plays deaths in
         the game's order (SBBBattleSim's action.die_together) and Shoulder Faeries and Three of Swords as written.
-        All but fight 24: the game has changed since what Romeo's Juliet comes back with (TO-045)."""
+        Fight 24 is from before the game changed what Romeo's Juliet comes back with (TO-045): under that rule."""
         replays = [fr.replay_fight(fight) for fight in fr.read_fights(FIXTURE)]
-        self.assertEqual([r.index for r in replays if r.status != 'clean'], [24])
+        self.assertEqual([r.index for r in replays if r.status != 'clean'], [])
+        self.assertEqual([r.index for r in replays if r.old_rules], [24])
 
 
 class LogReaderTest(unittest.TestCase):

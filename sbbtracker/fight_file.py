@@ -82,13 +82,16 @@ def _differences_from_list(data) -> dict:
 
 
 def detail_to_dict(detail: fr.DetailedReplay) -> dict:
+    replay = asdict(detail.replay)
+    if not replay['old_rules']:
+        del replay['old_rules']  # (a tracker from before them reads the file)
     return {'players': {p: asdict(v) for p, v in detail.players.items()},
             'steps': [{'index': s.index, 'log': _side_to_dict(s.log), 'sim': _side_to_dict(s.sim),
                        'differences': _differences_to_list(s.differences),
                        'beats': [{'kind': b.kind, 'log': _side_to_dict(b.log), 'sim': _side_to_dict(b.sim),
                                   'differences': _differences_to_list(b.differences)} for b in s.beats]}
                       for s in detail.steps],
-            'log_steps': detail.log_steps, 'sim_steps': detail.sim_steps, 'replay': asdict(detail.replay)}
+            'log_steps': detail.log_steps, 'sim_steps': detail.sim_steps, 'replay': replay}
 
 
 def detail_from_dict(data: dict, fight: fr.LoggedFight) -> fr.DetailedReplay:
