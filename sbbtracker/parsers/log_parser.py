@@ -106,6 +106,7 @@ JOB_CARDUPDATE = "CardUpdate"
 JOB_HERODISCOVER = "HeroDiscover"
 JOB_HINDSIGHT = "Hindsight"  # (fight boards with what the fight revealed, {'hand'/'hand_unused'/'croc': counts})
 JOB_CROCS = "Crocs"  # in the shop: what each of your Captain Crocs holds, by where it is (Crocs.shop_view)
+JOB_UNREADABLE = "UnreadableLines"  # how many lines of this game couldn't be read, once there are UNREADABLE_LIMIT
 JOB_FIGHTRESULT = "FightResult"  # an ActionBrawlComplete: who won the fight just shown (every fight has one)
 
 
@@ -127,6 +128,13 @@ def log_error_limited(kind, message):
         logger.exception(message)
         if count == MAX_LOGGED_ERRORS:
             logger.error(f'Not logging any more errors like this one ({kind})')
+
+
+# This many lines of one game that can't be read mean the game has changed its log, and the user is told. (There
+# were none in the 59 games of the logs checked in Dec 2026.)
+UNREADABLE_LIMIT = 5
+# The game's build that the logs in tests/fixtures come from: named in that message when the game's is another.
+TESTED_BUILD = "0.74.16|Atlantis"
 
 
 def log_skipped_line(line):
@@ -382,7 +390,18 @@ def process_line(line, ifs):
     return dt
 
 
-def parse(ifs):
+def lacks_its_data(info: dict) -> bool:
+    """Whether a line was recognized but what the tracker needs from it wasn't found. Such a line raises nothing: the
+    event is only passed on without its data."""
+    event = info['event']
+    if event == EVENT_BRAWLCOMPLETE:
+        return 'draw' not in info
+    if event in (EVENT_MOVECARD, EVENT_REMOVECARD, EVENT_DEATH):
+        return not info.get('card_uid')
+    return False
+
+
+def parse(ifs, on_unreadable=None):
     """
     Parse the log file into workable dictionaries. A nice function to
     separate the business logic from the parsing logic
@@ -391,6 +410,8 @@ def parse(ifs):
     ----------
     ifs : Input file stream
         The tail of the logfile being read in
+    on_unreadable : callable, optional
+        Called for each line of a known kind that couldn't be read
 
     Yields
     ------
@@ -409,11 +430,14 @@ def parse(ifs):
             try:
                 info = process_line_wrapper(line, ifs)
                 action = Action(info) if info else None
+                unreadable = bool(info) and lacks_its_data(info)
             except Exception:
                 # Skip a line we can't read rather than let the exception end the parser thread (and with it,
                 # tracking) for the rest of the session.
                 log_skipped_line(line)
-                continue
+                action, unreadable = None, True
+            if unreadable and on_unreadable is not None:
+                on_unreadable()
             if action is not None:
                 yield action
 
@@ -1749,6 +1773,19 @@ class LogState:
         self.character_slots = None
         self.in_shop = False  # the shop is on screen: from a round's start to the next fight
         self.croc_view = {}  # the last JOB_CROCS sent (the overlay forgets its Crocs with a new game)
+        self.unreadable = 0  # lines of this game that couldn't be read or handled
+        self.unreadable_told = 0  # as of the last JOB_UNREADABLE
+
+    def count_unreadable(self):
+        self.unreadable += 1
+
+    def problems(self) -> list:
+        """JOB_UNREADABLE when it is time to say so. Asked for after each read of the log, not per action: when no
+        line can be read there are no actions."""
+        if self.unreadable < UNREADABLE_LIMIT or self.unreadable == self.unreadable_told:
+            return []
+        self.unreadable_told = self.unreadable
+        return [Update(JOB_UNREADABLE, self.unreadable)]
 
     def read(self, lines):
         """The log's lines, passed on as they are read: the fight's are kept, to learn from (FightTape)."""
@@ -1765,6 +1802,7 @@ class LogState:
         except Exception:
             # skip the one event; the lines after it are still read
             log_error_limited(f'handling {getattr(action, "task", None)}', 'Skipped a game event')
+            self.count_unreadable()
         return out
 
     def _crocs_shown(self, out):
@@ -1929,9 +1967,9 @@ def replay(log, start: int = 0) -> list:
     state.game_ids.replay(data, start)
     lines = data[start:].replace(b'\r\n', b'\n').decode('utf-8', errors='replace').splitlines(keepends=True)
     updates = []
-    for action in parse(state.read(iter(lines))):
+    for action in parse(state.read(iter(lines)), state.count_unreadable):
         updates.extend(state.handle(action))
-    return updates
+    return updates + state.problems()
 
 
 def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
@@ -2009,9 +2047,11 @@ def run(queue: Queue, log=logfile, offset_file=offsetfile, stop=None):
                     ifs.offset = game_start
                 state.game_ids.replay(data, ifs.offset)
                 del data
-            for action in parse(state.read(ifs)):
+            for action in parse(state.read(ifs), state.count_unreadable):
                 for update in state.handle(action):
                     queue.put(update)
+            for update in state.problems():
+                queue.put(update)
             unsaved_offset = ifs.unsaved_offset
             ifs.close()
             ifs = None

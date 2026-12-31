@@ -114,7 +114,7 @@ class HexColorEdit(QWidget):
         layout.addWidget(self.editor)
         layout.addWidget(color_box)
 
-        self.editor.textEdited.connect(lambda text: self.update_color(text, color_box))
+        self.editor.textChanged.connect(lambda text: self.update_color(text, color_box))
         self.editor.setText(default)
 
     def update_color(self, text: str, widget: QWidget):
@@ -206,20 +206,16 @@ and Lunco
 
         language_select = FitComboBox()
         language_select.addItems(languages.available_languages.keys())
-        current_lang = {v: k for k, v in languages.available_languages.items()}.get(settings.get(settings.language),
-                                                                                    "English")
-        lang_index = language_select.findText(current_lang)
-        language_select.setCurrentIndex(lang_index if lang_index != -1 else 0)
+        self.language_select = language_select
         language_select.activated.connect(lambda _: settings.set_(settings.language,
                                                                   languages.available_languages[language_select.currentText()]))
 
         save_stats_checkbox = SettingsCheckbox(settings.save_stats)
 
         self.graph_color_chooser = FitComboBox()
-        palettes = list(graphs.color_palettes.keys())
-        self.graph_color_chooser.addItems(palettes)
-        saved_palette = settings.get(settings.live_palette)
-        self.graph_color_chooser.setCurrentIndex(palettes.index(saved_palette) if saved_palette in palettes else 0)
+        self.graph_color_chooser.addItems(list(graphs.color_palettes.keys()))
+        self.graph_color_chooser.setCurrentIndex(max(0, self.graph_color_chooser.findText(
+            settings.get(settings.live_palette))))
         self.graph_color_chooser.currentTextChanged.connect(main_window.live_graphs.set_color_palette)
 
         matchmaking_only_checkbox = SettingsCheckbox(settings.matchmaking_only)
@@ -404,10 +400,10 @@ and Lunco
         show_id_window = SettingsCheckbox(settings.show_id_window)
         atw_strict_mode = SettingsCheckbox(settings.atw_strict_mode)
 
-        atw_start_date = QPushButton("Reset")
-        atw_start_date.setText(str(settings.get(settings.atw_start_date)))
+        atw_start_date = QPushButton()
         atw_start_date.clicked.connect(
-            lambda: settings.set_(settings.atw_start_date, date.today().isoformat()))
+            lambda: atw_start_date.setText(settings.set_(settings.atw_start_date, date.today().isoformat())))
+        self.atw_start_date = atw_start_date
 
         advanced_layout.addRow(tr("Enable export last comp button"), enable_export_comp_checkbox)
         advanced_layout.addRow(tr("Hide art and show template ids"), show_id_mode)
@@ -417,15 +413,11 @@ and Lunco
 
 
         streaming_layout = QFormLayout(streaming_tab)
-        enable_stream_overlay = QCheckBox()
-        enable_stream_overlay.setChecked(settings.get(settings.streaming_mode))
-        enable_stream_overlay.stateChanged.connect(lambda: settings.toggle(settings.streaming_mode))
+        enable_stream_overlay = SettingsCheckbox(settings.streaming_mode)
 
         self.stream_overlay_color = HexColorEdit(settings.get(settings.stream_overlay_color))
 
-        streamable_score = QCheckBox()
-        streamable_score.setChecked(settings.get(settings.streamable_score_list))
-        streamable_score.stateChanged.connect(lambda: settings.toggle(settings.streamable_score_list))
+        streamable_score = SettingsCheckbox(settings.streamable_score_list)
 
         self.max_scores = QLineEdit()
         self.max_scores.setText(str(settings.get(settings.streamable_score_max_len)))
@@ -467,7 +459,7 @@ and Lunco
 
         # The overlay's look changes as these are moved, so it can be judged on the overlay itself; Cancel puts back
         # what was there when the window opened.
-        self.before_preview = None
+        self.before_edit = None
         for setting, control, fix in self.live_sliders():
             control.slider.valueChanged.connect(
                 lambda value, setting=setting, fix=fix: self.preview(setting, fix(value) if fix else value))
@@ -484,15 +476,30 @@ and Lunco
                 (settings.simulator_adv_scale, self.simulator_adv_scale_slider, clamp),
                 (settings.turn_display_transparency, self.turn_transparency, None)]
 
-    def live_settings(self):
-        return [setting for setting, _, _ in self.live_sliders()] + [settings.simulator_layout,
-                                                                      settings.turn_display_font_size]
+    def edited_settings(self):
+        """Every setting a control here changes as it is used, before Save: what Cancel has to put back. (The other
+        controls are only read by save.)"""
+        return [setting for setting, _, _ in self.live_sliders()] + \
+            [box.setting for box in self.findChildren(SettingsCheckbox)] + \
+            [settings.simulator_layout, settings.turn_display_font_size, settings.language, settings.atw_start_date]
 
-    def showEvent(self, event):
-        # what Cancel goes back to, and the controls showing the settings as they are (after an earlier Cancel)
-        self.before_preview = {setting: settings.get(setting) for setting in self.live_settings()}
+    def show_settings(self):
+        """Every control showing its setting as it is now: one left as it was at a Cancel would be saved by the next
+        Save."""
         for setting, control, _ in self.live_sliders():
             control.set_value(int(settings.get(setting)))
+        for box in self.findChildren(SettingsCheckbox):
+            box.setChecked(bool(settings.get(box.setting)))
+        names = {code: name for name, code in languages.available_languages.items()}
+        self.language_select.setCurrentIndex(
+            max(0, self.language_select.findText(names.get(settings.get(settings.language), "English"))))
+        self.graph_color_chooser.setCurrentIndex(
+            max(0, self.graph_color_chooser.findText(settings.get(settings.live_palette))))
+        self.num_sims_silder.set_value(int(settings.get(settings.number_simulations, 1000)))
+        self.num_threads_slider.set_value(int(settings.get(settings.number_threads)))
+        self.stream_overlay_color.editor.setText(settings.get(settings.stream_overlay_color))
+        self.max_scores.setText(str(settings.get(settings.streamable_score_max_len)))
+        self.atw_start_date.setText(str(settings.get(settings.atw_start_date)))
         self.simulator_layout_chooser.blockSignals(True)
         self.simulator_layout_chooser.setCurrentIndex(
             max(0, self.simulator_layout_chooser.findData(settings.get(settings.simulator_layout))))
@@ -500,6 +507,11 @@ and Lunco
         self.turn_display_font.blockSignals(True)
         self.turn_display_font.setText(str(settings.get(settings.turn_display_font_size)))
         self.turn_display_font.blockSignals(False)
+
+    def showEvent(self, event):
+        if self.before_edit is None:  # (not when it comes back from being minimized, half edited)
+            self.before_edit = {setting: settings.get(setting) for setting in self.edited_settings()}
+            self.show_settings()
         super().showEvent(event)
 
     def preview(self, setting, value):
@@ -514,10 +526,11 @@ and Lunco
             overlay.set_transparency()
 
     def cancel(self):
-        if self.before_preview is not None:
-            for setting, value in self.before_preview.items():
+        if self.before_edit is not None:
+            for setting, value in self.before_edit.items():
                 settings.set_(setting, value)
-            self.before_preview = None
+            self.before_edit = None
+            self.show_settings()  # (and what follows a control, such as the graphs' colors, goes back with it)
             self.apply_overlay_look()
         self.hide()
 
@@ -530,7 +543,7 @@ and Lunco
         super().hideEvent(event)
 
     def save(self):
-        self.before_preview = None  # kept: nothing for Cancel to put back
+        self.before_edit = None  # kept: nothing for Cancel to put back
         settings.set_(settings.live_palette, self.graph_color_chooser.currentText())
         settings.set_(settings.boardcomp_transparency, self.comp_transparency_slider.get_value())
         settings.set_(settings.simulator_transparency, self.simulator_transparency_slider.get_value())

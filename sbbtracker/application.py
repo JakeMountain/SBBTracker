@@ -118,6 +118,27 @@ simulator's accuracy, and possibly build community hero stats.
 You can change this any time in Settings > Data."""
 
 
+# By stats.PlayerStats.unreadable
+UNREADABLE_STATS_TEXT = {
+    "backup": """Your match history file couldn't be read, so the newest readable backup is shown instead. Games played \
+since that backup may be missing.
+
+The unreadable file is kept as stats-damaged-<date>.csv in %APPDATA%\\SBBTracker.""",
+    "empty": """Your match history file couldn't be read, and neither could any backup, so the history starts empty.
+
+The unreadable file is kept as stats-damaged-<date>.csv in %APPDATA%\\SBBTracker. Settings > Data > Reimport Stats \
+can bring back results from the game's own record files."""}
+
+
+def keep_previous_log(folder: Path):
+    """Move the last run's sbbtracker.log aside. Restarting the tracker is the first thing anyone tries when it
+    misbehaves, and that used to erase what went wrong."""
+    try:
+        os.replace(folder.joinpath("sbbtracker.log"), folder.joinpath("sbbtracker-prev.log"))
+    except OSError:
+        pass  # (the first run, or another program has it open: it is written over, as before)
+
+
 FAILED_START_TEXT = """SBBTracker couldn't start.
 
 The error is saved in %APPDATA%\\SBBTracker\\sbbtracker.log."""
@@ -178,6 +199,7 @@ def main():
     app.processEvents()
 
     # the slow part of startup, now behind the splash
+    keep_previous_log(paths.sbbtracker_folder)
     logging.basicConfig(filename=paths.sbbtracker_folder.joinpath("sbbtracker.log"), filemode="w",
                         format='%(name)s - %(levelname)s - %(message)s', level=logging.WARNING)
     if sys.stderr is not None:
@@ -220,6 +242,8 @@ def main():
         if argument.lower().endswith(".sbbfight"):
             main_window.open_fight_file(argument)
             break
+    if main_window.player_stats.unreadable:
+        QMessageBox.warning(main_window, APP_TITLE, UNREADABLE_STATS_TEXT[main_window.player_stats.unreadable])
     if not settings.get(settings.shown_welcome):
         QMessageBox.information(main_window, APP_TITLE, WELCOME_TEXT)
         settings.set_(settings.shown_welcome, True)

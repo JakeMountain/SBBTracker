@@ -186,6 +186,9 @@ class PlayerStats:
     A class for loading, storing, and manipulating a player's match history and its relevant stats
     """
     def __init__(self):
+        # Set when the stats file couldn't be read: "backup" (a backup is shown instead) or "empty" (none could be
+        # read either). The next save keeps a copy of the file before replacing it.
+        self.unreadable = None
         if os.path.exists(statsfile):
             try:
                 self.df = read_stats_file(statsfile)
@@ -193,9 +196,11 @@ class PlayerStats:
                 logging.exception("Error loading stats file. Attempting to load backup.")
                 try:
                     self.df = load_newest_readable_backup()
+                    self.unreadable = "backup"
                 except Exception:
                     logging.exception("Couldn't load backup. Starting a new stats file")
                     self.df = pd.DataFrame(columns=stats_columns)
+                    self.unreadable = "empty"
         else:
             self.df = pd.DataFrame(columns=stats_columns)
         self.df = normalize_types(fill_blanks(self.df)).reset_index(drop=True)  # cleanup any weird stats
@@ -216,6 +221,13 @@ class PlayerStats:
             with open(temp_name) as file:
                 df = pd.read_csv(file)
             if set(stats_columns).issubset(df.columns):
+                if self.unreadable and os.path.exists(statsfile):
+                    # It may hold games no backup has, and may not even be damaged (another program had it locked).
+                    # If the copy fails the file isn't replaced, and the next save tries again.
+                    copy = Path(statsfile).with_name(f"stats-damaged-{datetime.now():%Y-%m-%d-%H%M%S}{stats_format}")
+                    shutil.copy2(statsfile, copy)
+                    logging.warning(f"Kept the stats file that couldn't be read as {copy.name}")
+                    self.unreadable = None
                 os.replace(temp_name, statsfile)
                 history_index.on_stats_saved()
         except:
