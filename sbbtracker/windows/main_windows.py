@@ -773,7 +773,7 @@ class SBBTracker(QMainWindow):
         self.update_luck(round_num)
 
     def update_luck(self, round_num, again=False):
-        """Rank the fight just played among the simulator's results, once it has both (they arrive in either order):
+        """Measure the fight just played against the simulator's results, once it has both (they arrive in either order):
         the overlay line, and the Luck tab's live card. `again`: its odds were worked out again after it."""
         if not settings.get(settings.luck_meter) or (round_num in self.game_luck and not again):
             return
@@ -791,7 +791,8 @@ class SBBTracker(QMainWindow):
         self.game_luck[round_num] = fight
         game = luck.aggregate(self.game_luck.values())
         if round_num == self.last_fight_round:  # (the line belongs to the newest fight: a later board cleared it)
-            self.overlay_state.show_luck(fight.luck, game.mean)
+            if fight.hp is not None:
+                self.overlay_state.show_luck(fight.hp, game.hp)
         self.luck_tab.live_updated()
 
     def shop_luck_games(self):
@@ -1172,7 +1173,7 @@ QTabBar::tab:right{
             self.update_luck_column()
 
     def update_luck_column(self):
-        """The average luck of each game on this page, coloured like the overlay line."""
+        """The HP luck of each game on this page, coloured like the overlay line."""
         table = self.match_history_table
         if not self.luck_column_shown:
             return
@@ -1183,12 +1184,13 @@ QTabBar::tab:right{
             logging.exception("Couldn't read the luck of the games")
             luck_of = {}
         for row, session_id in enumerate(ids):
-            mean, fights = luck_of.get(session_id, (None, 0))
-            item = QTableWidgetItem(luck.signed(mean) if mean is not None else "")
+            hp, fights = luck_of.get(session_id, (None, 0))
+            item = QTableWidgetItem(luck.signed_hp(hp) if hp is not None else "")
             item.setTextAlignment(Qt.AlignCenter)
-            if mean is not None:
-                item.setForeground(QColor(luck.color_for(mean)))
-                item.setToolTip(tr("{0} fights").format(fights))
+            if hp is not None:
+                item.setForeground(QColor(luck.color_for_hp(hp, luck.GAME_FULL_HP)))
+                item.setToolTip(tr("HP saved (+) or lost (−) against the simulator's odds, over {0} fights")
+                                .format(fights))
             table.setItem(row, 5, item)
 
     def page_up(self):

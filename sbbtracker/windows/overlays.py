@@ -717,7 +717,7 @@ def simulator_style(alpha, px_scale=1):
 
 
 class LuckLine(QLabel):
-    """Under the win odds, after a fight: "Luck +0.62 · game +0.18", coloured from red through grey to green
+    """Under the win odds, after a fight: "Luck +6.2 HP · game −12 HP", coloured from red through grey to green
     (docs/specs/luck.md). Hidden until a fight has a luck, and again when the next board arrives."""
     def __init__(self, parent):
         super().__init__(parent)
@@ -737,9 +737,10 @@ class LuckLine(QLabel):
             self.setVisible(False)
             return
         fight, game = luck
-        self.setText(f"{tr('Luck')}&nbsp;<b><span style='color:{luck_module.color_for(fight)}'>"
-                     f"{luck_module.signed(fight)}</span></b> &middot; {tr('game')}&nbsp;<b><span "
-                     f"style='color:{luck_module.color_for(game)}'>{luck_module.signed(game)}</span></b>")
+        self.setText(" &middot; ".join(
+            f"{word}&nbsp;<b><span style='color:{luck_module.color_for_hp(hp, full)}'>{luck_module.signed_hp(hp)}&nbsp;HP"
+            f"</span></b>" for word, hp, full in ((tr('Luck'), fight, luck_module.FIGHT_FULL_HP),
+                                                  (tr('game'), game, luck_module.GAME_FULL_HP))))
         self.restyle()
         self.setVisible(True)
 

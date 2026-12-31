@@ -59,25 +59,24 @@ def load(index, request: Request) -> Loaded:
     return loaded
 
 
-class Fight:
-    """One fight's luck, as `luck.aggregate` reads it."""
-    def __init__(self, row: dict):
-        self.luck = row["luck"]
-        self.health_luck = row["health_luck"]
+def fight_of(row: dict) -> luck.FightLuck:
+    """An index row as `luck.aggregate` reads it."""
+    return luck.FightLuck(row["luck"], row["luck_basis"], row["health_luck"], row["hp_luck"], row["expected_taken"],
+                          row["hp_var"] or 0.0, row["result"], (row["win_pct"] or 0) / 100, (row["loss_pct"] or 0) / 100)
 
 
 def aggregate_rows(rows: list) -> luck.Aggregate:
-    return luck.aggregate(Fight(row) for row in rows)
+    return luck.aggregate(fight_of(row) for row in rows)
 
 
 def games_series(rows: list) -> list:
-    """(session id, date, average luck, fights) of each game, oldest first."""
+    """(session id, date, HP luck, fights) of each game, oldest first."""
     games = {}
     for row in rows:
         game = games.setdefault(row["session_id"], [row["timestamp"], 0.0, 0])
-        game[1] += row["luck"]
+        game[1] += row["hp_luck"] or 0.0
         game[2] += 1
-    return [(session, date, total / count, count) for session, (date, total, count) in games.items()]
+    return [(session, date, total, count) for session, (date, total, count) in games.items()]
 
 
 def rolling(values: list, window: int = ROLLING_GAMES) -> list:
@@ -90,10 +89,10 @@ def rolling(values: list, window: int = ROLLING_GAMES) -> list:
 
 
 def extremes(rows: list, count: int = EXTREME_FIGHTS) -> tuple:
-    """(the luckiest `count` fights, the unluckiest). Luck ties (an outcome-only fight can't tell between them) go to the
-    larger health luck."""
-    ordered = sorted(rows, key=lambda row: (row["luck"], row["health_luck"] if row["health_luck"] is not None else 0))
-    return ordered[::-1][:count], ordered[:count]
+    """(the `count` fights that saved you the most HP, the ones that cost the most). Fights with no luck are in neither."""
+    ordered = sorted((row for row in rows if row["hp_luck"]), key=lambda row: (row["hp_luck"], row["luck"]))
+    return ([row for row in ordered[::-1] if row["hp_luck"] > 0][:count],
+            [row for row in ordered if row["hp_luck"] < 0][:count])
 
 
 class LuckThread(QThread):
@@ -148,7 +147,8 @@ class Gauge(QWidget):
 
 
 class Card(QFrame):
-    """One of the three cards: the luck number, its gauge, the verdict, health luck and fight count."""
+    """One of the three cards: the HP luck, a gauge of how unusual it is, the verdict, the damage taken and fights won
+    against what the odds expected, raw luck and the fight count."""
     def __init__(self, title: str):
         super().__init__()
         self.setObjectName("luck-card")
@@ -163,18 +163,28 @@ class Card(QFrame):
         self.verdict.setFont(QFont("Roboto", 13))
         self.percentile = QLabel()
         self.percentile.setWordWrap(True)
-        self.health = QLabel()
+        self.taken = QLabel()
+        self.wins = QLabel()
+        self.upsets = QLabel()
+        self.raw = QLabel()
+        self.raw.setToolTip(tr("Where each fight's result ranked among the simulator's, on average, from -1 (the worst) to "
+                               "+1 (the best). Damage dealt counts as much as damage taken."))
         self.fights = QLabel()
-        self.fights.setStyleSheet("color: #aab2ba;")
+        for label in (self.taken, self.wins, self.upsets, self.fights):
+            label.setWordWrap(True)
+        for label in (self.raw, self.fights):
+            label.setStyleSheet("color: #aab2ba;")
         layout = QVBoxLayout(self)
-        for widget in (self.title, self.number, self.gauge, self.verdict, self.percentile, self.health, self.fights):
+        for widget in (self.title, self.number, self.gauge, self.verdict, self.percentile, self.taken, self.wins,
+                       self.upsets, self.raw, self.fights):
             layout.addWidget(widget)
 
     def _number_style(self, color: str):
         # (in the style sheet: the app's theme sets a font size on every label, which overrides setFont)
         self.number.setStyleSheet(f"QLabel#luck-number {{ font-size: 40px; font-weight: bold; {color} }}")
 
-    def show_aggregate(self, aggregate: luck.Aggregate, title: Optional[str] = None):
+    def show_aggregate(self, aggregate: luck.Aggregate, title: Optional[str] = None, games: Optional[int] = None):
+        """`games`: show the average per game over that many games, not the total."""
         if title:
             self.title.setText(title)
         if not aggregate.n:
@@ -183,16 +193,26 @@ class Card(QFrame):
             self.gauge.set_value(None)
             self.verdict.setText(tr("No fights yet"))
             self.percentile.setText("")
-            self.health.setText("")
+            for label in (self.taken, self.wins, self.upsets, self.raw):
+                label.setText("")
             self.fights.setText(tr("{0} fights").format(0))
             return
-        self.number.setText(luck.signed(aggregate.mean))
-        self._number_style(f"color: {luck.color_for(aggregate.mean)};")
-        self.gauge.set_value(aggregate.mean)
+        hp = aggregate.hp / games if games else aggregate.hp
+        self.number.setText(f"{luck.signed_hp(hp)} HP")
+        self._number_style(f"color: {luck.color_for_hp(hp, luck.GAME_FULL_HP)};")
+        self.gauge.set_value(aggregate.score)
         self.verdict.setText(tr(aggregate.label).capitalize())
         self.percentile.setText(percentile_line(aggregate))
-        self.health.setText(tr("{0} health vs expected").format(luck.signed(aggregate.health_luck, 0)))
-        self.fights.setText(tr("{0} fights").format(aggregate.n) if aggregate.n != 1 else tr("1 fight"))
+        self.taken.setText(tr("Took {0} damage, expected {1}").format(f"{aggregate.taken:.0f}",
+                                                                      f"{aggregate.expected_taken:.1f}"))
+        self.wins.setText(tr("Won {0}, expected {1}").format(aggregate.wins, f"{aggregate.expected_wins:.1f}"))
+        self.upsets.setText(tr("Won as the underdog: {0}, lost as the favorite: {1}").format(
+            aggregate.underdog_wins, aggregate.favorite_losses))
+        self.raw.setText(tr("Raw luck {0}").format(luck.signed(aggregate.raw)))
+        fights = tr("{0} fights").format(aggregate.n) if aggregate.n != 1 else tr("1 fight")
+        if games:
+            fights += " - " + tr("{0} HP in all").format(luck.signed_hp(aggregate.hp))
+        self.fights.setText(fights)
 
 
 def percentile_line(aggregate: luck.Aggregate) -> str:
@@ -222,9 +242,9 @@ def has_saved_log(session_id) -> bool:
 
 
 class FightTable(QTableWidget):
-    """Five fights: date, round, your hero against theirs, the odds, the result, luck and health luck, and a button
+    """Five fights: date, round, your hero against theirs, the odds, the result, HP luck and raw luck, and a button
     that replays the fight (double-clicking a row does too)."""
-    HEADINGS = ["Date", "Round", "Fight", "Win / Tie / Loss %", "Result", "Luck", "Health", "Replay"]
+    HEADINGS = ["Date", "Round", "Fight", "Win / Tie / Loss %", "Result", "Luck (HP)", "Raw luck", "Replay"]
     REPLAY = 7
     fight_activated = Signal(str, int)  # game id, fight number
 
@@ -255,13 +275,13 @@ class FightTable(QTableWidget):
                                            for key in ("win_pct", "tie_pct", "loss_pct")))
             values = [row["timestamp"], str(row["round"] if row["round"] is not None else "-"),
                       f"{hero_name(row['hero']) or '?'} {tr('vs')} {hero_name(row['opponent_hero']) or '?'}", odds, result_text(row),
-                      luck.signed(row["luck"]), luck.signed(row["health_luck"], 0)]
+                      luck.signed_hp(row["hp_luck"]), luck.signed(row["luck"])]
             for column, value in enumerate(values):
                 item = QTableWidgetItem(value)
                 if column != 2:
                     item.setTextAlignment(Qt.AlignCenter)
                 if column == 5:
-                    item.setForeground(QColor(luck.color_for(row["luck"])))
+                    item.setForeground(QColor(luck.color_for_hp(row["hp_luck"], luck.FIGHT_FULL_HP)))
                 if row["result_source"] == "inferred":
                     item.setToolTip(tr("This result was worked out from the health changes"))
                 self.setItem(number, column, item)
@@ -331,7 +351,7 @@ class LuckTab(QWidget):
 
         self.game_card = Card(tr("This game"))
         self.session_card = Card(tr("This session"))
-        self.lifetime_card = Card(tr("Lifetime"))
+        self.lifetime_card = Card(tr("Lifetime, average per game"))
         cards = QHBoxLayout()
         for card in (self.game_card, self.session_card, self.lifetime_card):
             cards.addWidget(card)
@@ -368,12 +388,14 @@ class LuckTab(QWidget):
         lower.addLayout(fair, 2)
 
         self.help = QLabel(tr(
-            "Luck is how the fight went compared with the simulator's odds, corrected when the fight showed something "
-            "they got wrong (such as a card in an opponent's hand): 0 is exactly what it expected on average (its median outcome), +1 the best it thought possible and -1 the worst. Health luck is the real "
-            "damage dealt minus taken, minus what the simulator expected. It is measured against the simulator: when "
-            "it gets a card wrong, that shows up as luck, good if it underrates the card and bad if it overrates it, "
-            "and what it never got to see (a hand the fight didn't show, a secret) counts as luck too. A lifetime number far "
-            "from 0 is worth a look in the Fight Replay."))
+            "Luck is the HP a fight saved or cost you: the damage the simulator expected you to take, on average, minus "
+            "the damage you took. A win you were sure of is 0 however much damage it dealt; losing a fight you should have won "
+            "is bad luck, and winning one you should have lost is good luck. Raw luck counts the damage you dealt "
+            "too: it is where the result ranked among the simulator's, from -1 (the worst) to +1 (the best). The odds are "
+            "corrected when the fight showed something they got wrong (such as a card in an opponent's hand). Both "
+            "are measured against the simulator: when it gets a card wrong, that shows up as luck, and so does what "
+            "it never got to see (a hand the fight didn't show, a secret). A lifetime number far from 0 is worth a "
+            "look in the Fight Replay."))
         self.help.setWordWrap(True)
         self.help.setStyleSheet("color: #aab2ba;")
 
@@ -497,7 +519,8 @@ class LuckTab(QWidget):
         else:
             self.game_card.show_aggregate(aggregate_rows(loaded.game), tr("This game"))
         self.session_card.show_aggregate(aggregate_rows(loaded.session))
-        self.lifetime_card.show_aggregate(aggregate_rows(loaded.lifetime))
+        self.lifetime_card.show_aggregate(aggregate_rows(loaded.lifetime),
+                                          games=len({row["session_id"] for row in loaded.lifetime}))
 
     def show_loaded(self):
         loaded = self.loaded
@@ -518,7 +541,7 @@ class LuckTab(QWidget):
         games = len({row["session_id"] for row in rows})
         text = tr("{0} fights in {1} games").format(len(rows), games)
         if rows:
-            text += " - " + tr("{0} ranked by damage, {1} by win, draw or loss only (older games)").format(
+            text += " - " + tr("{0} with every simulated result, {1} with averages only (older games)").format(
                 margin, len(rows) - margin)
         if inferred:
             text += " - " + tr("{0} results worked out from health changes").format(inferred)
@@ -547,17 +570,18 @@ class LuckTab(QWidget):
         ax.cla()
         games = games_series(rows)
         if games:
-            means = [game[2] for game in games]
-            ax.bar(range(1, len(games) + 1), means, color=[luck.color_for(mean) for mean in means], width=0.8,
-                   linewidth=0)
+            totals = [game[2] for game in games]
+            ax.bar(range(1, len(games) + 1), totals, width=0.8, linewidth=0,
+                   color=[luck.color_for_hp(hp, luck.GAME_FULL_HP) for hp in totals])
             if len(games) > 1:
-                ax.plot(range(1, len(games) + 1), rolling(means), color="white", linewidth=1.8,
+                ax.plot(range(1, len(games) + 1), rolling(totals), color="white", linewidth=1.8,
                         label=tr("{0}-game average").format(ROLLING_GAMES))
                 ax.legend(loc="upper left", fontsize=8)
         ax.axhline(0, color="#aab2ba", linewidth=0.8)
-        ax.set_ylim(-1, 1)
+        limit = 1.1 * max([luck.GAME_FULL_HP] + [abs(game[2]) for game in games])
+        ax.set_ylim(-limit, limit)
         ax.set_xlabel(tr("Game (oldest first)"))
-        ax.set_ylabel(tr("Average luck"))
+        ax.set_ylabel(tr("Luck (HP)"))
         self.bar_canvas.draw()
 
     def _draw_histogram(self, rows):
@@ -584,9 +608,9 @@ class LuckTab(QWidget):
             [(slot + 0.5, -1 + width * slot) for slot in range(half + 1, HISTOGRAM_BINS + 1)]
         ax.set_xticks([x for x, _ in edges], [f"{value:.2f}" for _, value in edges])
         ax.set_xlim(-0.5, HISTOGRAM_BINS + 0.5)
-        ax.set_xlabel(tr("Luck of a fight"))
+        ax.set_xlabel(tr("Raw luck of a fight"))
         ax.set_ylabel(tr("Fights"))
         self.hist_canvas.draw()
         self.fair_note.setText(tr("If the simulator is right about you, the bars are as high as the dashed line. A "
                                   "lump at one end means luck, or a simulator that's off. The middle bar is fights "
-                                  "with luck of exactly 0, mostly ones the simulator was sure of, like a certain draw."))
+                                  "with raw luck of exactly 0, mostly ones the simulator was sure of, like a certain draw."))

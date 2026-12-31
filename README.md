@@ -26,7 +26,7 @@ Prefer no installer? Download the `-portable.zip` from the release, unzip it any
 * Last-seen boards for every opponent, with card art
 * Live health and XP graphs for the whole lobby
 * Match history and stats per hero, with CSV export
-* **Luck meter**: how lucky each fight, game and your whole history were against the simulator's odds
+* **Luck meter**: how much HP luck saved or cost you in each fight, game and overall, against the simulator's odds
   (a line in the overlay after each fight, a Luck tab, a Luck column in Match History; on by default, turn it off in
   Settings)
 * **Fight Replay**: watch any fight again, step by step, like Hearthstone Deck Tracker's replay, with the simulator's
