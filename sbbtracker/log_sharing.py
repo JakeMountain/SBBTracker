@@ -138,7 +138,8 @@ def bundle_files():
     """(name, path) of every log worth sending with a bug report."""
     candidates = [("Player.log", paths.logfile),
                   ("Player-prev.log", paths.logfile.with_name("Player-prev.log")),
-                  ("sbbtracker.log", paths.sbbtracker_folder.joinpath("sbbtracker.log"))]
+                  ("sbbtracker.log", paths.sbbtracker_folder.joinpath("sbbtracker.log")),
+                  ("sbbtracker-prev.log", paths.sbbtracker_folder.joinpath("sbbtracker-prev.log"))]
     return [(name, path) for name, path in candidates if path.exists()]
 
 

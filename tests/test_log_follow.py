@@ -238,8 +238,8 @@ class RetryTest(FollowTestCase):
         real_parse = log_parser.parse
         armed, failures = [], []
 
-        def failing_parse(ifs):
-            for count, action in enumerate(real_parse(ifs)):
+        def failing_parse(ifs, *args):
+            for count, action in enumerate(real_parse(ifs, *args)):
                 if armed and count == 6 and not failures:
                     failures.append(count)
                     raise OSError("the log could not be read")
@@ -260,7 +260,7 @@ class RetryTest(FollowTestCase):
     @unittest.skipUnless(os.path.isdir("/proc/self/fd"), "needs /proc to see open files")
     def test_log_is_not_held_open_while_waiting_to_retry(self):
         """On Windows the game can't replace a Player.log that the tracker holds open."""
-        def failing_parse(ifs):
+        def failing_parse(ifs, *args):
             next(ifs)
             raise OSError("the log could not be read")
 
