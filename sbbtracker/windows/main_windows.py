@@ -14,7 +14,7 @@ from queue import Empty, Queue
 
 import numpy as np
 
-from sbbtracker import fight_file, game_logs, graphs, log_sharing, paths, plotting, record_import, settings, stats, updater, version
+from sbbtracker import accounts, fight_file, game_logs, graphs, log_sharing, paths, plotting, record_import, settings, stats, updater, version
 from sbbtracker.branding import APP_TITLE
 from sbbtracker.game import Game, YOUR_PLAYER_ID
 from sbbtracker.languages import tr
@@ -26,6 +26,7 @@ from sbbtracker.windows.overlays import BoardComp, OverlayWindow, StreamableMatc
     percent_text
 from sbbtracker.windows.overlay_state import OverlayState
 from sbbtracker.windows.patch_notes_dialog import PatchNotesDialog
+from sbbtracker.windows.account_picker import AccountPicker, CombineDialog, OldAccountBar
 from sbbtracker.windows.settings_window import ImportThread, SettingsWindow
 from sbbtracker.windows.shop_display import ShopDisplay
 from sbbtracker.windows.luck_tab import LuckTab
@@ -419,10 +420,12 @@ class SBBTracker(QMainWindow):
         self.live_graphs = LiveGraphs()
         self.stats_graph = StatsGraph(self.player_stats)
         self.unit_stats_tab = UnitStatsTab(
-            self, StatsFilters(default_dates, mode_filters, all_modes, get_date_range, get_mode_filter),
+            self, StatsFilters(default_dates, mode_filters, all_modes, get_date_range, get_mode_filter,
+                               self.player_stats.account_games),
             lambda: stats.session_games)
         self.luck_tab = LuckTab(
-            self, StatsFilters(default_dates, mode_filters, all_modes, get_date_range, get_mode_filter),
+            self, StatsFilters(default_dates, mode_filters, all_modes, get_date_range, get_mode_filter,
+                               self.player_stats.account_games),
             lambda: stats.session_games, self.last_game_id, lambda: list(self.game_luck.values()))
         self.luck_tab.fight_activated.connect(self.open_replay_fight)
         self.shop_tab = ShopTab(games=self.shop_luck_games)
@@ -456,6 +459,10 @@ class SBBTracker(QMainWindow):
         self.settings_window = SettingsWindow(self)
         settings_action = QAction(QPixmap(asset_utils.get_asset("icons/settings.png")), "&"+tr("Settings"), self)
         toolbar.insertAction(bug_action, settings_action)
+        self.account_picker = AccountPicker()
+        self.account_picker.chosen.connect(self.account_changed)
+        self.account_picker.combine_asked.connect(self.combine_accounts)
+        self.account_picker_action = toolbar.insertWidget(settings_action, self.account_picker)
         settings_action.triggered.connect(self.settings_window.show)
 
         self.export_comp_action = QAction(QPixmap(asset_utils.get_asset("icons/file-export.png")),
@@ -486,12 +493,17 @@ class SBBTracker(QMainWindow):
         self.update_banner.addAction(no_update)
         self.update_banner.hide()
 
+        self.old_account_bar = OldAccountBar(self, primary_color, default_bg_color)
+        self.old_account_bar.answered.connect(self.old_account_answered)
+        self.reload_accounts()
+
         self.setWindowIcon(QIcon(asset_utils.get_asset("icon.png")))
 
         main_widget = QWidget()
         main_layout = QVBoxLayout(main_widget)
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.addWidget(self.update_banner)
+        main_layout.addWidget(self.old_account_bar)
         main_layout.addWidget(main_tabs)
 
         self.setCentralWidget(main_widget)
@@ -550,8 +562,10 @@ class SBBTracker(QMainWindow):
         # Games played while the tracker wasn't running, from the game's own record files (record_import)
         self.record_import_thread = None
         if settings.get(settings.save_stats, True):
-            self.record_import_thread = ImportThread()
+            # (once: whose the matches saved before accounts were recorded are)
+            self.record_import_thread = ImportThread(identify=not settings.get(settings.accounts_worked_out))
             self.record_import_thread.found.connect(self.add_imported_games)
+            self.record_import_thread.all_read.connect(self.fill_in_accounts)
             self.record_import_thread.start()
 
     def replay_window(self):
@@ -705,11 +719,13 @@ class SBBTracker(QMainWindow):
             save = True
         if settings.get(settings.save_stats, True) and save:
             place = final_place(player)
+            accounts.remember(player.glg_id, player.displayname, date.today().isoformat())
             # Reattaching reports every game in the log again. One that is already in the history (or that can't
             # be added) is not a new score, and its saved details (which hold the simulator's odds from when it
             # was played) are kept.
             new_match = self.player_stats.update_stats(starting_hero, asset_utils.get_card_name(player.heroid),
-                                                       place, player.mmr, session_id, mode=mode)
+                                                       place, player.mmr, session_id, mode=mode,
+                                                       account_id=player.glg_id)
             if match_data and new_match:
                 try:
                     self.player_stats.save_match_info(match_data, session_id)
@@ -734,8 +750,43 @@ class SBBTracker(QMainWindow):
             self.refresh_stats_views()
         return added
 
+    def fill_in_accounts(self, games):
+        """The record files were read (on the UI thread): give the matches without an account theirs."""
+        try:
+            self.player_stats.fill_in_accounts(games)
+        except Exception:
+            logging.exception("Couldn't work out the accounts of the matches")
+            return
+        settings.set_(settings.accounts_worked_out, True)
+        settings.save()
+        self.refresh_stats_views()
+
+    def reload_accounts(self):
+        """The selector (only there with two accounts or more) and the question about an old account."""
+        self.account_picker_action.setVisible(self.account_picker.reload(self.player_stats.df))
+        self.old_account_bar.ask(self.player_stats.df)
+
+    def account_changed(self):
+        """Another account was picked, or accounts were combined or separated: every stats view follows."""
+        settings.save()
+        self.match_history.page = 1
+        self.refresh_stats_views()
+        self.hero_selection.show_account(self.player_stats, self.overlay_state)
+        self.shop_tab.refresh_games()
+
+    def combine_accounts(self):
+        dialog = CombineDialog(self, self.player_stats)
+        dialog.changed.connect(self.account_changed)
+        dialog.exec()
+        dialog.deleteLater()
+
+    def old_account_answered(self, same_person):
+        accounts.answer_old_account(self.player_stats.df, same_person)
+        self.account_changed()
+
     def refresh_stats_views(self):
         """Everything that is drawn from the match history."""
+        self.reload_accounts()
         self.match_history.update_history_table()
         self.match_history.update_stats_table()
         self.around_the_world.update_tables()
@@ -1541,11 +1592,18 @@ class HeroSelection(QWidget):
     def __init__(self, parent):
         super().__init__(parent)
         self.heroes = [HeroStatsWidget(self) for _ in range(0, 4)]
+        self.hero_ids = []  # the heroes offered last
         layout = QHBoxLayout(self)
         for widget in self.heroes:
             layout.addWidget(widget)
 
+    def show_account(self, player_stats: stats.PlayerStats, overlay_state):
+        """Another account was picked: its numbers for the heroes shown here, and on the overlay while they are
+        still being picked from (later in the game they must not come back)."""
+        self.update_heroes(self.hero_ids, player_stats, overlay_state if overlay_state.hero_rates else None)
+
     def update_heroes(self, hero_ids, player_stats: stats.PlayerStats, overlay_state):
+        self.hero_ids = hero_ids
         for i in range(0, min(4, len(hero_ids))):
             hero_id = hero_ids[i]
             hero_name = asset_utils.get_card_name(hero_id)
@@ -1555,7 +1613,8 @@ class HeroSelection(QWidget):
             wins = int(histogram[0][0])
 
             self.heroes[i].update_hero(placement, matches, wins, histogram, hero_id)
-            overlay_state.update_hero_rates(i, placement, matches)
+            if overlay_state is not None:
+                overlay_state.update_hero_rates(i, placement, matches)
 
     def draw_when_shown(self):
         for widget in self.heroes:

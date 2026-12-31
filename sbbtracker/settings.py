@@ -87,6 +87,12 @@ unit_stats_min_partner_games = Setting("unit-stats-min-partner-games", 5)  # boa
 unit_stats_partners_tier6 = Setting("unit-stats-partners-tier6", False)
 unit_stats_include_opponents = Setting("unit-stats-include-opponents", True)
 luck_meter = Setting("luck-meter", True)  # the Luck tab, the overlay line and Match History's Luck column
+# accounts.py (all replaced, never changed in place: the defaults are shared)
+account_filter = Setting("account-filter", "")  # the account the stats are limited to ("" for all)
+account_names = Setting("account-names", {})  # account id -> [the name it was last seen with, the day]
+account_groups = Setting("account-groups", [])  # lists of the account ids that were combined
+accounts_worked_out = Setting("accounts-worked-out", False)  # matches from before accounts were recorded: done once
+asked_old_account = Setting("asked-old-account", False)
 show_patch_notes = Setting("show-patch-notes", False)
 player_id = Setting("player-id", False)
 api_key = Setting("api-key", "")

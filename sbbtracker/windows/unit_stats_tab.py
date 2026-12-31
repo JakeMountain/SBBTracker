@@ -32,6 +32,7 @@ class StatsFilters:
     all_modes: str  # the mode label meaning "every mode but practice and group games"
     date_range: Callable  # label -> (start, end)
     current_mode: Callable  # () -> the saved mode, or stats.ALL_MODES
+    account_games: Callable = lambda: None  # () -> the game ids of the chosen account, or None for all accounts
 
 
 @dataclass
@@ -322,6 +323,9 @@ class UnitStatsTab(QWidget):
         if start == stats.THIS_SESSION:
             session_ids = sorted(self.session_ids() or ())
             start = None
+        games = self.filters.account_games()
+        if games is not None:
+            session_ids = sorted(games if session_ids is None else games.intersection(session_ids))
         return Request(mode if mode in stats.filterable_modes else unit_stats.ALL_MODES, start, end, session_ids,
                        golden=self.golden_options[self.golden_combo.currentIndex()][0],
                        min_fights=settings.get(settings.unit_stats_min_fights), anchor=self.anchor(),
