@@ -369,6 +369,32 @@ class OverlayLuckTest(unittest.TestCase):
         self.assertIsNone(self.state.luck)
 
 
+class LuckColumnTest(unittest.TestCase):
+    def test_it_fills_in_once_the_index_is_built(self):
+        """After an update the index is rebuilt in the background, while Match History is already showing: its Luck
+        column stayed empty until something else redrew the table."""
+        from tests.test_stats import make_stats, random_matches
+        matches = random_matches(3)
+        matches["Mode"] = "Ranked"
+        index = mock.Mock(syncing=True)
+        index.wait_until_current.return_value = False
+        index.game_luck.return_value = {}
+        with mock.patch.object(mw.history_index, "default_index", return_value=index):
+            history = mw.MatchHistory(None, make_stats(matches))
+            self.addCleanup(history.close)
+
+            def shown():
+                return [history.match_history_table.item(row, 5).text() for row in range(3)]
+            history.check_index()
+            self.assertEqual(shown(), ["", "", ""])
+            self.assertTrue(history.index_timer.isActive())
+            index.wait_until_current.return_value = True
+            index.game_luck.return_value = {"s0": (5.0, 12)}
+            history.check_index()
+            self.assertEqual(shown(), ["", "", "+5.0"])  # (newest first)
+            self.assertFalse(history.index_timer.isActive())
+
+
 class MainWindowLuckTest(unittest.TestCase):
     """update_luck: the fight's result and the simulator's odds arrive in either order."""
 

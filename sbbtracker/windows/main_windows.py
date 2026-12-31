@@ -1139,6 +1139,8 @@ class MatchHistory(QWidget):
         paged_table = QWidget()
         self.paged_table = paged_table
         self.luck_column_shown = True
+        self.index_timer = QTimer(self)  # runs while the history index is being built (update_luck_column)
+        self.index_timer.timeout.connect(self.check_index)
         # room for every column plus the row numbers, frame and margins (a fixed 533 px cut off Mode)
         columns = sum(self.match_history_table.columnWidth(i) for i in range(self.match_history_table.columnCount()))
         paged_table.setFixedWidth(columns + 170)
@@ -1246,9 +1248,12 @@ QTabBar::tab:right{
         table = self.match_history_table
         if not self.luck_column_shown:
             return
+        index = history_index.default_index()
+        if index.syncing and not index.wait_until_current(0):
+            self.index_timer.start(1000)  # (rebuilt at start-up, after an update: read again once it's done)
         ids = self.player_stats.get_page_session_ids(self.page)
         try:
-            luck_of = history_index.default_index().game_luck([i for i in ids if i])
+            luck_of = index.game_luck([i for i in ids if i])
         except Exception:
             logging.exception("Couldn't read the luck of the games")
             luck_of = {}
@@ -1261,6 +1266,11 @@ QTabBar::tab:right{
                 item.setToolTip(tr("HP saved (+) or lost (−) against the simulator's odds, over {0} fights")
                                 .format(fights))
             table.setItem(row, 5, item)
+
+    def check_index(self):
+        if history_index.default_index().wait_until_current(0):
+            self.index_timer.stop()
+            self.update_luck_column()
 
     def page_up(self):
         if self.page < self.player_stats.get_num_pages():
