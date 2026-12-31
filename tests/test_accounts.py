@@ -158,7 +158,7 @@ class ChoosingTest(AccountsTest):
         player_stats, overlay = self.two_accounts(), OverlayState()
         heroes = main_windows.HeroSelection(None)
         heroes.show_account(player_stats, overlay)  # (nothing offered yet)
-        heroes.update_heroes(["SBB_HERO_MERLIN"], player_stats, overlay)
+        heroes.update_heroes(["Merlin"], player_stats, overlay)
         accounts.choose(OLD)
         heroes.show_account(player_stats, overlay)
         self.assertEqual(overlay.hero_rates, {0: (8, 1)})
