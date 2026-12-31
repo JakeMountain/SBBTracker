@@ -89,10 +89,21 @@ def rolling(values: list, window: int = ROLLING_GAMES) -> list:
 
 
 def extremes(rows: list, count: int = EXTREME_FIGHTS) -> tuple:
-    """(the `count` fights that saved you the most HP, the ones that cost the most). Fights with no luck are in neither."""
-    ordered = sorted((row for row in rows if row["hp_luck"]), key=lambda row: (row["hp_luck"], row["luck"]))
-    return ([row for row in ordered[::-1] if row["hp_luck"] > 0][:count],
-            [row for row in ordered if row["hp_luck"] < 0][:count])
+    """(your `count` unlikeliest wins, your unlikeliest losses), by the simulator's chance of that result. Not by HP luck:
+    the damage at stake grows with the rounds, so that would list late fights. Only results with a chance below 50%;
+    equal chances go by the HP at stake."""
+    def unlikeliest(result, chance):
+        upsets = [row for row in rows if row["result"] == result and row[chance] is not None and row[chance] < 50]
+        return sorted(upsets, key=lambda row: (row[chance], -abs(row["hp_luck"] or 0)))[:count]
+    return unlikeliest("win", "win_pct"), unlikeliest("loss", "loss_pct")
+
+
+def odds_text(percent: Optional[float]) -> str:
+    """A chance for the tables: whole percents, "<1" for a small one that would read 0, ">99" for one that would read
+    100."""
+    if percent is None:
+        return "-"
+    return "<1" if 0 < percent < 1 else ">99" if 99 < percent < 100 else f"{percent:.0f}"
 
 
 class LuckThread(QThread):
@@ -271,8 +282,7 @@ class FightTable(QTableWidget):
         self.rows = rows
         self.setRowCount(len(rows))
         for number, row in enumerate(rows):
-            odds = "{} / {} / {}".format(*(f"{row[key]:.0f}" if row[key] is not None else "-"
-                                           for key in ("win_pct", "tie_pct", "loss_pct")))
+            odds = " / ".join(odds_text(row[key]) for key in ("win_pct", "tie_pct", "loss_pct"))
             values = [row["timestamp"], str(row["round"] if row["round"] is not None else "-"),
                       f"{hero_name(row['hero']) or '?'} {tr('vs')} {hero_name(row['opponent_hero']) or '?'}", odds, result_text(row),
                       luck.signed_hp(row["hp_luck"]), luck.signed(row["luck"])]
@@ -359,10 +369,10 @@ class LuckTab(QWidget):
         self.over_time_title = QLabel(tr("Luck over time"))
         self.over_time_title.setFont(QFont("Roboto", 13))
         self.bar_holder = QVBoxLayout()
-        self.best_title = QLabel(tr("Luckiest fights"))
+        self.best_title = QLabel(tr("Luckiest wins"))
         self.best_title.setFont(QFont("Roboto", 13))
         self.best_table = FightTable()
-        self.worst_title = QLabel(tr("Unluckiest fights"))
+        self.worst_title = QLabel(tr("Unluckiest losses"))
         self.worst_title.setFont(QFont("Roboto", 13))
         self.worst_table = FightTable()
         for table in (self.best_table, self.worst_table):

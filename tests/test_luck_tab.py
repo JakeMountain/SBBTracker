@@ -18,7 +18,7 @@ app = QApplication.instance() or QApplication([])
 from sbbtracker import game, luck, settings, stats  # noqa: E402
 from sbbtracker.history_index import HistoryIndex  # noqa: E402
 from sbbtracker.windows import main_windows as mw, overlays  # noqa: E402
-from sbbtracker.windows.luck_tab import FightTable, LuckTab, extremes  # noqa: E402
+from sbbtracker.windows.luck_tab import FightTable, LuckTab, extremes, odds_text  # noqa: E402
 from sbbtracker.windows.overlay_state import OverlayState  # noqa: E402
 from sbbtracker.windows.unit_stats_tab import StatsFilters  # noqa: E402
 from tests import luck_history  # noqa: E402
@@ -112,12 +112,9 @@ class LuckTabTest(unittest.TestCase):
         self.assertIn("with averages only", tab.header.text())  # older games have no margins
         for table in (tab.best_table, tab.worst_table):
             self.assertEqual(table.rowCount(), 5)
-        best = [float(tab.best_table.item(row, 5).text().replace("−", "-")) for row in range(5)]
-        worst = [float(tab.worst_table.item(row, 5).text().replace("−", "-")) for row in range(5)]
-        self.assertEqual(best, sorted(best, reverse=True))
-        self.assertEqual(worst, sorted(worst))
-        self.assertGreater(min(best), 0)
-        self.assertLess(max(worst), 0)
+        for table, result, chance in ((tab.best_table, "win", "win_pct"), (tab.worst_table, "loss", "loss_pct")):
+            self.assertEqual([row[chance] for row in table.rows],
+                             sorted(row[chance] for row in lifetime if row["result"] == result)[:5])
         self.assertIn(" vs ", tab.best_table.item(0, 2).text())
 
     def test_heroes_show_their_display_names(self):
@@ -136,12 +133,20 @@ class LuckTabTest(unittest.TestCase):
         self.assertNotIn("100", lucky)
         self.assertIn("More than 99.9%", lucky)
 
-    def test_the_tables_leave_out_fights_without_luck(self):
-        row = self.make().best_table.rows[0]
-        rows = [dict(row, hp_luck=hp) for hp in (0.0, None, 3.0, -2.0, 7.0)]
-        best, worst = extremes(rows)
-        self.assertEqual([r["hp_luck"] for r in best], [7, 3])
-        self.assertEqual([r["hp_luck"] for r in worst], [-2])
+    def test_the_tables_are_the_unlikeliest_wins_and_losses_not_the_most_hp(self):
+        def fight(result, win, loss, hp):
+            return {"result": result, "win_pct": win, "loss_pct": loss, "hp_luck": hp}
+        early, late = fight("win", 5, 90, 3), fight("win", 30, 65, 14)  # (more HP at stake later in a game)
+        bad_beat, coin_flip = fight("loss", 92, 6, -4), fight("loss", 48, 45, -15)
+        rest = [fight("win", 80, 15, 2), fight("loss", 10, 85, -1), fight("draw", 1, 98, 20), fight("win", None, None, 9)]
+        self.assertEqual(extremes([late, coin_flip, *rest, bad_beat, early]), ([early, late], [bad_beat, coin_flip]))
+        bigger = fight("win", 5, 90, 8)
+        self.assertEqual(extremes([early, bigger])[0], [bigger, early])  # (equal chances: the HP at stake)
+
+    def test_a_small_chance_never_reads_as_0(self):
+        cases = {0: "0", 0.3: "<1", 1.2: "1", 45.6: "46", 99.6: ">99", 100: "100", None: "-"}
+        for percent, text in cases.items():
+            self.assertEqual(odds_text(percent), text, percent)
 
     def test_the_graphs_use_a_layout_that_follows_the_size(self):
         tab = self.make()

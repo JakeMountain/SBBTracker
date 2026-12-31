@@ -120,7 +120,9 @@ Each fight records which basis it used (`luck-basis`: `margin` or `outcome`).
      "This game" is the game in progress, or the last game if none is running.
    - **Luck over time:** one bar per game (its HP luck), from red to green, with a rolling 20-game average line. It uses the
      tracker's existing matplotlib setup (`plotting.py`), as the Stats Graphs tab does.
-   - **Luckiest and unluckiest fights:** two short tables of 5 fights each, showing date, round, your hero vs theirs,
+   - **Luckiest wins and unluckiest losses:** the 5 wins and the 5 losses the simulator gave the smallest chance, out of
+     those below 50%. Not ranked by HP: the damage at stake grows with the rounds, so that would list late fights
+     (Jake, 2026-12-31). Equal chances go by HP. Each table shows date, round, your hero vs theirs,
      the odds luck was measured against, the result, luck and raw luck, and a **▶ Replay** button that opens the fight in
      the Fight Replay (so does double-clicking the row). Every game's log is kept with its match (`game_logs`), so any
      fight, however old, stays replayable; a game played before logs were kept has its button greyed out, saying so.
