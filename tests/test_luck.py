@@ -92,6 +92,59 @@ class FightLuckTest(unittest.TestCase):
         self.assertEqual(luck.real_margin("draw", None), 0)
 
 
+class HpLuckTest(unittest.TestCase):
+    """The luck shown: the damage the simulator expected you to take minus the damage you took."""
+
+    def hp(self, margins, result, damage):
+        return luck.fight_luck(sim(margins), result, damage).hp
+
+    def test_damage_dealt_never_counts(self):
+        sure = {3: 5, 8: 4, 27: 1}  # can't lose: only how hard you hit is open
+        for damage in (3, 8, 27):
+            self.assertEqual(self.hp(sure, "win", damage), 0)
+        mixed = {-10: 1, 3: 1, 9: 1}
+        self.assertEqual(self.hp(mixed, "win", 3), self.hp(mixed, "win", 9))
+        self.assertGreater(luck.fight_luck(sim(sure), "win", 27).luck, 0.8)  # (raw luck does count it)
+
+    def test_a_flipped_result_counts_as_much_as_it_was_unlikely(self):
+        favorite, underdog = {-10: 1, 5: 9}, {-10: 9, 5: 1}
+        self.assertAlmostEqual(self.hp(favorite, "win", 5), 1)
+        self.assertAlmostEqual(self.hp(favorite, "loss", 10), -9)
+        self.assertAlmostEqual(self.hp(underdog, "win", 5), 9)
+        self.assertAlmostEqual(self.hp(underdog, "loss", 10), -1)
+
+    def test_a_draw_takes_no_damage(self):
+        self.assertAlmostEqual(self.hp({-10: 1, 0: 1}, "draw", 0), 5)
+
+    def test_losing_by_less_than_usual_is_good_luck(self):
+        sure_loss = {-4: 1, -12: 1}
+        self.assertAlmostEqual(self.hp(sure_loss, "loss", 4), 4)
+        self.assertAlmostEqual(self.hp(sure_loss, "loss", 12), -4)
+
+    def test_it_averages_zero_when_the_simulator_is_right(self):
+        margins = {-12: 3, -4: 2, 0: 1, 6: 4}
+        results = {-12: ("loss", 12), -4: ("loss", 4), 0: ("draw", 0), 6: ("win", 6)}
+        self.assertAlmostEqual(sum(self.hp(margins, *results[m]) * count for m, count in margins.items()), 0)
+
+    def test_older_fights_use_the_average_loss(self):
+        old = sim(win=60, tie=10, loss=30, win_dmg=8, loss_dmg=10)
+        self.assertAlmostEqual(luck.fight_luck(old, "win", 8).hp, 3)
+        self.assertAlmostEqual(luck.fight_luck(old, "loss", 12).hp, -9)
+
+    def test_a_loss_without_its_damage_counts_as_an_average_one(self):
+        self.assertAlmostEqual(self.hp({-10: 1, -6: 1, 5: 2}, "loss", None), 4 - 8)
+        self.assertAlmostEqual(luck.fight_luck(sim(win=50, tie=0, loss=50, loss_dmg=8), "loss", None).hp, -4)
+
+    def test_it_is_unknown_when_a_loss_nobody_foresaw_has_no_damage(self):
+        fight = luck.fight_luck(sim({5: 10}), "loss", None)
+        self.assertIsNone(fight.hp)
+        self.assertEqual(fight.luck, -1)
+
+    def test_the_odds_worked_out_again_after_the_fight_count(self):
+        before = dict(sim({-10: 1, 5: 1}, win=50, tie=0, loss=50), hindsight=sim({-10: 9, 5: 1}, win=10, tie=0, loss=90))
+        self.assertAlmostEqual(luck.fight_luck(before, "win", 5).hp, 9)
+
+
 class LabelsTest(unittest.TestCase):
     def test_a_fight_is_labelled_by_its_own_value(self):
         cases = {-0.9: "very unlucky", -0.6: "unlucky", -0.3: "unlucky", -0.2: "about even", 0: "about even",
@@ -106,26 +159,36 @@ class LabelsTest(unittest.TestCase):
             self.assertEqual(luck.z_label(z), label, z)
 
 
-class Fake:
-    def __init__(self, luck_, health=None):
-        self.luck, self.health_luck = luck_, health
+def fight(hp=0.0, var=1.0, raw=0.0, result="win", win=1.0, loss=0.0, expected=5.0):
+    return luck.FightLuck(raw, "margin", None, hp, None if hp is None else expected, var, result, win, loss)
 
 
 class AggregateTest(unittest.TestCase):
-    def test_mean_z_and_percentile(self):
-        result = luck.aggregate([Fake(0.5, 4), Fake(0.1, -1), Fake(0.3, None), Fake(0.5, 2)])
-        self.assertEqual(result.n, 4)
-        self.assertAlmostEqual(result.mean, 0.35)
-        self.assertAlmostEqual(result.z, 0.35 * math.sqrt(12))
-        self.assertAlmostEqual(result.percentile, luck.normal_cdf(result.z))
-        self.assertEqual(result.label, "a bit lucky")  # z = 1.21
-        self.assertAlmostEqual(result.health_luck, 5)  # an unknown one adds nothing
-        self.assertEqual(luck.percentile_text(result), f"Luckier than {round(result.percentile * 100)}% of runs like this")
+    def test_the_sum_and_how_remarkable_it_is(self):
+        result = luck.aggregate([fight(4, 4, 0.5), fight(-1, 3, 0.1), fight(2, 9, 0.3)])
+        self.assertEqual((result.n, result.hp), (3, 5))
+        self.assertAlmostEqual(result.z, 5 / math.sqrt(16))
+        self.assertAlmostEqual(result.percentile, luck.normal_cdf(1.25))
+        self.assertAlmostEqual(result.score, 2 * luck.normal_cdf(1.25) - 1)
+        self.assertEqual(result.label, "a bit lucky")
+        self.assertAlmostEqual(result.raw, 0.3)
+        self.assertEqual((result.expected_taken, result.taken), (15, 10))
+        self.assertEqual(luck.percentile_text(result), "Luckier than 89% of runs like this")
+
+    def test_wins_against_the_odds(self):
+        result = luck.aggregate([fight(result="win", win=0.2, loss=0.8), fight(result="win", win=0.9, loss=0.1),
+                                 fight(result="loss", win=0.7, loss=0.3), fight(result="loss", win=0.1, loss=0.9),
+                                 fight(result="draw", win=0.5, loss=0.4), fight(result="loss", win=0.5, loss=0.5)])
+        self.assertEqual((result.wins, result.underdog_wins, result.favorite_losses), (2, 1, 1))
+        self.assertAlmostEqual(result.expected_wins, 2.9)
+
+    def test_a_fight_of_unknown_hp_still_counts_for_the_rest(self):
+        result = luck.aggregate([fight(3), fight(None, 0, -1, "loss", 0.75, 0.25)])
+        self.assertEqual((result.hp, result.n, result.raw, result.favorite_losses, result.taken), (3, 2, -0.5, 1, 2))
 
     def test_below_zero_is_less_lucky(self):
-        result = luck.aggregate([Fake(-0.8)] * 9)
-        self.assertLess(result.z, -3)
-        self.assertEqual(result.label, "very unlucky")
+        result = luck.aggregate([fight(-4)])
+        self.assertEqual((result.z, result.label), (-4, "very unlucky"))
         self.assertEqual(luck.percentile_text(result), "More than 99.9% of runs like this are luckier")
 
     def test_the_percentile_is_never_100_or_0(self):
@@ -134,28 +197,36 @@ class AggregateTest(unittest.TestCase):
             self.assertEqual(luck.percent_str(share * 100), text, share)
         self.assertEqual(luck.percent_str(0.01), "0.1")  # (clamped: it can't read 0)
         self.assertEqual(luck.percent_str(0.4), "0.4")
-        mild = luck.aggregate([Fake(0.0)] * 20 + [Fake(0.27)] * 4)  # z ~ 1.6: about 94%... a decimal only from 99%
-        self.assertNotIn(".", luck.percentile_text(mild))
-        strong = luck.aggregate([Fake(0.5)] * 20)  # z = 3.9: 99.995%
-        self.assertEqual(luck.percentile_text(strong), "More than 99.9% of runs like this are less lucky")
-        near = luck.aggregate([Fake(0.35)] * 16)  # z = 2.42: 99.2%
-        self.assertEqual(luck.percentile_text(near), "Luckier than 99.2% of runs like this")
+        cases = {1.6: "Luckier than 95% of runs like this", 2.42: "Luckier than 99.2% of runs like this",
+                 3.9: "More than 99.9% of runs like this are less lucky"}
+        for z, text in cases.items():
+            self.assertEqual(luck.percentile_text(luck.aggregate([fight(z)])), text)
 
-    def test_one_fight(self):
-        result = luck.aggregate([Fake(0.6)])
-        self.assertEqual((result.n, result.mean), (1, 0.6))
-        self.assertAlmostEqual(result.z, 0.6 * math.sqrt(3))
-        self.assertEqual(result.label, "a bit lucky")  # z = 1.04
+    def test_fights_that_went_the_only_way_they_could_are_even(self):
+        sure = [luck.fight_luck(sim({5: 10}), "win", 5), luck.fight_luck(sim({-7: 10}), "loss", 7)]
+        result = luck.aggregate(sure)
+        self.assertEqual((result.hp, result.z, result.label), (0, 0, "about even"))
+
+    def test_an_outcome_the_simulator_never_saw_has_a_finite_verdict(self):
+        result = luck.aggregate([luck.fight_luck(sim({5: 1000}), "loss", 9)])
+        self.assertEqual((result.hp, result.label), (-9, "very unlucky"))
+        self.assertGreater(result.z, -100)
 
     def test_no_fights(self):
         result = luck.aggregate([])
-        self.assertEqual((result.n, result.mean, result.z, result.percentile, result.label, result.health_luck),
-                         (0, None, None, None, None, 0))
+        self.assertEqual((result.n, result.hp, result.z, result.percentile, result.label, result.score),
+                         (0, None, None, None, None, None))
         self.assertEqual(luck.percentile_text(result), "")
 
-    def test_even_luck_is_remarkable_only_over_many_fights(self):
-        self.assertEqual(luck.aggregate([Fake(0.2)] * 3).label, "about even")
-        self.assertEqual(luck.aggregate([Fake(0.2)] * 100).label, "very lucky")
+    def test_hp_is_written_with_a_decimal_below_10(self):
+        cases = {2.44: "+2.4", -9.9: "−9.9", 9.97: "+10", -12.4: "−12", 0: "0.0", -0.01: "0.0", None: "-"}
+        for hp, text in cases.items():
+            self.assertEqual(luck.signed_hp(hp), text, hp)
+
+    def test_hp_colours_are_full_at_the_limit_and_beyond(self):
+        self.assertEqual(luck.color_for_hp(10, 10), luck.color_for(1))
+        self.assertEqual(luck.color_for_hp(-35, 20), luck.color_for(-1))
+        self.assertEqual(luck.color_for_hp(None, 20), luck.color_for(None))
 
     def test_colours_run_from_red_through_grey_to_green(self):
         self.assertEqual(luck.color_for(-1), "#e3365c")
@@ -222,7 +293,8 @@ class IndexLuckTest(unittest.TestCase):
         data = json.loads((self.folder / "matches" / "luck-00000.json").read_text())
         expected = [luck.fight_luck(c["sim-results"], c["result"], c["damage"]) for c in data["combat-info"]]
         stored = [r for r in self.index.luck_fights(any_mode=True, session_ids=["luck-00000"])]
-        self.assertEqual([round(r["luck"], 9) for r in stored], [round(e.luck, 9) for e in expected])
+        for key, field in (("luck", "luck"), ("hp_luck", "hp"), ("expected_taken", "expected_taken"), ("hp_var", "hp_var")):
+            self.assertEqual([round(r[key], 9) for r in stored], [round(getattr(e, field), 9) for e in expected], key)
 
     def test_practice_games_are_left_out_unless_asked_for(self):
         every = {row["session_id"] for row in self.index.luck_fights(any_mode=True)}
@@ -284,17 +356,17 @@ class IndexLuckTest(unittest.TestCase):
         first = min(index.luck_fights(any_mode=True), key=lambda row: row["fight_no"])
         self.assertEqual((first["win_pct"], first["loss_pct"], first["luck"]), (25, 75, 0.75))
 
-    def test_game_luck_is_the_average_of_a_games_fights(self):
+    def test_game_luck_is_the_hp_luck_of_a_games_fights_added_up(self):
         rows = self.index.luck_fights(session_ids=["luck-00001"], any_mode=True)
-        mean, fights = self.index.game_luck(["luck-00001"])["luck-00001"]
+        hp, fights = self.index.game_luck(["luck-00001"])["luck-00001"]
         self.assertEqual(fights, len(rows))
-        self.assertAlmostEqual(mean, sum(row["luck"] for row in rows) / len(rows))
+        self.assertAlmostEqual(hp, sum(row["hp_luck"] for row in rows))
 
     def test_the_schema_version_was_bumped(self):
         con = self.index._conn()
-        self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 4)
+        self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 5)
         columns = {row[1] for row in con.execute("PRAGMA table_info(fights)")}
-        self.assertTrue({"luck", "luck_basis", "health_luck"} <= columns)
+        self.assertTrue({"luck", "luck_basis", "health_luck", "hp_luck", "expected_taken", "hp_var"} <= columns)
 
 
 class SanityTest(unittest.TestCase):
@@ -308,24 +380,27 @@ class SanityTest(unittest.TestCase):
         self.addCleanup(index.close)
         index.rebuild()
         rows = index.luck_fights()
-        return luck.aggregate(type("F", (), {"luck": r["luck"], "health_luck": r["health_luck"]}) for r in rows), \
+        return luck.aggregate(luck.FightLuck(r["luck"], r["luck_basis"], None, r["hp_luck"], r["expected_taken"], r["hp_var"])
+                              for r in rows), \
             luck.histogram((r["luck"] for r in rows), 5)
 
     def test_a_fair_simulator_gives_zero_and_a_flat_histogram(self):
         aggregate, bins = self.mean_and_histogram(0.0, 11)
         self.assertEqual(aggregate.n, 2000)
-        self.assertLess(abs(aggregate.mean), 0.03)
+        self.assertLess(abs(aggregate.raw), 0.03)
+        self.assertLess(abs(aggregate.z), 2.5)
         for count in bins:  # (an even spread: 400 per bin, give or take chance)
             self.assertLess(abs(count - 400), 90)
 
     def test_older_games_ranked_by_outcome_are_fair_too(self):
         aggregate, _ = self.mean_and_histogram(0.0, 13, old_share=1.0)
-        self.assertLess(abs(aggregate.mean), 0.04)
+        self.assertLess(abs(aggregate.raw), 0.04)
+        self.assertLess(abs(aggregate.z), 2.5)
 
     def test_a_lucky_player_reads_clearly_positive(self):
         aggregate, _ = self.mean_and_histogram(0.25, 12)
-        self.assertGreater(aggregate.mean, 0.1)
-        self.assertGreater(aggregate.health_luck, 0)
+        self.assertGreater(aggregate.raw, 0.1)
+        self.assertGreater(aggregate.hp, 0)
         self.assertIn("lucky", aggregate.label)
 
 

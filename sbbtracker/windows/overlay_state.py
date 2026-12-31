@@ -46,7 +46,7 @@ class OverlayState(QObject):
     chances_shown = Signal()  # the fight is over: the odds that were held back can be shown
     sim_error = Signal(str, int)
     adv_lines_added = Signal(dict)
-    luck_changed = Signal(object)  # (this fight's luck, this game's average luck so far), or None when cleared
+    luck_changed = Signal(object)  # (this fight's luck, this game's so far) in HP, or None when cleared
     crocs_changed = Signal(object)  # your Captain Crocs in the shop: {(zone, slot): what it holds} (croc_hover.py)
 
     def __init__(self, players: int = 8):
@@ -64,7 +64,7 @@ class OverlayState(QObject):
         self.in_brawl = False
         self.turn_display_visible = False
         self.sim_events = []  # what the odds panel was told since the last board, in order
-        self.luck = None  # (fight luck, game luck) of the fight just played, until the next board (docs/specs/luck.md)
+        self.luck = None  # (fight luck, game luck) in HP of the fight just played, until the next board (docs/specs/luck.md)
         self.crocs = {}  # what your Crocs in the shop hold, by where they are (log_parser.Crocs.shop_view)
 
     def new_game(self, show_turn_display: bool):

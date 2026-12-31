@@ -22,7 +22,7 @@ class DateFilterTest(unittest.TestCase):
     def test_this_session_only_counts_games_recorded_since_start(self):
         player_stats = stats.PlayerStats()
         player_stats.update_stats("Merlin", "Merlin", "3", "0", "earlier-game", mode="Ranked")
-        stats.session_games.discard("earlier-game")
+        stats.session_games.clear()  # (with the games other tests recorded in this process)
         player_stats.update_stats("Geppetto", "Geppetto", "1", "0", "this-game", mode="Ranked")
         selected = player_stats.select(*mw.get_date_range(mw.this_session))
         self.assertEqual(list(selected["SessionId"]), ["this-game"])

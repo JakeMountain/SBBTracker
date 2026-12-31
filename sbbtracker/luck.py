@@ -1,16 +1,24 @@
 """
 The luck meter (docs/specs/luck.md). No Qt and no pandas: the overlay, the history index and the Luck tab all use it.
 
-How lucky was a fight? The simulator plays it out thousands of times, each run ending with a *margin* from your side
-(the damage you dealt for a win, 0 for a draw, minus the damage you took for a loss). The real fight's margin is ranked
-among those:
+How lucky was a fight? The simulator plays it out thousands of times. **Luck is the HP the real fight saved you**:
+
+    hp = the damage the simulator expected you to take, on average - the damage you took
+
+A win or a draw takes 0. So a fight you couldn't lose has no luck however hard you hit, a coin flip that goes wrong costs
+what losing it cost, and turning a likely loss into a win is worth the most. If the simulator is right it averages 0.
+
+**Raw luck** is the older, second number: where the fight's *margin* (the damage you dealt for a win, 0 for a draw,
+minus the damage you took for a loss) ranks among the simulated ones, so damage dealt counts as much as damage taken:
 
     luck = P(sim margin < real margin) - P(sim margin > real margin)       -1 ... +1
 
-0 is the simulator's median outcome, +1 the best it thought possible, -1 the worst. When the fight showed that the
-simulator had the boards wrong (a card came out of an opponent's hand, or one it assumed there didn't), the odds are
-the ones worked out again after the fight (`known_odds`): what wasn't known before it isn't luck. A fight saved before the margins
-were (only win / tie / loss percentages) is ranked by outcome alone: loss < draw < win.
+For a fair simulator it is spread evenly over -1...+1, which makes it the one to check the simulator with.
+
+When the fight showed that the simulator had the boards wrong (a card came out of an opponent's hand, or one it assumed
+there didn't), the odds are the ones worked out again after the fight (`known_odds`): what wasn't known before it isn't
+luck. A fight saved before the margins were (only win / tie / loss percentages and average damage) is ranked by outcome
+alone, loss < draw < win, and its expected damage is the chance of a loss times the average loss.
 """
 import math
 from dataclasses import dataclass
@@ -20,25 +28,51 @@ BASIS_MARGIN = "margin"
 BASIS_OUTCOME = "outcome"
 RESULTS = ("win", "loss", "draw")
 
-# The luck of a fair fight is spread evenly over -1...+1: standard deviation 1/sqrt(3).
-LUCK_SD = 1 / math.sqrt(3)
+# HP luck that gets the full red or green. Over 80 real games a fight's was 2.3 HP from 0 on average (standard deviation),
+# a game's 8.
+FIGHT_FULL_HP = 10
+GAME_FULL_HP = 20
+# For a fight saved without its margins: how far a loss's damage spreads around its average (the median over the fights
+# that have them), and how many runs the odds stand for.
+LOSS_SPREAD = 0.16
+OUTCOME_RUNS = 1000
 
 
 @dataclass(frozen=True)
 class FightLuck:
-    luck: float  # -1 ... +1
+    luck: float  # raw luck, -1 ... +1
     basis: str  # BASIS_MARGIN or BASIS_OUTCOME
     health_luck: Optional[float] = None  # the real margin minus the simulator's average margin; None if unknown
+    hp: Optional[float] = None  # the luck: expected damage taken minus damage taken; None if unknown
+    expected_taken: Optional[float] = None  # the damage the simulator expected you to take
+    hp_var: float = 0.0  # how much `hp` varies by chance (a variance), for the verdict on a run of fights
+    result: Optional[str] = None  # one of RESULTS
+    win: float = 0.0  # the simulator's chances, 0 ... 1
+    loss: float = 0.0
 
 
 @dataclass(frozen=True)
 class Aggregate:
-    mean: Optional[float]  # None without fights
+    hp: Optional[float]  # the sum of the fights' HP luck; None without fights
     n: int
-    z: Optional[float]  # how far the mean is from 0 if every fight were fair
-    percentile: Optional[float]  # 0...1: the share of runs like this that you were luckier than (Phi(z))
-    label: Optional[str]
-    health_luck: float  # the sum of the fights' health luck
+    z: Optional[float] = None  # `hp` in standard deviations of what chance alone gives in these fights
+    percentile: Optional[float] = None  # 0...1: the share of runs like this that you were luckier than (Phi(z))
+    label: Optional[str] = None
+    raw: Optional[float] = None  # the average raw luck
+    expected_taken: float = 0.0  # the damage the simulator expected you to take in all
+    wins: int = 0
+    expected_wins: float = 0.0
+    underdog_wins: int = 0  # won when a loss was likelier
+    favorite_losses: int = 0  # lost when a win was likelier
+
+    @property
+    def taken(self) -> float:
+        return self.expected_taken - (self.hp or 0.0)
+
+    @property
+    def score(self) -> Optional[float]:
+        """The percentile on -1...+1, for the gauge."""
+        return None if self.percentile is None else 2 * self.percentile - 1
 
 
 def _count_map(margins) -> dict:
@@ -111,6 +145,33 @@ def known_odds(sim_results: dict) -> dict:
     return sim_results
 
 
+def _taken(sim_results: dict, margins: dict, result, margin: Optional[int]):
+    """(hp, expected damage taken, variance) of a fight, from the damage you took in the simulator's runs; all but the
+    variance None when it can't be told. A loss saved without its damage counts as an average one."""
+    if margins:
+        runs = sum(margins.values())
+        losses = sum(count for m, count in margins.items() if m < 0)
+        expected = sum(-m * count for m, count in margins.items() if m < 0) / runs
+        square = sum(m * m * count for m, count in margins.items() if m < 0) / runs
+        average_loss = expected * runs / losses if losses else None
+    else:
+        loss = _fraction(sim_results.get("loss-percent"))
+        try:
+            average_loss = float(sim_results.get("loss-dmg"))
+        except (TypeError, ValueError):
+            return None, None, 0.0
+        runs, expected = OUTCOME_RUNS, loss * average_loss
+        square = expected * average_loss * (1 + LOSS_SPREAD ** 2)
+    taken = 0.0 if result != "loss" else -margin if margin is not None else average_loss
+    if taken is None:
+        return None, None, 0.0
+    # The real fight counts as one more run: an outcome the simulator never saw is very unlikely, not impossible (which
+    # would make its variance 0 and the verdict infinite).
+    mean = (expected * runs + taken) / (runs + 1)
+    variance = (square * runs + taken * taken) / (runs + 1) - mean * mean
+    return expected - taken, expected, max(0.0, variance)
+
+
 def fight_luck(sim_results, result, damage) -> Optional[FightLuck]:
     """The luck of one fight, from the simulator's summary saved with it (`sim_summary.summarize_simulation`), the real
     `result` ("win" / "loss" / "draw") and the `damage` it dealt or took. None when it can't be told: the simulator
@@ -120,20 +181,22 @@ def fight_luck(sim_results, result, damage) -> Optional[FightLuck]:
     sim_results = known_odds(sim_results)
     margins = _count_map(sim_results.get("margins"))
     margin = real_margin(result, damage)
+    odds = _outcome_odds(sim_results, margins)
+    if odds is None:
+        return None
+    win, tie, loss = odds
+    hp, expected_taken, hp_var = _taken(sim_results, margins, result, margin)
+    rest = dict(hp=hp, expected_taken=expected_taken, hp_var=hp_var, result=result, win=win, loss=loss)
     if margins and margin is not None:
         total = sum(margins.values())
         below = sum(c for m, c in margins.items() if m < margin)
         above = sum(c for m, c in margins.items() if m > margin)
         expected = sum(m * c for m, c in margins.items()) / total
-        return FightLuck((below - above) / total, BASIS_MARGIN, margin - expected)
-    odds = _outcome_odds(sim_results, margins)
-    if odds is None:
-        return None
-    win, tie, loss = odds
+        return FightLuck((below - above) / total, BASIS_MARGIN, margin - expected, **rest)
     luck = {"win": loss + tie, "draw": loss - win, "loss": -(win + tie)}[result]
     expected = expected_margin(sim_results, margins)
     health = margin - expected if margin is not None and expected is not None else None
-    return FightLuck(max(-1.0, min(1.0, luck)), BASIS_OUTCOME, health)
+    return FightLuck(max(-1.0, min(1.0, luck)), BASIS_OUTCOME, health, **rest)
 
 
 def normal_cdf(z: float) -> float:
@@ -141,7 +204,7 @@ def normal_cdf(z: float) -> float:
 
 
 def fight_label(luck: Optional[float]) -> str:
-    """"very unlucky" ... "very lucky" for one fight's luck."""
+    """"very unlucky" ... "very lucky" for one fight's raw luck."""
     if luck is None:
         return ""
     if luck > 0.6:
@@ -170,17 +233,22 @@ def z_label(z: Optional[float]) -> str:
     return f"very {word}"
 
 
-def aggregate(fights: Iterable) -> Aggregate:
-    """The average luck of fights (anything with `.luck`, and `.health_luck` that may be None) and how remarkable it is:
-    z = mean * sqrt(3n)."""
+def aggregate(fights: Iterable[FightLuck]) -> Aggregate:
+    """The HP luck of a run of fights and how remarkable it is: z = the sum over the square root of the fights' summed
+    variance. A fight whose HP luck isn't known still counts for the wins and the raw luck."""
     fights = list(fights)
     n = len(fights)
-    health = sum(f.health_luck for f in fights if getattr(f, "health_luck", None) is not None)
     if not n:
-        return Aggregate(None, 0, None, None, None, 0.0)
-    mean = sum(f.luck for f in fights) / n
-    z = mean * math.sqrt(3 * n)
-    return Aggregate(mean, n, z, normal_cdf(z), z_label(z), health)
+        return Aggregate(None, 0)
+    known = [f for f in fights if f.hp is not None]
+    hp = sum(f.hp for f in known)
+    variance = sum(f.hp_var for f in known)
+    z = hp / math.sqrt(variance) if variance > 0 else 0.0  # (no variance: every fight went the only way it could)
+    return Aggregate(hp, n, z, normal_cdf(z), z_label(z), raw=sum(f.luck for f in fights) / n,
+                     expected_taken=sum(f.expected_taken for f in known),
+                     wins=sum(f.result == "win" for f in fights), expected_wins=sum(f.win for f in fights),
+                     underdog_wins=sum(f.result == "win" and f.win < f.loss for f in fights),
+                     favorite_losses=sum(f.result == "loss" and f.win > f.loss for f in fights))
 
 
 def percentile_text(aggregate_: Aggregate) -> str:
@@ -232,6 +300,16 @@ def signed(value: Optional[float], digits: int = 2) -> str:
         return "-"
     text = f"{value:+.{digits}f}"
     return text.replace("-", "−") if float(text) != 0 else f"{0:.{digits}f}"
+
+
+def signed_hp(hp: Optional[float]) -> str:
+    """"+2.4", "−12": one decimal below 10, whole numbers from there; "-" for no value."""
+    return signed(hp, 0 if hp is not None and abs(hp) >= 9.95 else 1)
+
+
+def color_for_hp(hp: Optional[float], full: float) -> str:
+    """`color_for` HP luck: full red or green at `full` HP (FIGHT_FULL_HP for a fight, GAME_FULL_HP for a game)."""
+    return color_for(None if hp is None else hp / full)
 
 
 def histogram(lucks: Iterable[float], bins: int = 10) -> list:

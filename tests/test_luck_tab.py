@@ -18,7 +18,7 @@ app = QApplication.instance() or QApplication([])
 from sbbtracker import game, luck, settings, stats  # noqa: E402
 from sbbtracker.history_index import HistoryIndex  # noqa: E402
 from sbbtracker.windows import main_windows as mw, overlays  # noqa: E402
-from sbbtracker.windows.luck_tab import FightTable, LuckTab  # noqa: E402
+from sbbtracker.windows.luck_tab import FightTable, LuckTab, extremes, odds_text  # noqa: E402
 from sbbtracker.windows.overlay_state import OverlayState  # noqa: E402
 from sbbtracker.windows.unit_stats_tab import StatsFilters  # noqa: E402
 from tests import luck_history  # noqa: E402
@@ -29,6 +29,10 @@ MODES = ["Ranked + SBB99", "Ranked", "SBB99", "Practice", "Group"]
 
 def date_range(label):
     return {"This session": (stats.THIS_SESSION, "2999-01-01")}.get(label, ("1970-01-01", "2999-01-01"))
+
+
+def live_fight(hp):
+    return luck.FightLuck(0.5, "margin", None, hp, 10.0, 4.0, "win", 0.5, 0.5)
 
 
 class Window:
@@ -91,23 +95,26 @@ class LuckTabTest(unittest.TestCase):
         self.assertFalse(tab.scroll.isHidden())
         lifetime = tab.loaded.lifetime
         self.assertGreater(len(lifetime), 100)
-        self.assertEqual(tab.lifetime_card.fights.text(), f"{len(lifetime)} fights")
-        mean = sum(row["luck"] for row in lifetime) / len(lifetime)
-        self.assertEqual(tab.lifetime_card.number.text(), luck.signed(mean))
+        total, games = sum(row["hp_luck"] for row in lifetime), len({row["session_id"] for row in lifetime})
+        self.assertEqual(tab.lifetime_card.fights.text(), f"{len(lifetime)} fights - {luck.signed_hp(total)} HP in all")
+        self.assertEqual(tab.lifetime_card.number.text(), f"{luck.signed_hp(total / games)} HP")  # (a game, on average)
+        session_hp = sum(row["hp_luck"] for row in tab.loaded.session)
+        self.assertEqual(tab.session_card.number.text(), f"{luck.signed_hp(session_hp)} HP")  # (in all)
         self.assertIn("of runs like this", tab.lifetime_card.percentile.text())
-        self.assertIn("health vs expected", tab.lifetime_card.health.text())
-        self.assertEqual(tab.lifetime_card.gauge.value, mean)
+        wins = sum(row["result"] == "win" for row in lifetime)
+        self.assertIn(f"Won {wins}, expected ", tab.lifetime_card.wins.text())
+        taken = sum(row["damage"] for row in lifetime if row["result"] == "loss")
+        self.assertIn(f"Took {taken} damage, expected ", tab.lifetime_card.taken.text())
+        self.assertTrue(-1 <= tab.lifetime_card.gauge.value <= 1)
         self.assertEqual(tab.session_card.fights.text(), f"{len(self.index.luck_fights(session_ids=['luck-00054', 'luck-00058', 'luck-00059']))} fights")
         self.assertEqual(tab.game_card.fights.text(), "8 fights")  # the newest game, whatever its mode
         self.assertIn("fights in", tab.header.text())
-        self.assertIn("by win, draw or loss only", tab.header.text())  # older games rank by outcome
+        self.assertIn("with averages only", tab.header.text())  # older games have no margins
         for table in (tab.best_table, tab.worst_table):
             self.assertEqual(table.rowCount(), 5)
-        best = [float(tab.best_table.item(row, 5).text().replace("−", "-")) for row in range(5)]
-        worst = [float(tab.worst_table.item(row, 5).text().replace("−", "-")) for row in range(5)]
-        self.assertEqual(best, sorted(best, reverse=True))
-        self.assertEqual(worst, sorted(worst))
-        self.assertGreaterEqual(min(best), max(worst))
+        for table, result, chance in ((tab.best_table, "win", "win_pct"), (tab.worst_table, "loss", "loss_pct")):
+            self.assertEqual([row[chance] for row in table.rows],
+                             sorted(row[chance] for row in lifetime if row["result"] == result)[:5])
         self.assertIn(" vs ", tab.best_table.item(0, 2).text())
 
     def test_heroes_show_their_display_names(self):
@@ -122,8 +129,24 @@ class LuckTabTest(unittest.TestCase):
         tab.best_table.show_rows([dict(tab.best_table.rows[0], hero="SBB_HERO_GANDALF", opponent_hero="BigBadWolf")])
         self.assertEqual(tab.best_table.item(0, 2).text(), "Pup the Magic Dragon vs Big Bad Wolf")
         # the verdict reads "more than 99.9%", never 100%
-        self.assertNotIn("100", percentile_line(luck.aggregate([luck.FightLuck(0.9, "margin")] * 50)))
-        self.assertIn("More than 99.9%", percentile_line(luck.aggregate([luck.FightLuck(0.9, "margin")] * 50)))
+        lucky = percentile_line(luck.aggregate([live_fight(9)] * 50))
+        self.assertNotIn("100", lucky)
+        self.assertIn("More than 99.9%", lucky)
+
+    def test_the_tables_are_the_unlikeliest_wins_and_losses_not_the_most_hp(self):
+        def fight(result, win, loss, hp):
+            return {"result": result, "win_pct": win, "loss_pct": loss, "hp_luck": hp}
+        early, late = fight("win", 5, 90, 3), fight("win", 30, 65, 14)  # (more HP at stake later in a game)
+        bad_beat, coin_flip = fight("loss", 92, 6, -4), fight("loss", 48, 45, -15)
+        rest = [fight("win", 80, 15, 2), fight("loss", 10, 85, -1), fight("draw", 1, 98, 20), fight("win", None, None, 9)]
+        self.assertEqual(extremes([late, coin_flip, *rest, bad_beat, early]), ([early, late], [bad_beat, coin_flip]))
+        bigger = fight("win", 5, 90, 8)
+        self.assertEqual(extremes([early, bigger])[0], [bigger, early])  # (equal chances: the HP at stake)
+
+    def test_a_small_chance_never_reads_as_0(self):
+        cases = {0: "0", 0.3: "<1", 1.2: "1", 45.6: "46", 99.6: ">99", 100: "100", None: "-"}
+        for percent, text in cases.items():
+            self.assertEqual(odds_text(percent), text, percent)
 
     def test_the_graphs_use_a_layout_that_follows_the_size(self):
         tab = self.make()
@@ -155,18 +178,18 @@ class LuckTabTest(unittest.TestCase):
         self.assertFalse(modes & {row["session_id"] for row in tab.loaded.lifetime})
 
     def test_the_game_in_progress_is_shown_live(self):
-        live = [luck.FightLuck(0.5, "margin", 4), luck.FightLuck(0.7, "margin", 2)]
+        live = [live_fight(4), live_fight(2.5)]
         tab = self.make(live=lambda: live)
         self.assertEqual(tab.game_card.fights.text(), "2 fights")
         self.assertIn("in progress", tab.game_card.title.text())
-        self.assertEqual(tab.game_card.number.text(), "+0.60")
-        self.assertEqual(tab.game_card.health.text(), "+6 health vs expected")
-        live.append(luck.FightLuck(-0.1, "margin", -1))
+        self.assertEqual(tab.game_card.number.text(), "+6.5 HP")
+        self.assertEqual(tab.game_card.taken.text(), "Took 14 damage, expected 20.0")
+        live.append(live_fight(-1))
         tab.live_updated()
         self.assertEqual(tab.game_card.fights.text(), "3 fights")
 
     def test_a_live_game_alone_is_enough_to_show_the_tab(self):
-        tab = self.make(self.empty, live=lambda: [luck.FightLuck(0.4, "margin", 1)], last=None)
+        tab = self.make(self.empty, live=lambda: [live_fight(1)], last=None)
         self.assertFalse(tab.scroll.isHidden())
 
     def test_the_session_filter_restricts_the_lifetime_card(self):
@@ -255,20 +278,21 @@ class OverlayLuckTest(unittest.TestCase):
     def test_the_line_appears_after_a_fight_under_the_odds_in_both_windows(self):
         for window in self.windows:
             self.assertFalse(self.shown(window))
-        self.state.show_luck(0.62, 0.18)
+        self.state.show_luck(6.2, -12.4)
         for window in self.windows:
             self.assertTrue(self.shown(window))
             text = window.luck_line.text()
-            self.assertIn("+0.62", text)
-            self.assertIn("+0.18", text)
-            self.assertIn(luck.color_for(0.62), text)
+            self.assertIn("+6.2&nbsp;HP", text)
+            self.assertIn("−12&nbsp;HP", text)
+            self.assertIn(luck.color_for(0.62), text)  # (full green at 10 HP for a fight, full red at 20 for a game)
+            self.assertIn(luck.color_for(-0.62), text)
             odds = window.simulation_stats
             self.assertEqual(window.luck_line.x(), odds.x())
             self.assertGreaterEqual(window.luck_line.y(), min(odds.y() + odds.height(), odds.y()))
 
     def test_the_next_board_clears_it(self):
-        self.state.show_luck(-0.4, -0.1)
-        self.assertIn("−0.40", self.windows[0].luck_line.text())
+        self.state.show_luck(-4, -1)
+        self.assertIn("−4.0", self.windows[0].luck_line.text())
         self.state.reset_chances()  # the main window does this with every board
         self.assertIsNone(self.state.luck)
         for window in self.windows:
@@ -282,12 +306,12 @@ class OverlayLuckTest(unittest.TestCase):
             self.assertTrue(self.shown(window))
 
     def test_a_window_made_later_draws_it(self):
-        self.state.show_luck(0.9, 0.2)
+        self.state.show_luck(9, 2)
         late = overlays.OverlayWindow(QWidget(), self.state)
         self.addCleanup(late.close)
         late.show()
         self.assertTrue(self.shown(late))
-        self.assertIn("+0.90", late.luck_line.text())
+        self.assertIn("+9.0", late.luck_line.text())
 
     def test_the_line_follows_the_odds_when_they_move(self):
         window = self.windows[0]
@@ -345,6 +369,32 @@ class OverlayLuckTest(unittest.TestCase):
         self.assertIsNone(self.state.luck)
 
 
+class LuckColumnTest(unittest.TestCase):
+    def test_it_fills_in_once_the_index_is_built(self):
+        """After an update the index is rebuilt in the background, while Match History is already showing: its Luck
+        column stayed empty until something else redrew the table."""
+        from tests.test_stats import make_stats, random_matches
+        matches = random_matches(3)
+        matches["Mode"] = "Ranked"
+        index = mock.Mock(syncing=True)
+        index.wait_until_current.return_value = False
+        index.game_luck.return_value = {}
+        with mock.patch.object(mw.history_index, "default_index", return_value=index):
+            history = mw.MatchHistory(None, make_stats(matches))
+            self.addCleanup(history.close)
+
+            def shown():
+                return [history.match_history_table.item(row, 5).text() for row in range(3)]
+            history.check_index()
+            self.assertEqual(shown(), ["", "", ""])
+            self.assertTrue(history.index_timer.isActive())
+            index.wait_until_current.return_value = True
+            index.game_luck.return_value = {"s0": (5.0, 12)}
+            history.check_index()
+            self.assertEqual(shown(), ["", "", "+5.0"])  # (newest first)
+            self.assertFalse(history.index_timer.isActive())
+
+
 class MainWindowLuckTest(unittest.TestCase):
     """update_luck: the fight's result and the simulator's odds arrive in either order."""
 
@@ -370,21 +420,21 @@ class MainWindowLuckTest(unittest.TestCase):
         self.window.end_simulation(3, self.summary)
         self.assertEqual(self.shown, [])
         self.window.fight_result_seen(3, "win", 6)
-        self.assertEqual(self.shown, [(0.5, 0.5)])
+        self.assertEqual(self.shown, [(3, 3)])  # (half the runs took 6)
         self.window.luck_tab.live_updated.assert_called_once()
 
     def test_result_then_odds(self):
         self.window.fight_result_seen(3, "loss", 6)
         self.assertEqual(self.shown, [])
         self.window.end_simulation(3, self.summary)
-        self.assertEqual(self.shown, [(-0.5, -0.5)])
+        self.assertEqual(self.shown, [(-3, -3)])
 
-    def test_the_game_average_follows_the_fights(self):
+    def test_the_game_total_follows_the_fights(self):
         for round_number, result in ((1, "win"), (2, "loss")):
             self.window.last_fight_round = round_number
             self.window.end_simulation(round_number, self.summary)
             self.window.fight_result_seen(round_number, result, 6)
-        self.assertEqual(self.shown, [(0.5, 0.5), (-0.5, 0.0)])
+        self.assertEqual(self.shown, [(3, 3), (-3, 0)])
 
     def test_a_fight_counts_once(self):
         self.window.end_simulation(3, self.summary)
@@ -400,7 +450,7 @@ class MainWindowLuckTest(unittest.TestCase):
         self.window.end_simulation(3, self.summary)
         self.window.fight_result_seen(3, "win", 6)
         self.window.end_hindsight(3, self.AFTER, {"hand": "Time Flies x1"})
-        self.assertEqual(self.shown, [(0.5, 0.5), (0.75, 0.75)])
+        self.assertEqual(self.shown, [(3, 3), (4.5, 4.5)])
         self.assertEqual([fight.luck for fight in self.window.game_luck.values()], [0.75])  # (still one fight)
         self.window.player_stats.save_match_info.assert_not_called()  # (the game goes on)
 
@@ -408,7 +458,7 @@ class MainWindowLuckTest(unittest.TestCase):
         self.window.sim_results[3] = {"error": "Captain Croc: contents unknown"}
         self.window.fight_result_seen(3, "win", 6)
         self.window.end_hindsight(3, self.AFTER, {"croc": "Cat x1"})
-        self.assertEqual(self.shown, [(0.75, 0.75)])
+        self.assertEqual(self.shown, [(4.5, 4.5)])
 
     def test_odds_that_come_after_the_next_board_leave_the_overlay_line_alone(self):
         self.window.end_simulation(3, self.summary)

@@ -842,7 +842,7 @@ class SBBTracker(QMainWindow):
         self.update_luck(round_num)
 
     def update_luck(self, round_num, again=False):
-        """Rank the fight just played among the simulator's results, once it has both (they arrive in either order):
+        """Measure the fight just played against the simulator's results, once it has both (they arrive in either order):
         the overlay line, and the Luck tab's live card. `again`: its odds were worked out again after it."""
         if not settings.get(settings.luck_meter) or (round_num in self.game_luck and not again):
             return
@@ -860,7 +860,8 @@ class SBBTracker(QMainWindow):
         self.game_luck[round_num] = fight
         game = luck.aggregate(self.game_luck.values())
         if round_num == self.last_fight_round:  # (the line belongs to the newest fight: a later board cleared it)
-            self.overlay_state.show_luck(fight.luck, game.mean)
+            if fight.hp is not None:
+                self.overlay_state.show_luck(fight.hp, game.hp)
         self.luck_tab.live_updated()
 
     def shop_luck_games(self):
@@ -1138,6 +1139,8 @@ class MatchHistory(QWidget):
         paged_table = QWidget()
         self.paged_table = paged_table
         self.luck_column_shown = True
+        self.index_timer = QTimer(self)  # runs while the history index is being built (update_luck_column)
+        self.index_timer.timeout.connect(self.check_index)
         # room for every column plus the row numbers, frame and margins (a fixed 533 px cut off Mode)
         columns = sum(self.match_history_table.columnWidth(i) for i in range(self.match_history_table.columnCount()))
         paged_table.setFixedWidth(columns + 170)
@@ -1241,24 +1244,33 @@ QTabBar::tab:right{
             self.update_luck_column()
 
     def update_luck_column(self):
-        """The average luck of each game on this page, coloured like the overlay line."""
+        """The HP luck of each game on this page, coloured like the overlay line."""
         table = self.match_history_table
         if not self.luck_column_shown:
             return
+        index = history_index.default_index()
+        if index.syncing and not index.wait_until_current(0):
+            self.index_timer.start(1000)  # (rebuilt at start-up, after an update: read again once it's done)
         ids = self.player_stats.get_page_session_ids(self.page)
         try:
-            luck_of = history_index.default_index().game_luck([i for i in ids if i])
+            luck_of = index.game_luck([i for i in ids if i])
         except Exception:
             logging.exception("Couldn't read the luck of the games")
             luck_of = {}
         for row, session_id in enumerate(ids):
-            mean, fights = luck_of.get(session_id, (None, 0))
-            item = QTableWidgetItem(luck.signed(mean) if mean is not None else "")
+            hp, fights = luck_of.get(session_id, (None, 0))
+            item = QTableWidgetItem(luck.signed_hp(hp) if hp is not None else "")
             item.setTextAlignment(Qt.AlignCenter)
-            if mean is not None:
-                item.setForeground(QColor(luck.color_for(mean)))
-                item.setToolTip(tr("{0} fights").format(fights))
+            if hp is not None:
+                item.setForeground(QColor(luck.color_for_hp(hp, luck.GAME_FULL_HP)))
+                item.setToolTip(tr("HP saved (+) or lost (−) against the simulator's odds, over {0} fights")
+                                .format(fights))
             table.setItem(row, 5, item)
+
+    def check_index(self):
+        if history_index.default_index().wait_until_current(0):
+            self.index_timer.stop()
+            self.update_luck_column()
 
     def page_up(self):
         if self.page < self.player_stats.get_num_pages():
