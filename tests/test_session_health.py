@@ -320,7 +320,7 @@ class StatsTest(unittest.TestCase):
         views = SimpleNamespace(update_history_table=mock.Mock(), update_stats_table=mock.Mock(),
                                 update_tables=mock.Mock(), update_graph=mock.Mock(), mark_stale=mock.Mock())
         window = SimpleNamespace(player_stats=player_stats, match_history=views, around_the_world=views,
-                                 stats_graph=views, unit_stats_tab=views,
+                                 stats_graph=views, unit_stats_tab=views, reload_accounts=mock.Mock(),
                                  luck_tab=SimpleNamespace(mark_stale=mock.Mock()))
         window.refresh_stats_views = lambda: mw.SBBTracker.refresh_stats_views(window)
         window.stats_edited = lambda: mw.SBBTracker.stats_edited(window)

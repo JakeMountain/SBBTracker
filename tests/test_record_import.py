@@ -213,7 +213,7 @@ def history(rows):
 
 
 def row(start, end, placement, timestamp, mmr, session_id, mode="Ranked"):
-    return [start, end, placement, timestamp, mmr, session_id, mode]
+    return [start, end, placement, timestamp, mmr, session_id, mode, ""]
 
 
 def found_game(start="Mask", end="Gwen", placement=3, mmr=25, match_id=SESSION, time=datetime(2026, 12, 7, 22, 0),

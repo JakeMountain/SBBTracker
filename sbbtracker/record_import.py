@@ -67,6 +67,8 @@ class FoundGame:
     mmr: int = 0
     mode: str = UNKNOWN_MODE
     outcome: Optional[str] = None
+    account_id: Optional[str] = None  # whose game it is (the permanent account id), and their name then
+    name: Optional[str] = None
 
 
 @lru_cache(maxsize=1)
@@ -159,6 +161,7 @@ def read_game(path: Path, time: datetime, match_id: Optional[str], session_id: O
         logging.warning(f"Couldn't read the record file {path.name}: {e}")
         found.outcome = UNREADABLE
         return found
+    found.account_id, found.name = game.my_id, game.players.get(game.my_id)
     if not game.finished or match_id is None:
         # (a game still being played is left to the log reader, and looked at again next time)
         found.outcome = UNFINISHED if now - time > SETTLED_AFTER else None
@@ -212,6 +215,12 @@ def find_games(folder: Path = None, memory: dict = None, everything=False, now: 
         if progress:
             progress(done, len(todo))
     return found
+
+
+def read_all(folder: Path = None) -> List[FoundGame]:
+    """Every record file, whatever was done with it before: for working out whose the matches already in the history
+    are (accounts.work_out). Not for add_games, which would bring deleted matches back."""
+    return find_games(folder, memory={"files": {}}, everything=True)
 
 
 _SESSION_LINE = re.compile(rb"\[ActionConnectionInfo\] SessionId:([0-9A-Za-z\-]+)")
@@ -303,7 +312,7 @@ def merge(df: pd.DataFrame, found: List[FoundGame], options: dict):
         rows.append((position, game.time, {
             "StartingHero": game.starting_hero, "EndingHero": game.ending_hero, "Placement": game.placement,
             "Timestamp": game.time.strftime("%Y-%m-%d"), "+/-MMR": game.mmr, "SessionId": match_id,
-            "Mode": game.mode}))
+            "Mode": game.mode, "AccountId": game.account_id or ""}))
     rows.sort(key=lambda r: (r[0], r[1]))
     pieces, start = [], 0
     for position, _, row in rows:
