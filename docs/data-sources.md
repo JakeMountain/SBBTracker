@@ -166,6 +166,12 @@ Since 4.22 the rule is an allowlist (`log_parser.BOARD_END_EVENTS`):
 
 A board without a hero is still logged as an error, as a last check.
 
+**When the game changes a line's format**, the tracker counts the lines of a kind it knows but couldn't read
+(`LogState.unreadable`, per game). From `UNREADABLE_LIMIT` (5) on, the main window says so above the tabs, and names
+the game's build when it isn't `log_parser.TESTED_BUILD`. Update that constant along with the logs in
+`tests/fixtures` (a test compares them). An event that is *renamed* isn't counted: to the parser it is an unknown
+event, like a new cosmetic one.
+
 `ActionSummonCharacter`, `ActionSlayTrigger` and `ActionDeathTrigger` are named in the parser, but none appeared
 in 0.74.16 logs. Summons arrive as `ActionCreateCard` during the fight.
 
@@ -413,7 +419,8 @@ fails for an in-pool card with neither a simulator class nor an entry, with its 
 | `record-import.json` | Which of the game's record files were already imported, and what became of each (added, already in the history, not saved, unfinished...). File names and outcomes only. Deleting it makes the next start look at every record file again, which can bring back deleted matches |
 | `settings.json` | Settings, including `settings-version` for migrations |
 | `logfile.offset` | How far into `Player.log` the tracker has read (pygtail) |
-| `sbbtracker.log` | The tracker's own log. Rewritten at each start |
+| `sbbtracker.log`, `sbbtracker-prev.log` | The tracker's own log, and the one from the run before (moved aside at each start) |
+| `stats-damaged-<date>-<time>.csv` | A `stats.csv` that couldn't be read at start-up, copied before the first save replaced it. Never read or deleted by the tracker |
 | `sbbtracker.lock` | Single-instance lock |
 | `patch_notes.txt`, `error_board.json`, `last_combat.json` | Release notes for the update banner, a board the simulator failed on, and the last fight (the "Export last combat" button) |
 
@@ -429,6 +436,6 @@ fails for an in-pool card with neither a simulator class nor an entry, with its 
   - the server IP becomes `0.0.0.0`;
   - the match json drops your display name.
 
-  "Send logs" sends the whole `Player.log`, `Player-prev.log` and `sbbtracker.log`, anonymized the same way. The
+  "Send logs" sends the whole `Player.log`, `Player-prev.log`, `sbbtracker.log` and `sbbtracker-prev.log`, anonymized the same way. The
   server is in `server/log-upload`. Up to 4.20.0, names, account ids and the IP were sent as they were.
 - Nothing else. The original tracker's sbbtracker.com upload is gone, and its setting does nothing.

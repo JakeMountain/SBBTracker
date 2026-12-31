@@ -89,7 +89,8 @@ in the tracker, open Settings → Data → **Save logs for a bug report** right 
 your Desktop with the session ticket removed and player names replaced; attach that zip.
 
 To attach logs by hand instead, two files help most:
-* `%APPDATA%\SBBTracker\sbbtracker.log` (the tracker's own log; safe to share)
+* `%APPDATA%\SBBTracker\sbbtracker.log` (the tracker's own log; safe to share). If the tracker was restarted since the
+  problem, take `sbbtracker-prev.log` next to it
 * `%USERPROFILE%\AppData\LocalLow\Good Luck Games\Storybook Brawl\Player.log` (the game's log; the game
   overwrites it on each launch, so copy it right after the game in question)
 

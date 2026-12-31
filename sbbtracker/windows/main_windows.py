@@ -330,6 +330,7 @@ class LogThread(QThread):
     hero_discover = Signal(list)
     hindsight = Signal(object, object, int)  # boards with what the fight revealed of a hand, revealed, round
     fight_result = Signal(int, str, int)  # round, "win" / "loss" / "draw", the damage: for the luck meter
+    log_unreadable = Signal(int, str)  # lines of this game's log that couldn't be read, the game's build
     crocs_update = Signal(object)  # your Captain Crocs in the shop and what they hold (log_parser.JOB_CROCS)
 
     def run(self):
@@ -486,12 +487,18 @@ class SBBTracker(QMainWindow):
         self.update_banner.addAction(no_update)
         self.update_banner.hide()
 
+        self.log_warning = QLabel()  # (above the tabs, so it shows whichever one is open)
+        self.log_warning.setWordWrap(True)
+        self.log_warning.setStyleSheet("QLabel { background: #ffb300; color: #202020; padding: 8px; }")
+        self.log_warning.hide()
+
         self.setWindowIcon(QIcon(asset_utils.get_asset("icon.png")))
 
         main_widget = QWidget()
         main_layout = QVBoxLayout(main_widget)
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.addWidget(self.update_banner)
+        main_layout.addWidget(self.log_warning)
         main_layout.addWidget(main_tabs)
 
         self.setCentralWidget(main_widget)
@@ -519,6 +526,7 @@ class SBBTracker(QMainWindow):
         self.log_updates.hindsight.connect(self.simulate_hindsight)
         self.log_updates.fight_result.connect(self.fight_result_seen)
         self.log_updates.crocs_update.connect(self.overlay_state.set_crocs)
+        self.log_updates.log_unreadable.connect(self.show_log_warning)
 
         self.board_queue = Queue()
         self.simulation = SimulationThread(self.board_queue)
@@ -606,7 +614,18 @@ class SBBTracker(QMainWindow):
             self.player_ids.append(player_id)
         return self.player_ids.index(player_id)
 
+    def show_log_warning(self, count, build_id):
+        """The game writes its log in a way this version can't read. Shown until the next game starts."""
+        text = tr("SBBTracker couldn't read some of this game's log, so boards, odds and results may be missing or "
+                  "wrong. The game may have been updated: check for a tracker update in Settings, or report a bug.")
+        text += " (" + tr("Unreadable lines") + f": {count}"
+        if build_id and build_id != log_parser.TESTED_BUILD:
+            text += "; " + tr("game version") + f" {build_id}, " + tr("tested with") + f" {log_parser.TESTED_BUILD}"
+        self.log_warning.setText(text + ")")
+        self.log_warning.show()
+
     def new_game(self, matchmaking):
+        self.log_warning.hide()
         self.matchmaking_mode = matchmaking
         self.player_ids.clear()
         self.sim_results.clear()
