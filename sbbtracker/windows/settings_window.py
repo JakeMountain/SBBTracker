@@ -25,10 +25,12 @@ class ImportThread(QThread):
     takes `found`, on the UI thread, so a game the log reader records meanwhile can't be added twice."""
     update_progress = Signal(int, int)
     found = Signal(object)
+    all_read = Signal(object)  # every record file, for working out whose the matches in the history are
 
-    def __init__(self, everything=False):
+    def __init__(self, everything=False, identify=False):
         super(ImportThread, self).__init__()
         self.everything = everything  # every record file, not only the ones not dealt with yet
+        self.identify = identify  # send all_read too
 
     def run(self):
         try:
@@ -41,6 +43,11 @@ class ImportThread(QThread):
             logging.exception("Couldn't read the game's record files")
             games = []
         self.found.emit(games)
+        if self.identify:
+            try:
+                self.all_read.emit(games if self.everything else record_import.read_all())
+            except Exception:
+                logging.exception("Couldn't read the record files for the accounts")
 
 
 class SendLogsThread(QThread):
@@ -594,11 +601,12 @@ and Lunco
                      "Only the results are imported (heroes, placement and MMR), not the boards.\n\nReimport now?")
         reply = QMessageBox.question(self, tr("Reimport Stats?"), message)
         if reply == QMessageBox.Yes:
-            self.import_thread = ImportThread(everything=True)
+            self.import_thread = ImportThread(everything=True, identify=True)
             self.progress = QProgressDialog(tr("Import progress"), tr("Cancel"), 0, 100, self)
             self.progress.setWindowTitle(tr("Importer"))
             self.import_thread.update_progress.connect(self.handle_import_progress)
             self.import_thread.found.connect(self.imported)
+            self.import_thread.all_read.connect(self.main_window.fill_in_accounts)
             # (Cancel only hides the dialog: the thread just reads files, and stopping it part way gains nothing)
             self.import_thread.start()
             self.progress.show()

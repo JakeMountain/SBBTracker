@@ -9,7 +9,7 @@ from tempfile import NamedTemporaryFile
 
 import numpy as np
 import pandas as pd
-from sbbtracker import history_index
+from sbbtracker import accounts, history_index
 from sbbtracker.utils import asset_utils
 import sbbtracker.paths as paths
 from sbbtracker.paths import backup_dir, statsfile, stats_format
@@ -23,7 +23,7 @@ pd.options.mode.chained_assignment = None
 THIS_SESSION = "this-session"  # a start date meaning "games recorded since the tracker started"
 session_games = set()
 
-stats_columns = ['StartingHero', 'EndingHero', 'Placement', 'Timestamp', '+/-MMR', 'SessionId', 'Mode']
+stats_columns = ['StartingHero', 'EndingHero', 'Placement', 'Timestamp', '+/-MMR', 'SessionId', 'Mode', 'AccountId']
 history_columns = ['StartingHero', 'EndingHero', 'Placement', '+/-MMR', 'Mode']
 UNKNOWN_MODE = '-'  # matches recorded before game modes were tracked
 ALL_MODES = None  # mode filter value meaning "every mode except practice and group games"
@@ -66,7 +66,7 @@ def fill_blanks(df: pd.DataFrame):
     save rewrote the file without them."""
     df = df.dropna(subset=['EndingHero']).copy()
     for column, blank in (('StartingHero', ' '), ('SessionId', ' '), ('Timestamp', "1973-01-01"),
-                          ('Mode', UNKNOWN_MODE)):
+                          ('Mode', UNKNOWN_MODE), ('AccountId', '')):
         df[column] = df[column].fillna(blank)
     return df
 
@@ -102,6 +102,9 @@ def adjust_legacy_df(df: pd.DataFrame):
         df['Mode'] = UNKNOWN_MODE
     # an empty field reads back as NaN, and rows with NaN are dropped on load: never let Mode cause that
     df['Mode'] = df['Mode'].fillna(UNKNOWN_MODE)
+    if 'AccountId' not in df.columns:
+        #  Before accounts were recorded: worked out where it can be (PlayerStats.fill_in_accounts), blank otherwise
+        df['AccountId'] = ''
     if 'Hero' in df.columns:
         #  Legacy data
         df = df.rename({'Hero': "EndingHero"}, axis='columns')
@@ -129,7 +132,7 @@ def newest_backup():
 
 def read_stats_file(path):
     """The match history in a stats file or backup. Raises if it can't be read or isn't a match history."""
-    df = adjust_legacy_df(pd.read_csv(str(path)))
+    df = adjust_legacy_df(pd.read_csv(str(path), dtype={'AccountId': str}))  # (an id of digits, or like 12E34, isn't a number)
     if not set(stats_columns).issubset(df.columns):
         raise ValueError(f"{path} is not a match history")
     return df
@@ -242,7 +245,16 @@ class PlayerStats:
 
     def history(self):
         """The matches Match History lists: practice games only while saving them is turned on."""
-        return self.df if showing_practice() else self.df[self.df['Mode'] != PRACTICE_MODE]
+        df = self.of_account()
+        return df if showing_practice() else df[df['Mode'] != PRACTICE_MODE]
+
+    def of_account(self):
+        """The matches of the account chosen in the account selector (all of them unless one is)."""
+        return accounts.limit(self.df)
+
+    def account_games(self):
+        """The ids of the chosen account's matches, for the views that read the history index; None for all."""
+        return None if accounts.chosen_ids(self.df) is None else set(self.of_account()['SessionId'].astype(str).str.strip())
 
     def get_num_pages(self):
         return math.ceil(len(self.history().index) / stats_per_page)
@@ -277,8 +289,9 @@ class PlayerStats:
         return session_id in self.df['SessionId'].values
 
     def update_stats(self, starting_hero: str, ending_hero: str, placement: str, mmr_change: str, session_id: str,
-                     timestamp: date = None, mode: str = UNKNOWN_MODE) -> bool:
+                     timestamp: date = None, mode: str = UNKNOWN_MODE, account_id: str = '') -> bool:
         """Add a finished match. Returns whether it was added (False for a match already in the history)."""
+        account_id = accounts.clean(account_id)
         if mmr_change is None or mmr_change == "":
             mmr_change = 0
         # (the MMR change is not required: it is the number 0 when the results had no rank change, e.g. against
@@ -290,7 +303,8 @@ class PlayerStats:
                 ending_hero = "Grandmother"
             row = pd.DataFrame([{"StartingHero": starting_hero, "EndingHero": ending_hero, "Placement": placement,
                                  "Timestamp": timestamp.strftime("%Y-%m-%d"), "+/-MMR": mmr_change,
-                                 "SessionId": session_id, "Mode": mode or UNKNOWN_MODE}])
+                                 "SessionId": session_id, "Mode": mode or UNKNOWN_MODE,
+                                 "AccountId": account_id}])
             self.df = normalize_types(pd.concat([self.df, row], ignore_index=True))
             session_games.add(session_id)
             self.save()
@@ -302,7 +316,7 @@ class PlayerStats:
         """Per-hero rows (by starting hero, then by ending hero), each list headed by an "All Heroes" row.
         One groupby per hero type rather than a scan of every match per hero."""
         if df is None:
-            df = self.df
+            df = self.of_account()
         placement = df["Placement"]
         mmr = df["+/-MMR"]
         top4 = placement <= 4
@@ -340,7 +354,10 @@ class PlayerStats:
         from sbbtracker import settings
 
         if df is None:
-            df = counted_games(self.df)
+            df = self.of_account()
+            if df is not self.df:
+                df = df.reset_index(drop=True)  # (a first win is given as the game's number, here the account's own)
+            df = counted_games(df)
 
         winners = list()
         yet_to_win = list()
@@ -384,8 +401,8 @@ class PlayerStats:
 
     def select(self, start_date, end_date, mode=ALL_MODES):
         """Matches played between start_date and end_date (inclusive, "YYYY-MM-DD") in the given mode. With no mode,
-        every mode except practice and group games."""
-        df = self.df
+        every mode except practice and group games. Only the chosen account's."""
+        df = self.of_account()
         if start_date == THIS_SESSION:
             df = df[df['SessionId'].isin(session_games)]
         elif str(start_date) > "1973-01-01":
@@ -432,6 +449,18 @@ class PlayerStats:
             # (they have no match file, so the index's save hook alone wouldn't add them)
             history_index.on_matches_imported(self.df[self.df['SessionId'].isin(added)].to_dict("records"))
         return outcomes, added
+
+    def fill_in_accounts(self, games) -> int:
+        """Give the matches without an account theirs, where the game's record files (record_import.FoundGame) or the
+        saved matches tell. Returns how many got one."""
+        for game in games:
+            accounts.remember(game.account_id, game.name, game.time.strftime("%Y-%m-%d"))
+        found = accounts.work_out(self.df, games)
+        if found:
+            self.df['AccountId'] = [found.get(label, account) for label, account in self.df['AccountId'].items()]
+            self.save()
+        logging.info(f"Worked out the account of {len(found)} matches; {accounts.unmatched(self.df)} unknown")
+        return len(found)
 
     def save_match_info(self, match_info, session_id):
         # written next to it and swapped in (see save): a crash mid-write left a cut-off file

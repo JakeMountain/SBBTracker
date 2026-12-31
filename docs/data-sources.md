@@ -409,7 +409,7 @@ fails for an in-pool card with neither a simulator class nor an entry, with its 
 
 | File | Holds |
 |---|---|
-| `stats.csv` | Match history: one row per game (`StartingHero, EndingHero, Placement, Timestamp, +/-MMR, SessionId, Mode`) |
+| `stats.csv` | Match history: one row per game (`StartingHero, EndingHero, Placement, Timestamp, +/-MMR, SessionId, Mode, AccountId`). `AccountId` is the account you played on, blank when it isn't known: see *Accounts* below |
 | `backups/backup_YYYY-MM-DD.csv` | A copy of `stats.csv` from each day the tracker ran. About the last week's are kept |
 | `backups/matches_YYYY-MM-DD.zip` | A zip of every `matches/*.json` and `matches/*.log.gz`, made once a day at start-up (and by the Backup Stats button, and just before "Delete all stats"). The last 7 are kept. To restore, unzip into `matches/` |
 | `history.db` | A SQLite index of the two sources above (`sbbtracker/history_index.py`): matches, fights, boards and their units, so questions like "win rate with this unit on my board" are one query. **Derived, never the source of truth**: it is rebuilt at start-up (in the background) when it is missing, its schema version changed, or `stats.csv` or the match files no longer match the signature it was built from (sizes and mtimes). Deleting it is always safe. Matches saved before 4.21 are indexed with `board_format` 1 (log names, hero level 0), so queries can leave them out. Schema version 2 also holds what the unit statistics (`docs/specs/unit-stats.md`) need: each fight's `result` (for a match saved without results, worked out from the health history, with `result_source = 'inferred'`), `opponent_kind` (`player` / `ghost`), and a `finals` table with every player's final board and place (`sbbtracker/fight_results.py`). Schema version 3 adds the luck meter's columns on `fights` (`docs/specs/luck.md`, `sbbtracker/luck.py`): `luck` (-1 to +1, where the real fight's margin ranks among the simulator's runs), `luck_basis` (`margin`, or `outcome` for a fight saved without `margins` or without its damage) and `health_luck` (the real margin minus the simulator's average, in health); all NULL for a fight with no result or no usable `sim-results` (an error, or none). Computed when a match is indexed, so old matches get the outcome basis. A match file that can't be parsed is skipped and logged |
@@ -423,6 +423,15 @@ fails for an in-pool card with neither a simulator class nor an entry, with its 
 | `stats-damaged-<date>-<time>.csv` | A `stats.csv` that couldn't be read at start-up, copied before the first save replaced it. Never read or deleted by the tracker |
 | `sbbtracker.lock` | Single-instance lock |
 | `patch_notes.txt`, `error_board.json`, `last_combat.json` | Release notes for the update banner, a board the simulator failed on, and the last fight (the "Export last combat" button) |
+
+**Accounts** (`sbbtracker/accounts.py`). Someone can have games of more than one account: another person on the same PC,
+or an account from before the 2023 shutdown (those ids have 16 hex digits, the revived game's 32; seen on one PC so
+far). Each game is saved with the account id of the log's results line, or of the record file it was imported from. The
+`player-id` in the match files is the log's short reference made from the display name, not an account id. Games saved
+before `AccountId` existed are worked out once, at the first start: by the record files and known games of the same
+launch (one launch is one login), then by the display name in the match file if only one account had it. The rest stay
+blank and count only under "All accounts". Combining accounts changes only the settings (`account-groups`), never
+`stats.csv`.
 
 **Over the network:**
 
