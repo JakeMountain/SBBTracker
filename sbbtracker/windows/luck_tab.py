@@ -34,6 +34,7 @@ class Request:
     session_ids: list  # the games of "this session"
     last_game: Optional[str] = None  # the newest game in the history: "this game" when none is being played
     only_session: bool = False  # the date filter is "This session": the lifetime card is those games
+    games: Optional[list] = None  # the games of the chosen account; None for every account
 
 
 @dataclass
@@ -50,7 +51,7 @@ def load(index, request: Request) -> Loaded:
     session" the date; the rest follow both."""
     loaded = Loaded(request)
     loaded.lifetime = index.luck_fights(mode=request.mode, start=request.start, end=request.end,
-                                        session_ids=request.session_ids if request.only_session else None)
+                                        session_ids=request.session_ids if request.only_session else request.games)
     loaded.session = (loaded.lifetime if request.only_session else
                       index.luck_fights(mode=request.mode, session_ids=request.session_ids)
                       if request.session_ids else [])
@@ -430,10 +431,14 @@ class LuckTab(QWidget):
         mode = self.mode_combo.currentText()
         mode = mode if mode in stats.filterable_modes else None
         session_ids = sorted(self.session_ids() or ())
+        games = self.filters.account_games()
+        if games is not None:
+            session_ids = [game for game in session_ids if game in games]
+            games = sorted(games)
         if start == stats.THIS_SESSION:
             # "this session" as the date filter: the lifetime numbers are those games
             return Request(mode, None, end, session_ids, self.last_game(), only_session=True)
-        return Request(mode, start, end, session_ids, self.last_game())
+        return Request(mode, start, end, session_ids, self.last_game(), games=games)
 
     def mark_stale(self):
         """The history changed: reload now if this tab is showing, else when it is next shown."""
