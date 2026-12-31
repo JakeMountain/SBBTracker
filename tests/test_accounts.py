@@ -14,7 +14,8 @@ from PySide6.QtWidgets import QApplication
 app = QApplication.instance() or QApplication([])
 
 from sbbtracker import accounts, paths, record_import, settings, stats  # noqa: E402
-from sbbtracker.windows import luck_tab, unit_stats_tab  # noqa: E402
+from sbbtracker.windows import luck_tab, main_windows, unit_stats_tab  # noqa: E402
+from sbbtracker.windows.overlay_state import OverlayState  # noqa: E402
 from sbbtracker.windows.account_picker import COMBINE, AccountPicker, CombineDialog, OldAccountBar  # noqa: E402
 
 OLD, MINE, THEIRS = "0123456789ABCDEF", "A" * 32, "B" * 32
@@ -152,6 +153,21 @@ class ChoosingTest(AccountsTest):
         filters.date_range = lambda _: (stats.THIS_SESSION, "2999-01-01")
         units.session_ids = lambda: {"a", "b"}
         self.assertEqual(units.request().session_ids, ["b"])
+
+    def test_heroes_on_offer_follow_a_switch_but_the_overlay_only_while_picking(self):
+        player_stats, overlay = self.two_accounts(), OverlayState()
+        heroes = main_windows.HeroSelection(None)
+        heroes.show_account(player_stats, overlay)  # (nothing offered yet)
+        heroes.update_heroes(["Merlin"], player_stats, overlay)
+        accounts.choose(OLD)
+        heroes.show_account(player_stats, overlay)
+        self.assertEqual(overlay.hero_rates, {0: (8, 1)})
+        self.assertTrue(heroes.heroes[0].num_matches.text().endswith(": 1"))
+        overlay.hide_hero_rates()
+        accounts.choose(MINE)
+        heroes.show_account(player_stats, overlay)
+        self.assertEqual(overlay.hero_rates, {})
+        self.assertTrue(heroes.heroes[0].num_matches.text().endswith(": 2"))
 
 
 class CombiningTest(AccountsTest):

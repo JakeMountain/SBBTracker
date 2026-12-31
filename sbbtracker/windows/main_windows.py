@@ -771,6 +771,8 @@ class SBBTracker(QMainWindow):
         settings.save()
         self.match_history.page = 1
         self.refresh_stats_views()
+        self.hero_selection.show_account(self.player_stats, self.overlay_state)
+        self.shop_tab.refresh_games()
 
     def combine_accounts(self):
         dialog = CombineDialog(self, self.player_stats)
@@ -1588,11 +1590,18 @@ class HeroSelection(QWidget):
     def __init__(self, parent):
         super().__init__(parent)
         self.heroes = [HeroStatsWidget(self) for _ in range(0, 4)]
+        self.hero_ids = []  # the heroes offered last
         layout = QHBoxLayout(self)
         for widget in self.heroes:
             layout.addWidget(widget)
 
+    def show_account(self, player_stats: stats.PlayerStats, overlay_state):
+        """Another account was picked: its numbers for the heroes shown here, and on the overlay while they are
+        still being picked from (later in the game they must not come back)."""
+        self.update_heroes(self.hero_ids, player_stats, overlay_state if overlay_state.hero_rates else None)
+
     def update_heroes(self, hero_ids, player_stats: stats.PlayerStats, overlay_state):
+        self.hero_ids = hero_ids
         for i in range(0, min(4, len(hero_ids))):
             hero_id = hero_ids[i]
             hero_name = asset_utils.get_card_name(hero_id)
@@ -1602,7 +1611,8 @@ class HeroSelection(QWidget):
             wins = int(histogram[0][0])
 
             self.heroes[i].update_hero(placement, matches, wins, histogram, hero_id)
-            overlay_state.update_hero_rates(i, placement, matches)
+            if overlay_state is not None:
+                overlay_state.update_hero_rates(i, placement, matches)
 
     def draw_when_shown(self):
         for widget in self.heroes:
