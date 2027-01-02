@@ -4,7 +4,7 @@ version=$(sed -n 's/.*"\([^"]*\)".*/\1/p' sbbtracker/version.py | head -n1)
 rm -rf ./dist
 . venv/bin/activate
 cd sbbtracker/SBBBattleSim
-pip install .
+pip install --no-deps ./rust/python
 cd ../../
 pyinstaller SBBTracker.spec
 cp -r dist/SBBTracker/. release/linux/bin
