@@ -52,12 +52,24 @@ Simulator:   matches (`start_of_brawl.py`: band `ROBIN_WOOD_AND_HELM` in `RANDOM
   picks uniformly.
 
 ### TO-020  Other start-of-brawl effects
-Rule:        Wand of Weirding casts a spell twice, three times with a Mimic. Forking Rod does the same for a spell
-             that costs 2 or less, discounts included (a dearer spell cast twice shows it was discounted). Each
-             treasure says how many extra casts it gives (`Treasure.extra_casts`); a Mimic doubles each extra.
+Rule:        Wand of Weirding casts a spell you buy twice, three times with a Mimic. Forking Rod does the same for one
+             that costs 2 or less, discounts included (a dearer spell cast twice shows it was discounted). The extra casts
+             of both add up, and a Mimic doubles each.
+             A spell you didn't buy is cast once, whatever you have: the one that Genie's Wish casts, and Loki's (he can't
+             buy any). Genie's Wish itself is bought, so it is repeated, and each time casts another random spell.
+             Every spell cast in a round that acts in the brawl does so, though the fight board shows only the last one
+             cast (or none, after one that lets you cast another). The log then names the last one as the source of each
+             one's effect ("FX_UNIQUE_POISONAPPLE Hermes'MagicBeans --> RiverwishMermaid").
+             The log tells yours apart: a spell you buy has an `ActionCastSpell`, one you don't is only created in the
+             Spell zone (`log_parser.ShopSide`, `unbought_spells` in the simulator's input). An opponent's is taken to be
+             bought, and to be the only one, until the fight shows otherwise (`with_what_the_fight_showed`).
              Helm of the Ugly Gosling ties: TO-032.
 Applies to:  start of brawl
-Evidence:    played games (SBBBattleSim#10, #11; Forking Rod: an opponent's Lightning Bolt hit twice); no validator
+Evidence:    played games (SBBBattleSim#10, #11; Forking Rod: an opponent's Lightning Bolt hit twice); no validator.
+             Not bought: Genie's Wish cast twice by a Wand gave a Poison Apple, then Hermes' Magic Beans. The Apple acted,
+             once, with only the Beans on the board (2026-12-23 #16); a Toil and Trouble from a Genie's Wish acted once
+             with a Forking Rod that had cast two bought Poison Apples the round before (2027-01-01 #12, #11). Hatball Fork
+             rules the same for Genie's Wish, and for Loki with a Forking Rod (no log has had that one).
 Confidence:  likely
 Validator:   none
 Simulator:   matches
@@ -659,7 +671,9 @@ Simulator:   matches (`SwallowedCard`, `CaptainCrocLastBreath`, `Character.carri
              card's own stats at the swallow, from the board the spell was cast on (`log_parser.ShopSide`). Until
              2026-12-23 the simulator did that at the start of the fight, with that board's auras: wrong as soon as
              the board had changed. What came out of a Croc has its own stats already.
-             Your spell count is the log's: one for each `ActionCastSpell`, but one for each of your characters, board
+             Your spell count is the log's: one for each `ActionCastSpell` and for each spell created in the Spell zone
+             (what Genie's Wish and Loki cast: a Scion of the Storm grew by two spells for a Genie's Wish and its Gigantify,
+             2026-12-23-b), but one for each of your characters, board
              and hand, for a spell Black Prism casts on all of them (each is a spell cast: Scions of the Storm grew by
              11 spells with 11 characters and by 9 with 9, on every such cast logged, 2026-12-16 and 2026-12-23). The
              repeats of Wand of Weirding and Forking Rod don't count (2026-12-10: four Scions out of Crocs counted 56,

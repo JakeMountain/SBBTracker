@@ -54,6 +54,14 @@ _ALIASES = {'SBB_CHARACTER_GOLDENSTATUE': 'SBB_CHARACTER_STATUE'}
 _CARD = re.compile(r'(?P<name>\S+?)<(?P<uid>[0-9a-fA-F]{8})>')
 _CARD_LINE = re.compile(r'(?P<name>\S+?)<(?P<uid>[0-9a-fA-F]{8})> (?P<player>.{10})<[Ux?]>:(?P<zone>\w+)\[(?P<slot>\d+)\]'
                         r'(?: (?P<attack>-?\d+)/(?P<health>-?\d+)(?:\((?P<damage>-?\d+)\))?)?')
+
+
+def _effect_name(card_name: str) -> str:
+    """A card's name as in that of its own effect: FX_UNIQUE_POISONAPPLE."""
+    return 'FX_UNIQUE_' + re.sub(r'\W', '', card_name).upper()
+
+
+_SPELL_OF_EFFECT = {_effect_name(card.name): card.id for card in sbbfight.CARDS.values() if card.kind == 'spell'}
 _ARROW = re.compile(r'(?P<src>\S+?)<(?P<suid>[0-9a-fA-F]{8})> --> (?P<mid>\S+) --> (?P<dst>\S+)')
 
 # Which of the characters an effect line (ActionPlayFX) names were random picks, for steering the replay's choices.
@@ -139,6 +147,8 @@ class Step:
     hint_ids: list = field(default_factory=list)  # (the cards created: summons, and spells cast at random)
     swallowed: list = field(default_factory=list)  # (player, card id, golden, attack, health, Croc's slot) of what a Captain Croc's Last Breath summoned
     casts: list = field(default_factory=list)  # (caster, or None if the log doesn't say; spell; the card picked's owner)
+    # (player, spell) of effects logged as another spell's: cast this round too, but the board shows only the last one cast
+    not_on_board: list = field(default_factory=list)
     causes: dict = field(default_factory=dict)  # key -> card ids that targeted it with an effect (PlayFX)
     events: list = field(default_factory=list)  # (simulator only) what happened, as tuples for sim_event_text()
     beats: list = field(default_factory=list)  # [Beat], the step cut finer (the first is the step's own start)
@@ -309,7 +319,7 @@ class _FightReader:
             if fx == 'FX_UNIQUE_PIGOMORPH':  # (its source is the character the spell picked: see below)
                 self._effect('SBB_SPELL_PIGOMORPH', 'SBB_SPELL_PIGOMORPH', 'Spell', line_no)
             elif fx != 'FX_GENERIC_ATTACK_EXTRA':  # (that one comes before a bonus attack: it belongs to that)
-                source_id = self._id(src['name'], src['uid'])
+                source_id = self._source_id(fx, src)
                 self._effect(src['uid'], source_id, 'Spell' if kind == 'ActionCastSpell' else
                              _effect_word(fx, source_id), line_no)
             step = self.steps[-1]
@@ -338,10 +348,12 @@ class _FightReader:
                     if 'SBB_SPELL_PIGOMORPH' not in step.causes[key]:
                         step.causes[key].append('SBB_SPELL_PIGOMORPH')
                 return
-            source_id = self._id(src['name'], src['uid'])
+            source_id = self._source_id(fx, src)
             caster = self._card(src['uid'])
             if fx.startswith('FX_UNIQUE_') and '_SPELL_' in source_id and caster is not None:
                 step.casts.append((caster.player, source_id, None))  # one such line per cast
+                if source_id != self._id(src['name'], src['uid']):
+                    step.not_on_board.append((caster.player, source_id))
             targets = _CARD.findall(dst)
             picks = _PICKS_NAMED_FIRST.get(fx, 1 if len(targets) == 1 else 0)
             for i, (name, uid) in enumerate(targets):
@@ -352,6 +364,14 @@ class _FightReader:
                     step.causes.setdefault(key, [])
                     if source_id not in step.causes[key]:
                         step.causes[key].append(source_id)
+
+    def _source_id(self, fx: str, src) -> str:
+        """The card that an effect is of. When several of a player's spells act, the log gives the last one cast as the
+        source of all of them: "FX_UNIQUE_POISONAPPLE Hermes'MagicBeans --> RiverwishMermaid"."""
+        source_id = self._id(src['name'], src['uid'])
+        if '_SPELL_' not in source_id or fx == _effect_name(src['name']):
+            return source_id
+        return _SPELL_OF_EFFECT.get(fx, source_id)
 
     def snapshot(self):
         return {card.key(): (card.attack, card.health) for card in self.cards.values()
@@ -777,8 +797,9 @@ def compare(fight: LoggedFight, sim_steps: list, win_id, damage):
 def with_what_the_fight_showed(fight: LoggedFight, data: dict) -> dict:
     """
     The boards plus what only the fight itself reveals: an opponent's hand is never logged, so it is exactly the cards
-    that came out of it, and none of those the tracker assumed there before the fight; and a discount can bring a
-    spell under Forking Rod's cost of 2, so a dearer spell that was cast twice is marked as doubled. `data` isn't changed.
+    that came out of it, and none of those the tracker assumed there before the fight; what an opponent paid for a spell, and
+    whether it bought it, shows in how often the spell was cast with a Forking Rod or a Wand of Weirding; and a spell that
+    acted though the board doesn't show it was cast before the one it shows. `data` isn't changed.
     """
     data = copy.deepcopy(data)
     for player, board in data.items():
@@ -806,13 +827,24 @@ def with_what_the_fight_showed(fight: LoggedFight, data: dict) -> dict:
                                            'cost': 0, 'tribes': card_tribes(card_id_), 'quest_counter': 0})
             for char in crocs:
                 char['swallowed'] = held[char['position']]
+        for step in fight.steps[:1]:
+            for caster, spell in step.not_on_board:
+                if caster == player and spell not in board['spells']:
+                    board['spells'].append(spell)
         treasures = board['treasures']
-        if 'SBB_TREASURE_COMPACTMIRROR' in treasures:
-            # casts without the Rod: the Wand of Weirding's (and the Mimic's) are not the Rod's doing
-            plain = 1 + (1 + ('SBB_TREASURE_TREASURECHEST' in treasures)) * ('SBB_TREASURE_ELDERWAND' in treasures)
+        rod, wand = 'SBB_TREASURE_COMPACTMIRROR' in treasures, 'SBB_TREASURE_ELDERWAND' in treasures
+        if rod or wand:
             casts = Counter(spell for step in fight.steps[:1] for caster, spell, picked in step.casts
                             if caster == player or (caster is None and picked != player))
-            board['forked_spells'] = [spell for spell, count in casts.items() if count > plain]
+            # casts without the Rod: the Wand of Weirding's (and the Mimic's) are not the Rod's doing
+            plain = 1 + (1 + ('SBB_TREASURE_TREASURECHEST' in treasures)) * wand
+            forked = {spell for spell, count in casts.items() if rod and count > plain}
+            board['forked_spells'] = sorted(forked.union(board.get('forked_spells') or ()))
+            # a spell that either would have repeated, cast once: it wasn't bought
+            once = {spell for spell, count in casts.items() if count == 1 and spell in board['spells']
+                    and (wand or sbbfight.CARDS[spell].cost <= 2)}
+            known = board.get('unbought_spells') or []  # (yours; the same spell can be in it twice)
+            board['unbought_spells'] = known + sorted(once.difference(known))
     return data
 
 

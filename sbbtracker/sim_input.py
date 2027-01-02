@@ -11,12 +11,18 @@ nothing about the parser. No Qt, so it can be tested on its own.
                   with its own stats (own_stats below), and "this_brawl": [attack, health], the part of them that is
                   only for this brawl, when there is one)
                  "spells_cast": n   (yours: the spells you have cast this game, as the log shows them)
+                 "forked_spells", "unbought_spells": ["SBB_SPELL_..."]   (those of "spells" that Forking Rod repeats though
+                                they cost more than 2, and those that nothing repeats, as they weren't bought; only when
+                                it is known and there are any: yours from the shop, an opponent's from a replay)
                  "everywhere": {"monster": [attack, health]}   (what the player's "everywhere" effects give each new
                                 card of a tribe, when a fight has shown it: log_parser.EverywhereBonuses)
                  "mihri_buff": n   (King Lion only)
                  "health": 17          (the hero's health: the player's, as the fight starts; Gingerbread Knight)
                  "knocked_out": True   (only when the hero's health is 0 or less: the player is out of the game and
                                         this board is its ghost, which fights without its hero's ability, TO-037)}}
+
+"spells" are the spells on the fight board (one at most: the last one cast) and, when they are known, the others cast that
+round that act in the brawl.
 
 Ids are always the card database's SBB_ ids, never the log's card names. matches/*.json saves this, with
 "board-format": 2 on the match (older matches saved log names, level 0 and no tribes).
@@ -69,12 +75,29 @@ def own_stats(board: list, uid: str, spells_cast: int) -> dict:
     return sbbfight.own_stats({**side, 'spells_cast': spells_cast}, {'Char': 'characters', 'Hand': 'hand'}[zone], index)
 
 
+def _add_spells(player_data: dict, cast: list):
+    """What the fight board doesn't say of the spells cast this round (log_parser.ShopSide): `cast`, whose last one is the
+    one on the board, if the board has one."""
+    on_board = cast[-1] if player_data['spells'] else None
+    facts = [(spell, sbbfight.CARDS.get(spell.content_id)) for spell in cast]
+    acting = [(spell, card) for spell, card in facts if card is not None and card.for_the_brawl]
+    player_data['spells'] = [spell.content_id for spell, _ in acting if spell is not on_board] + player_data['spells']
+    for key, spells in (
+            ('unbought_spells', [spell.content_id for spell, _ in acting if not spell.bought]),
+            # (Forking Rod goes by what you paid, the simulator by the card)
+            ('forked_spells', [spell.content_id for spell, card in acting
+                               if spell.bought and int(spell.cost or 0) <= 2 < card.cost])):
+        if spells:
+            player_data[key] = spells
+
+
 def from_boards(boards: dict) -> dict:
     """The simulator's input for boards whose content ids are already SBB_ ids (see to_sim_input)."""
     sim_data = {}
     for player, cards in boards.items():
         player_data = {'characters': [], 'treasures': [], 'hero': None, 'spells': [], 'level': 0, 'hand': []}
         hero_counter = 0
+        spells_this_round = None
         for card in cards:
             if card.zone == 'Char':
                 player_data['characters'].append(_character(card))
@@ -90,6 +113,7 @@ def from_boards(boards: dict) -> dict:
                 player_data['level'] = int(card.level) if getattr(card, 'level', None) else 0
                 if getattr(card, 'spells_cast', None) is not None:  # (yours: log_parser.ShopSide)
                     player_data['spells_cast'] = card.spells_cast
+                spells_this_round = getattr(card, 'spells_this_round', None)
                 if getattr(card, 'everywhere', None):  # (what a fight showed: log_parser.EverywhereBonuses)
                     player_data['everywhere'] = {tribe: list(bonus) for tribe, bonus in card.everywhere.items()}
             elif card.zone == 'Spell' or (card.zone == 'NONE' and '_SPELL_' in card.content_id):
@@ -101,6 +125,8 @@ def from_boards(boards: dict) -> dict:
                     # card is shown with them: Player.work_out_own_stats)
                     character['own_stats'] = True
                 player_data['hand'].append(character)
+        if spells_this_round:
+            _add_spells(player_data, spells_this_round)
         if player_data['hero'] == 'SBB_HERO_KINGLION':
             player_data['mihri_buff'] = int(hero_counter) if hero_counter and int(hero_counter) > 0 else 0
         sim_data[player] = player_data

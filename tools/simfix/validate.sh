@@ -14,7 +14,7 @@
 #   - the simulator's tests (the game's rules, then the Python module's) and the Rust lints;
 #   - the replay corpus against its baseline (tests/fixtures/logs/corpus; no clean fight may regress);
 #   - simcheck: which of its fixed-seed boards give a different result than the simulator the fix started from
-#     (the merge-base with the fork's main; its fingerprint is made once and cached);
+#     (the merge-base with the fork's main, with the tracker it started from, which makes the boards; made once and cached);
 #   - the tracker's simulator-facing tests;
 #   - with a log: its fights that diverge (tools/fight_replay.py).
 # Output files go to $SIMFIX_OUT (default: a simfix folder in the system temp dir).
@@ -52,15 +52,20 @@ simcheck() {
 base=$(git -C "$sim" merge-base HEAD origin/main 2>/dev/null || git -C "$sim" rev-parse HEAD)
 echo "== simcheck (boards whose result changed since ${base:0:7})"
 if ! git -C "$sim" cat-file -e "$base:rust" 2>/dev/null; then echo "${base:0:7} has no Rust engine to compare with"; return; fi
-if [ ! -f "$out/simcheck-$base.json" ]; then
+tbase=$(git -C "$tracker" merge-base HEAD origin/main 2>/dev/null || git -C "$tracker" rev-parse HEAD)
+before="$out/simcheck-${base:0:12}-${tbase:0:12}.json"
+if [ ! -f "$before" ]; then
+  # (the old tracker too: the new one may tell the simulator things that the old simulator can't be told)
   git -C "$sim" worktree add -q --detach "$out/base-$base" "$base"
+  git -C "$tracker" worktree add -q --detach "$out/tracker-$tbase" "$tbase"
   "$py" "$main/tools/build_engine.py" "$out/base-$base" >/dev/null 2>&1
-  "$py" "$main/tools/simcheck/check.py" "$out/base-$base" "$out/simcheck-$base.json" 2>&1 >/dev/null | tail -3
+  PYTHONPATH="$out/tracker-$tbase" "$py" "$out/tracker-$tbase/tools/simcheck/check.py" "$out/base-$base" "$before" 2>&1 >/dev/null | tail -3
   git -C "$sim" worktree remove --force "$out/base-$base"
+  git -C "$tracker" worktree remove --force "$out/tracker-$tbase"
 fi
 name=$(basename "$sim")
 "$py" "$main/tools/simcheck/check.py" "$sim" "$out/simcheck-$name.json" 2>&1 >/dev/null | tail -3
-"$py" "$main/tools/simcheck/cmp.py" "$out/simcheck-$base.json" "$out/simcheck-$name.json" 2>&1 | tail -15
+"$py" "$main/tools/simcheck/cmp.py" "$before" "$out/simcheck-$name.json" 2>&1 | tail -15
 }
 tracker_tests() {
 echo "== tracker simulator-facing tests"

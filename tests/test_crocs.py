@@ -64,6 +64,13 @@ def pop(croc, *came_out):
     return lines
 
 
+def buy(spell, uid, cost):
+    """A spell in your shop for `cost`, bought and cast."""
+    return [create(spell, uid, 'Shop', 5).replace('Cost:3', f'Cost:{cost}'),
+            f"[RECV] @0 [ActionCastSpell] {spell}<{uid}> --> NONE<00000000>",
+            f"[RECV] @0 [ActionMoveCard] {spell}<{uid}> --> Spell[0]"]
+
+
 def run(lines):
     state = log_parser.LogState()
     updates = []
@@ -85,6 +92,38 @@ def crocs(board, player=ME):
 
 WITCH = 'WickedWitchoftheEast<0000a001>'
 MY_WITCH = create('WickedWitchoftheEast', '0000a001', 'Char', 3, '208/52', flags='MG')
+
+
+class SpellsThisRoundTest(unittest.TestCase):
+    """What the simulator is told of the spells you cast this round. The fight board shows the last one at most."""
+    APPLE, BEANS, BOLT, SMITE = ('SBB_SPELL_' + name for name in (
+        'POISONAPPLE', 'HERMESMAGICBEANS', 'LIGHTNINGBOLT', 'DISINTEGRATE'))
+
+    def told(self, *shop, on_board=None):
+        board = [create(on_board, 'f0000009', 'Spell', 0)] if on_board else []
+        side = sim_input.to_sim_input(boards(run([SHOP, *shop, *fight(board)]))[0])[ME]
+        return side['spells'], side.get('unbought_spells'), side.get('forked_spells')
+
+    def test_every_spell_that_acts_in_the_brawl_and_which_ones_you_did_not_buy(self):
+        # As on 2026-12-23: a Wand of Weirding cast Genie's Wish twice, and both of its spells acted in the brawl.
+        self.assertEqual(self.told(*buy("Genie'sWish", '0000d001', 1), create('PoisonApple', '0000d002', 'Spell', 0),
+                                   create("Hermes'MagicBeans", '0000d003', 'Spell', 0), on_board="Hermes'MagicBeans"),
+                         ([self.APPLE, self.BEANS], [self.APPLE, self.BEANS], None))
+
+    def test_a_spell_is_still_there_after_one_that_leaves_the_spell_zone_empty(self):
+        self.assertEqual(self.told(*buy('PoisonApple', '0000d001', 2), *buy('LuckyCoin', '0000d002', 0)),
+                         ([self.APPLE], None, None))
+
+    def test_a_dearer_spell_that_you_got_for_2_or_less_is_one_for_forking_rod(self):
+        self.assertEqual(self.told(*buy('Smite', '0000d001', 2), on_board='Smite'), ([self.SMITE], None, [self.SMITE]))
+        self.assertEqual(self.told(*buy('Smite', '0000d001', 3), on_board='Smite'), ([self.SMITE], None, None))
+
+    def test_only_this_rounds_spells(self):
+        self.assertEqual(self.told(*buy('PoisonApple', '0000d001', 2), *fight([]), SHOP.replace('Round:5', 'Round:6'),
+                                   *buy('LightningBolt', '0000d002', 2), on_board='LightningBolt')[0], [self.APPLE])
+
+    def test_the_board_alone_when_it_shows_another_spell(self):
+        self.assertEqual(self.told(*buy('PoisonApple', '0000d001', 2), on_board='Smite'), ([self.SMITE], None, None))
 
 
 class YourCrocTest(unittest.TestCase):
@@ -112,6 +151,13 @@ class YourCrocTest(unittest.TestCase):
         data = sim_input.to_sim_input(boards(updates)[0])
         self.assertEqual(data[ME]['spells_cast'], 2)
         self.assertEqual([d.get('spells_cast') for who, d in data.items() if who != ME], [None])
+
+    def test_a_spell_you_cast_without_buying_it_counts_too(self):
+        # Genie's Wish and Loki cast a spell that the log only creates in the Spell zone, without a CastSpell line (a Scion
+        # of the Storm grew by two spells for a Genie's Wish: 2026-12-23).
+        updates = run([SHOP, *buy('Genie\'sWish', '0000d001', 1), create('FreeRoll', '0000d002', 'Spell', 0),
+                       *fight([create('Cat', 'f0000001', 'Char', 3, '7/7')])])
+        self.assertEqual(sim_input.to_sim_input(boards(updates)[0])[ME]['spells_cast'], 2)
 
     def test_a_croc_is_found_on_the_fight_board_by_its_slot(self):
         updates = run([SHOP, MY_WITCH, *cast_croc_bait(WITCH, '0000c001', 3),

@@ -231,6 +231,10 @@ fight through the simulator. What it relies on, checked on 0.74.16 logs:
   odds; once every such Croc has come out, the odds are worked out again (hindsight). **A spell cast twice** (Wand of
   Weirding, Forking Rod) logs one `ActionCastSpell`: the second cast shows only in what it does (Croc Bait: the
   Croc it made removed and another made; Evil Twin: a second copy).
+- **The spells cast this round.** A fight board shows the last spell cast at most, but every one cast that round that
+  acts in the brawl does. `log_parser.ShopSide` keeps yours. A spell you buy has an `ActionCastSpell` and moves from
+  the Shop to the Spell zone; one that Genie's Wish or Loki casts is only created there (`ActionCreateCard ...:Spell[0]`),
+  and Wand of Weirding and Forking Rod don't repeat it ([TO-020](combat-trigger-order.md)).
 - **Your own hand on the fight board.** The fight boards never include a hand. `HandTracker` follows your hand
   through the shop phase and adds it. A hand holds 4 cards. **Each shop phase creates the whole hand again**, and a card
   can leave it with no `ActionRemoveCard` (one that turned into another card): start over from there, or it stays for the

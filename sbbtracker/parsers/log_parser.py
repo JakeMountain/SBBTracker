@@ -544,6 +544,10 @@ class Card(Event):
     # A card a Croc holds: the (attack, health) it has by itself, without what a board lends it, which is what it comes
     # out with. `cardattack` and `cardhealth` are what the shop showed when it was swallowed, or what came out.
     own_stats: Optional[tuple] = None
+    # Your hero's on a fight board: the spells you have cast this round (ShopSide), in that order, each a Card with what
+    # you paid as its `cost`. The board itself shows the last one at most. None when that isn't known.
+    spells_this_round: Optional[list] = None
+    bought: bool = True  # one of those spells: False if you didn't buy it (Genie's Wish or Loki cast it)
     this_brawl: tuple = ()  # a card a Croc holds: the asset_utils.BrawlBonus in those stats that are for this brawl
     # A hero's on a fight board: what its player's "everywhere" bonuses are known to give each new card of a tribe,
     # {tribe: [attack, health]} (EverywhereBonuses). None when nothing is known.
@@ -1225,14 +1229,20 @@ class ShopSide:
     Your side as the shop shows it: your cards where they are now, how many spells you have cast this game, and what
     your characters were given for this brawl only. Fed the log's actions outside fights.
 
-    - **What a cast reaches.** The log has one ActionCastSpell per spell. Black Prism ("When you buy and cast a spell
+    - **Spells you don't buy.** What Genie's Wish and Loki cast has no ActionCastSpell: the spell is just created in the
+      Spell zone. It is a spell cast like any other (a Wizard's Familiar got +1/+1 each time Loki cast one and +2/+2 for
+      each Genie's Wish, and a Scion of the Storm grew by two spells for a Genie's Wish: 2026-12-23), but nothing that
+      wants a bought spell sees it (Black Prism, Wand of Weirding, Forking Rod).
+    - **The next brawl.** Every spell you cast this round that acts in the brawl does, though the Spell zone, and so the
+      fight board, shows only the last, or none after one that lets you cast another (`spells_this_round`).
+    - **What a cast reaches.** The log has one ActionCastSpell per spell you buy. Black Prism ("When you buy and cast a spell
       directly on one of your characters, cast it on all of them") casts it on every character you have, on the board
       and in the hand, and each of those casts is a spell cast: with 11 characters a Scion of the Storm grew by 11
       spells, with 9 by 9, on all 26 such casts logged with a Scion there (2026-12-16 and 2026-12-23). The repeats of
       Wand of Weirding and Forking Rod are not counted by the game (2026-12-10: four Scions out of Crocs counted 56,
       59, 75 and 94, each exactly the log's lines).
     - **This brawl.** A spell's "this brawl" bonus (Blaze of Glory) is in the stats the shop shows like any other, and
-      ends with the brawl. Not followed: Dark Contract's bonus on an Evil character you buy, and what Dubly and Triply
+      ends with the brawl. Not followed: one that a spell you didn't buy gave a single character, Dark Contract's bonus on an Evil character you buy, and what Dubly and Triply
       make of a bonus (no log has had a Croc swallow one).
     """
 
@@ -1243,16 +1253,20 @@ class ShopSide:
         self.cards = {}  # uid -> the latest line of each card of yours, with the place it has moved to since
         self.spells_cast = 0
         self.this_brawl = defaultdict(tuple)  # uid of a character -> the BrawlBonus it was given this round
+        self.spells_this_round = []  # see Card.spells_this_round
 
     def new_round(self):
         """A shop phase starts: the log shows your whole side again right after (all but the hero). What it doesn't
         show again is gone, though nothing may have said so (a Heartwood Guardian of 2026-12-23 stayed for 17 casts)."""
         self.cards = {uid: card for uid, card in self.cards.items() if card.zone == 'Hero'}
         self.this_brawl.clear()
+        self.spells_this_round = []
 
     def observe(self, action):
         if isinstance(action, Card):
             if action.current_player and action.card_uid:
+                if action.zone == 'Spell' and action.task == TASK_GETROUNDGATHER:
+                    self._cast_unbought(action)
                 self.cards[action.card_uid] = action
         elif isinstance(action, CardMove):
             if action.task == TASK_REMOVECARD:
@@ -1272,6 +1286,7 @@ class ShopSide:
         """Your side as it is now, to look back at once it has changed."""
         now = copy.copy(self)
         now.cards = dict(self.cards)
+        now.spells_this_round = list(self.spells_this_round)
         return now
 
     def characters(self) -> list:
@@ -1291,6 +1306,7 @@ class ShopSide:
         self.spells_cast += max(len(on), 1)
 
         name, spell_uid = spell.source if spell.source else (None, None)
+        self._cast_this_round(self.cards.get(spell_uid), bought=True)
         bonus = asset_utils.this_brawl_spells().get(name)
         if bonus is None:
             return
@@ -1298,6 +1314,20 @@ class ShopSide:
             # (Black Prism's casts on the others aren't repeated: Hatball Fork's ruling)
             repeats = self._repeats(self.cards.get(spell_uid), treasures) if uid == target or bonus.to_all else 0
             self.this_brawl[uid] += (bonus,) * (1 + repeats)
+
+    def _cast_unbought(self, spell: Card):
+        self.spells_cast += 1
+        self._cast_this_round(spell, bought=False)
+        bonus = asset_utils.this_brawl_spells().get(spell.content_id)
+        if bonus is not None and bonus.to_all:
+            for uid in self._in('Char'):
+                self.this_brawl[uid] += (bonus,)
+
+    def _cast_this_round(self, spell: Optional[Card], bought: bool):
+        if spell is not None:
+            spell = copy.copy(spell)
+            spell.zone, spell.bought = 'Spell', bought
+            self.spells_this_round.append(spell)
 
     @staticmethod
     def _repeats(spell, treasures) -> int:
@@ -1532,6 +1562,13 @@ class Crocs:
             for card in board:
                 if card.zone == 'Hero' and card.current_player:
                     card.spells_cast = self.shop.spells_cast
+                    card.spells_this_round = self._spells_this_round(board)
+
+    def _spells_this_round(self, board):
+        """The spells you have cast this round, or None if your fight board shows another one than the last of them."""
+        cast = self.shop.spells_this_round
+        on_board = [card.content_id for card in board if card.zone == 'Spell']
+        return list(cast) if on_board in ([], [spell.content_id for spell in cast[-1:]]) else None
 
     def _observe_fight(self, action):
         if isinstance(action, FightResult):
