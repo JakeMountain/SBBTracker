@@ -347,6 +347,8 @@ and Lunco
         self.simulator_layout_chooser.setCurrentIndex(
             max(0, self.simulator_layout_chooser.findData(settings.get(settings.simulator_layout))))
         odds_decimals_checkbox = SettingsCheckbox(settings.odds_decimals)
+        odds_during_combat_checkbox = SettingsCheckbox(settings.odds_during_combat)
+        odds_during_combat_checkbox.setToolTip(tr("Otherwise they show once the fight is over, so they don't spoil it."))
         self.simulator_adv_scale_slider = SliderCombo(SIM_SCALE_MIN, SIM_SCALE_MAX,
                                                       settings.get(settings.simulator_adv_scale))
         enable_comps = SettingsCheckbox(settings.enable_comps)
@@ -363,6 +365,7 @@ and Lunco
         simulator_section.addRow(tr("Adjust simulator transparency"), self.simulator_transparency_slider)
         simulator_section.addRow(tr("Simulator scale"), self.simulator_scale_slider)
         simulator_section.addRow(tr("Simulator layout"), self.simulator_layout_chooser)
+        simulator_section.addRow(tr("Show odds during combat"), odds_during_combat_checkbox)
         simulator_section.addRow(tr("Show decimals (45.67% rather than 46%)"), odds_decimals_checkbox)
         simulator_section.addRow(tr("Advanced Simulator Stats (EXPERIMENTAL)"), enable_adv_sim_stats_checkbox)
         simulator_section.addRow(tr("Advanced Simulator Stats scale"), self.simulator_adv_scale_slider)
@@ -583,6 +586,8 @@ and Lunco
         self.main_window.overlay.set_comps_enabled(settings.get(settings.enable_comps))
         self.main_window.streamer_overlay.set_comps_enabled(settings.get(settings.enable_comps))
         self.main_window.overlay.simulation_stats.setVisible(settings.get(settings.enable_sim))
+        if settings.get(settings.odds_during_combat):  # switched on in the middle of a fight: show the odds held back
+            self.main_window.overlay_state.show_chances()
         self.main_window.overlay.show_button.setVisible(settings.get(settings.show_tracker_button))
         self.main_window.overlay.turn_display.setVisible(settings.get(settings.enable_turn_display))
         self.main_window.overlay.adv_simulation_stats.setVisible(settings.get(settings.enable_adv_sim_stats))

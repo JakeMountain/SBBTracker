@@ -375,6 +375,8 @@ class OverlayWindow(QMainWindow):
     def update_chances(self, win, tie, loss, win_dmg, loss_dmg, round_num, adv_stats):
         self.simulation_stats.update_chances(win, tie, loss, win_dmg, loss_dmg, round_num, adv_stats)
         self.adv_simulation_stats.update_chances(win, tie, loss, win_dmg, loss_dmg, round_num, adv_stats)
+        if settings.get(settings.odds_during_combat):  # (they are held back until the fight is over otherwise)
+            self.show_chances()
 
     def reset_chances(self):
         self.simulation_stats.reset_chances()

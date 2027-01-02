@@ -42,6 +42,8 @@ Prefer no installer? Download the `-portable.zip` from the release, unzip it any
   `%USERPROFILE%\AppData\LocalLow\Good Luck Games\Storybook Brawl\Player.log`.
 * **Overlay in the wrong place or not visible**: play in windowed or borderless mode, and see
   Settings → Overlay. The overlay and simulator can be turned off there.
+* **The odds stay "-" during a fight**: they show once it is over, so they don't spoil it. To see them as the fight
+  starts, turn on Settings → Overlay → *Show odds during combat*.
 * **Started the tracker in the middle of a game**: it re-reads the current game automatically.
 * Your stats live in `%APPDATA%\SBBTracker`.
 * **Games played while the tracker was closed** are added from the game's own record files the next time the

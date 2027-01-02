@@ -132,6 +132,7 @@ show_tracker_button_position = Setting("show-tracker-button-position", (0, 0))  
 simulator_position = Setting("simulator-position", (0, 0))
 simulator_scale = Setting("simulator-scale", 100)
 simulator_layout = Setting("simulator-layout", "row")  # "row" or "stacked"
+odds_during_combat = Setting("odds-during-combat", False)  # rather than once the fight is over
 odds_decimals = Setting("odds-decimals", False)  # 45.67% rather than 46%
 simulator_adv_position = Setting("simulator-adv-position", (0, 0))
 simulator_adv_scale = Setting("simulator-adv-scale", 100)
