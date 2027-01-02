@@ -1,7 +1,13 @@
 """The odds panel: its size setting, the row and stacked layouts, and staying on screen when it grows."""
 import tests  # noqa: F401  (isolates APPDATA first)
 
+import json
+import os
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 from PySide6.QtWidgets import QApplication, QWidget
 
@@ -230,6 +236,23 @@ class SettingsMigrationTest(unittest.TestCase):
         once = settings.migrate({"overlay-comps-scaling": 80, "boardcomp-transparency": 0})
         once["boardcomp-transparency"] = 0  # chosen after the migration
         self.assertEqual(settings.migrate(dict(once)), once)
+
+    def test_the_tracker_starts_with_the_settings_file_of_any_older_one(self):
+        """The file is read while the module loads, so this takes a fresh Python: migrating to version 5 worked when
+        called, and stopped everyone who had settings from starting the tracker."""
+        old = {"number-simulations": 1000, "number-threads": 3, "overlay-comps-scaling": 100, "boardcomp-transparency": 0}
+        show = "import json; from sbbtracker import settings; print(json.dumps(settings.settings_dict))"
+        for version in range(settings.VERSION + 1):
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as appdata:
+                folder = Path(appdata, "SBBTracker")
+                folder.mkdir()
+                folder.joinpath("settings.json").write_text(json.dumps({**old, "settings-version": version}))
+                run = subprocess.run([sys.executable, "-c", show], env={**os.environ, "APPDATA": appdata},
+                                     cwd=Path(__file__).parents[1], capture_output=True, text=True)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                loaded = json.loads(run.stdout)
+                self.assertEqual(loaded["settings-version"], settings.VERSION)
+                self.assertEqual(loaded["number-simulations"], 10_000 if version < 5 else 1000)
 
     def test_new_install_gets_the_defaults(self):
         self.assertEqual(settings.migrate({}), {"settings-version": settings.VERSION})

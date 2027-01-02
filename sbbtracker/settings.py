@@ -32,9 +32,6 @@ class Setting:
         self.default = default
 
 
-overlay_comps_scaling = Setting("overlay-comps-scaling", 70)  # (here: migrate reads it, when this module loads)
-
-
 def default_threads():
     """Simulator processes: half the logical CPUs, up to 8. Measured on 20: 3 workers took 2.95 s for a late-game
     board, 9 took 1.56 s, and 12 barely more (1.50 s)."""
@@ -77,9 +74,6 @@ def migrate(loaded: dict) -> dict:
             loaded["number-simulations"] = number_simulations.default
     loaded["settings-version"] = VERSION
     return loaded
-
-
-settings_dict = migrate(load())
 
 
 # hidden
@@ -130,6 +124,7 @@ enable_comps = Setting("enable-comps", True)
 enable_turn_display = Setting("enable-turn-display", True)
 enable_hero_stats = Setting("enable-hero-stats", True)
 disable_scaling = Setting("disable-scaling", False)
+overlay_comps_scaling = Setting("overlay-comps-scaling", 70)
 overlay_comps_position = Setting("overlay-comps-position", (0,0))
 hide_overlay_in_bg = Setting("hide-overlay-in-bg", False)
 show_tracker_button = Setting("show-tracker-button", True)
@@ -164,6 +159,8 @@ fight_replay_sizes = Setting("fight-replay-sizes", [])  # the "what happened" di
 # around the world
 atw_strict_mode = Setting("atw-strict-mode", False)
 atw_start_date = Setting("atw-start-date", "2020-12-31")
+
+settings_dict = migrate(load())  # (after every setting: migrate may read any of them)
 
 
 def get(setting: Setting, default=None):
