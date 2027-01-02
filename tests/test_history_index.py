@@ -329,12 +329,12 @@ class TestPlayerStatsHooks(unittest.TestCase):
     """PlayerStats keeps the real (test) APPDATA folder's index and match files in step."""
 
     def setUp(self):
-        history_index.default_index().close()  # (an earlier test may have it open, and Windows then won't delete it)
         for path in (paths.statsfile, paths.sbbtracker_folder / history_index.DB_NAME):
             if path.exists():
                 path.unlink()
         for file in paths.matches_dir.glob("*"):
             file.unlink()
+        history_index.default_index().close()
         self.addCleanup(self.clean)
 
     def clean(self):
