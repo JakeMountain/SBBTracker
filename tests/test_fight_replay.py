@@ -320,9 +320,10 @@ class LogReaderTest(unittest.TestCase):
 
 
 class WhatTheFightShowedTest(unittest.TestCase):
-    def shown(self, step, treasures=()):
+    def shown(self, step, treasures=(), spells=()):
         fight = fr.LoggedFight('x', 0, 1, 'Me', {}, [step])
-        data = {player: {'treasures': list(treasures), 'hand': [], 'characters': []} for player in ('Me', 'Them')}
+        data = {player: {'treasures': list(treasures), 'spells': list(spells), 'hand': [], 'characters': []}
+                for player in ('Me', 'Them')}
         return fr.with_what_the_fight_showed(fight, data)
 
     @staticmethod
@@ -394,6 +395,26 @@ class WhatTheFightShowedTest(unittest.TestCase):
         ending = sbbfight.watch(data, sbbfight.Watcher(), turns=1)
         pigs, = ending.sides['Them']['characters']
         self.assertEqual((pigs['id'], pigs['attack'], pigs['health']), ('SBB_CHARACTER_THREEBIGPIGS', 21, 20))
+
+    def test_a_spell_that_would_be_repeated_cast_once_was_not_bought(self):
+        once = fr.Step(0, casts=[('Them', 'SBB_SPELL_LIGHTNINGBOLT', None)])
+        for treasure in ('SBB_TREASURE_COMPACTMIRROR', 'SBB_TREASURE_ELDERWAND'):
+            shown = self.shown(once, [treasure], ['SBB_SPELL_LIGHTNINGBOLT'])
+            self.assertEqual(shown['Them']['unbought_spells'], ['SBB_SPELL_LIGHTNINGBOLT'])
+            self.assertEqual(shown['Me']['unbought_spells'], [])
+        # Forking Rod doesn't repeat a Smite, which costs 3: cast once, it may have been bought. And a Falling Stars shows
+        # no effect of its own, so nothing says how often it was cast.
+        smite = fr.Step(0, casts=[('Them', 'SBB_SPELL_DISINTEGRATE', None)])
+        self.assertEqual(self.shown(smite, ['SBB_TREASURE_COMPACTMIRROR'], ['SBB_SPELL_DISINTEGRATE'])
+                         ['Them']['unbought_spells'], [])
+        self.assertEqual(self.shown(fr.Step(0), ['SBB_TREASURE_ELDERWAND'], ['SBB_SPELL_FALLINGSTARS'])
+                         ['Them']['unbought_spells'], [])
+
+    def test_a_spell_that_acted_though_the_board_shows_another_was_cast_that_round_too(self):
+        apple = fr.Step(0, casts=[('Them', 'SBB_SPELL_POISONAPPLE', None)], not_on_board=[('Them', 'SBB_SPELL_POISONAPPLE')])
+        shown = self.shown(apple, [], ['SBB_SPELL_HERMESMAGICBEANS'])
+        self.assertEqual(shown['Them']['spells'], ['SBB_SPELL_HERMESMAGICBEANS', 'SBB_SPELL_POISONAPPLE'])
+        self.assertEqual(shown['Me']['spells'], ['SBB_SPELL_HERMESMAGICBEANS'])
 
     def test_a_dear_spell_cast_twice_marks_forking_rod(self):
         twice = fr.Step(0, casts=[(None, 'SBB_SPELL_PIGOMORPH', 'Me')] * 2)

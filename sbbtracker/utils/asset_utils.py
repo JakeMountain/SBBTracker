@@ -142,6 +142,7 @@ def replace_template_ids(state):
             if character.subtypes is None:
                 character.subtypes = get_subtypes(templateid)
             replace(getattr(character, 'swallowed', None) or ())  # (what a Captain Croc holds)
+            replace(getattr(character, 'spells_this_round', None) or ())  # (a hero's)
 
     for playerid in copied:
         replace(copied[playerid])
