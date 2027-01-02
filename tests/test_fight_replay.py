@@ -10,6 +10,9 @@ import gzip
 import unittest
 from pathlib import Path
 
+import sbbfight
+from sbbfight import Who
+
 from sbbtracker import fight_replay as fr
 
 FIXTURE = Path(__file__).parent.joinpath('fixtures', 'logs', 'ranked-2games.log.gz')
@@ -378,9 +381,6 @@ class WhatTheFightShowedTest(unittest.TestCase):
         # What came out of a Croc is logged before the side's auras are lent to it (CreateCard 20/20, then 21/20
         # with Corrupted Heartwood's +1 Attack: game.log 2026-12-14, round 14). Those stats are its own: the Croc
         # must not take the auras away from them first, so it comes out the same again.
-        from sbbbattlesim import fight as sim_fight
-        from sbbbattlesim.player import Player
-
         step = fr.Step(0, swallowed=[('Them', 'SBB_CHARACTER_THREEBIGPIGS', True, 20, 20, None)])
         fight = fr.LoggedFight('x', 0, 1, 'Me', {}, [step])
         croc = {'id': fr.CAPTAIN_CROC, 'attack': 11, 'health': 1, 'golden': False, 'position': 1,
@@ -391,10 +391,9 @@ class WhatTheFightShowedTest(unittest.TestCase):
                 'Them': {'hero': '', 'treasures': ['SBB_TREASURE_CORRUPTEDHEARTWOOD'], 'hand': [],
                          'characters': [croc]}}
         data = fr.with_what_the_fight_showed(fight, data)
-        me, them = (Player(id=player, raw=True, **board) for player, board in data.items())
-        sim_fight(me, them, limit=1)
-        pigs = them.characters[1]
-        self.assertEqual((pigs.id, pigs.attack, pigs.health), ('SBB_CHARACTER_THREEBIGPIGS', 21, 20))
+        ending = sbbfight.watch(data, sbbfight.Watcher(), turns=1)
+        pigs, = ending.sides['Them']['characters']
+        self.assertEqual((pigs['id'], pigs['attack'], pigs['health']), ('SBB_CHARACTER_THREEBIGPIGS', 21, 20))
 
     def test_a_dear_spell_cast_twice_marks_forking_rod(self):
         twice = fr.Step(0, casts=[(None, 'SBB_SPELL_PIGOMORPH', 'Me')] * 2)
@@ -405,67 +404,56 @@ class WhatTheFightShowedTest(unittest.TestCase):
         self.assertEqual(self.shown(twice, with_wand)['Them']['forked_spells'], [])
 
 
-class ScriptedRandomTest(unittest.TestCase):
-    def test_unmatched_choices_fall_back_to_the_seed(self):
-        recorder = fr._Recorder([])
-        a = fr.ScriptedRandom([fr.Step(0)], recorder, seed=3)
-        b = fr.ScriptedRandom([fr.Step(0)], recorder, seed=3)
-        self.assertEqual([a.choice(range(100)) for _ in range(5)], [b.choice(range(100)) for _ in range(5)])
-        self.assertEqual(a.unsteered, 5)
+class SteeringTest(unittest.TestCase):
+    """fight_replay._Steered: the simulator's random choices, made as the log shows them."""
+    DUM = Who('Them', 4, 'SBB_CHARACTER_TWEEDLEDUM')
+    ROMEO = Who('Them', 7, 'SBB_CHARACTER_ROMEO')
+    CAT = Who('Them', 1, 'SBB_CHARACTER_CAT')
 
+    def test_choices_the_log_does_not_show_are_left_to_the_seed(self):
+        steered = fr._Steered([fr.Step(0)])
+        for kind, options in (('first', ['Me', 'Them']), ('target', [self.DUM, self.ROMEO]),
+                              ('character', [self.DUM, self.ROMEO]), ('order', [self.DUM, self.ROMEO]),
+                              ('card', ['SBB_CHARACTER_CAT', 'SBB_CHARACTER_MEDUSA'])):
+            self.assertIsNone(steered.choose(kind, None, options), kind)
+        self.assertEqual((steered.steered, steered.unsteered), (0, 5))
+        # (and the same seed then makes them the same way)
+        fight = fr.read_fights(FIXTURE)[0]
+        ends = []
+        for _ in range(2):
+            recorder = fr._Recorder()  # (it makes no choices)
+            sbbfight.watch(fight.data, recorder, 3)
+            ends.append([(step.attack, step.stats) for step in recorder.steps])
+        self.assertEqual(ends[0], ends[1])
 
     def test_a_hint_steers_to_the_card_it_named_not_to_whoever_took_its_slot_since(self):
         """A step's effect lines name characters in slots; by the time the simulator picks, another card can stand in
         that slot. A Mummy's slay line named the Tweedle Dee it killed (slot 4), whose Tweedle Dum then took slot 4
         before the Mummy's Last Breath picked: the pick follows the line that named a card still there, Romeo
         (shared log 2c3b3ed0 s1d55708-10, fight 9)."""
-        from types import SimpleNamespace as NS
-        mummy = 'SBB_CHARACTER_WRETCHEDMUMMY'
-        log = fr.Step(0, hints=[(('Them', 4, 'SBB_CHARACTER_TWEEDLEDEE'), mummy),
-                                (('Them', 7, 'SBB_CHARACTER_ROMEO'), mummy)])
-        recorder = fr._Recorder([])
-        recorder.steps.append(fr.Step(0))
-        rng = fr.ScriptedRandom([log], recorder)
-        them = NS(id='Them')
-        dum = NS(id='SBB_CHARACTER_TWEEDLEDUM', player=them, position=4)
-        romeo = NS(id='SBB_CHARACTER_ROMEO', player=them, position=7)
-        self.assertIs(rng.choice([dum, romeo]), romeo)
+        mummy = Who('Me', 2, 'SBB_CHARACTER_WRETCHEDMUMMY')
+        log = fr.Step(0, hints=[(('Them', 4, 'SBB_CHARACTER_TWEEDLEDEE'), mummy.id),
+                                (('Them', 7, 'SBB_CHARACTER_ROMEO'), mummy.id)])
+        self.assertEqual(fr._Steered([log]).choose('character', mummy, [self.DUM, self.ROMEO]), 1)
         # (with no card left that a line named, whoever is in a named slot)
-        rng = fr.ScriptedRandom([log], recorder)
-        self.assertIs(rng.choice([dum]), dum)
+        self.assertEqual(fr._Steered([log]).choose('character', mummy, [self.CAT, self.DUM]), 1)
 
     def test_a_band_the_game_plays_in_a_random_order_follows_the_log(self):
-        """Robin Wood and the Helm of the Ugly Gosling play in either order (TO-007): the simulator's pick of the next
-        one is steered to the card the log shows acting first, of the right player, each card once."""
-        from types import SimpleNamespace as NS
-        from sbbbattlesim.events import _pick_at_random
-
+        """Robin Wood and the Helm of the Ugly Gosling play in either order (TO-007): the pick of the next one is steered
+        to the card the log shows acting first, of the right player, each card once."""
         def effect(source, uid, player):
             return fr.Beat('effect', source, actor=uid, player=player)
         log = fr.Step(0, beats=[fr.Beat('start'), effect('SBB_TREASURE_HELMOFTHEUGLYGOSLING', 'h1', 'Me'),
                                 effect('SBB_CHARACTER_ROBINWOOD', 'r2', 'Them'),
                                 effect('SBB_CHARACTER_ROBINWOOD', 'r1', 'Me')])
-        rng = fr.ScriptedRandom([log], fr._Recorder([]))
-        me, them = NS(id='Me', rng=rng), NS(id='Them', rng=rng)
-
-        class Event:  # (hashable, as the simulator's are)
-            priority = 50
-
-            def __init__(self, card_id, player):
-                self.manager, self.source = player, NS(id=card_id, player=player)
-
-            def active(self):
-                return True
-        event = Event
-        robin, helm, their_robin = (event('SBB_CHARACTER_ROBINWOOD', me), event('SBB_TREASURE_HELMOFTHEUGLYGOSLING', me),
-                                    event('SBB_CHARACTER_ROBINWOOD', them))
-        order, left = [], [robin, helm, their_robin]
+        robin, helm, their_robin = (Who('Me', 3, 'SBB_CHARACTER_ROBINWOOD'),
+                                    Who('Me', None, 'SBB_TREASURE_HELMOFTHEUGLYGOSLING'),
+                                    Who('Them', 3, 'SBB_CHARACTER_ROBINWOOD'))
+        steered, order, left = fr._Steered([log]), [], [robin, helm, their_robin]
         while len(left) > 1:
-            chosen, left = _pick_at_random(left[0], left[1:], set())
-            order.append(chosen)  # (left: the events still to play)
-        order += left
-        self.assertEqual(order, [helm, their_robin, robin])
-        self.assertEqual((rng.steered, rng.unsteered), (2, 0))
+            order.append(left.pop(steered.choose('order', None, left)))
+        self.assertEqual(order + left, [helm, their_robin, robin])
+        self.assertEqual((steered.steered, steered.unsteered), (2, 0))
 
 
 if __name__ == '__main__':

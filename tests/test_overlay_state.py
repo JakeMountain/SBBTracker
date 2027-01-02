@@ -152,6 +152,35 @@ class SharedPlacesTest(OverlayStateTestCase):
         self.stream.portrait_reader.request.assert_not_called()
 
 
+class OddsDuringCombatTest(OverlayStateTestCase):
+    ODDS = (60.0, 10.0, 30.0, 5.0, 7.0, 4, {"Avg": "1.5"})
+
+    def shown(self):
+        return [(window.simulation_stats.win_label.text(), window.adv_simulation_stats.widgets[0][2].text())
+                for window in self.windows()]
+
+    def fight_starts(self, during_combat):
+        before = settings.get(settings.odds_during_combat)
+        self.addCleanup(settings.set_, settings.odds_during_combat, before)
+        settings.set_(settings.odds_during_combat, during_combat)
+        self.state.reset_chances()
+        self.state.update_chances(*self.ODDS)
+
+    def test_they_wait_for_the_end_of_the_fight(self):
+        self.fight_starts(during_combat=False)
+        self.assertEqual(self.shown(), [("-", "-")] * 2)
+        self.state.show_chances()
+        self.assertEqual(self.shown(), [("60%", "1.5")] * 2)
+
+    def test_with_the_setting_they_show_at_once_and_stay(self):
+        self.fight_starts(during_combat=True)
+        self.assertEqual(self.shown(), [("60%", "1.5")] * 2)
+        self.state.show_chances()
+        self.assertEqual(self.shown(), [("60%", "1.5")] * 2)
+        self.state.reset_chances()  # the next fight's board
+        self.assertEqual(self.shown(), [("-", "-")] * 2)
+
+
 class NewGameTest(OverlayStateTestCase):
     def test_it_clears_both_windows(self):
         self.state.new_game(True)

@@ -1,13 +1,12 @@
 import calendar
 import copy
-import concurrent.futures
 import datetime
 import json
 import logging
 import os
 import threading
 import uuid
-from collections import Counter, namedtuple
+from collections import Counter
 from datetime import date
 from pathlib import Path
 from queue import Empty, Queue
@@ -51,13 +50,10 @@ from PySide6.QtWidgets import (
 from sbbtracker.utils import asset_utils
 from sbbtracker.parsers import log_parser
 
+import sbbfight
 from sbbtracker import sim_input
-from sbbbattlesim.simulate import simulate_brawl
-from sbbbattlesim.stats import finalize_adv_stats
-from sbbtracker.utils.sim_worker import watch_parent
 from sbbtracker import history_index, luck
-from sbbtracker.utils.sim_summary import summarize_simulation
-from sbbbattlesim.exceptions import SBBBSCrocException
+from sbbtracker.utils.sim_summary import card_figures, summarize_simulation
 from sbbtracker.utils.sbb_window_utils import SBBWindowCheckThread
 
 round_font = QFont("Roboto", 18)
@@ -129,9 +125,6 @@ def get_mode_filter():
 api_id = settings.get(settings.api_key)
 if not api_id:
     api_id = settings.set_(settings.api_key, str(uuid.uuid4()))
-
-
-SimulationResults = namedtuple("SimulationResults", ["results", "adv_stats"])
 
 
 def final_place(player) -> str:
@@ -212,8 +205,6 @@ class SimulationThread(QThread):
     def __init__(self, comp_queue):
         super(SimulationThread, self).__init__()
         self.comp_queue = comp_queue
-        self.executor = None
-        self.executor_threads = 0
 
     def run(self):
         while True:
@@ -236,7 +227,7 @@ class SimulationThread(QThread):
         """`revealed`: for the re-run after a fight that showed the boards were wrong: cards that came out of an
         opponent's hand, or were assumed there and didn't, what a Captain Croc held ({'hand'/'hand_unused'/'croc':
         {player id: counts}})."""
-        simulation_stats = None
+        odds = None
         # (a failed re-run after a fight mustn't replace the fight's odds with an error)
         emit_error = self.error_simulation.emit if revealed is None else (lambda *args: None)
 
@@ -247,11 +238,9 @@ class SimulationThread(QThread):
 
         if all([from_stated[player_id]['level'] != 0 for player_id in from_stated]):
             try:
-                simulation_stats = self.simulate(from_stated, num_threads, max(1, int(num_simulations / num_threads)))
-            except SBBBSCrocException:
+                odds = sbbfight.simulate(from_stated, num_simulations, num_threads)
+            except sbbfight.UnknownCroc:
                 emit_error(tr("Captain Croc: contents unknown"), round_number)
-            except concurrent.futures.TimeoutError:
-                emit_error(tr("Simulation timed out!"), round_number)
             except Exception:
                 logging.exception("Error in simulation!")
                 with open(paths.sbbtracker_folder.joinpath("error_board.json"), "w") as file:
@@ -260,15 +249,15 @@ class SimulationThread(QThread):
 
             logging.debug(from_stated)
 
-            if simulation_stats and simulation_stats.results:
-                summary = summarize_simulation(simulation_stats.results, playerid, healths)
+            if odds:
+                summary = summarize_simulation(odds.results, playerid, healths)
                 adv_stats = {}
                 if "lethal-win-percent" in summary:
                     adv_stats[tr("Lethal for you")] = percent_text(summary['lethal-win-percent'])
                 if "lethal-loss-percent" in summary:
                     adv_stats[tr("Lethal against you")] = percent_text(summary['lethal-loss-percent'])
                 adv_stats.update(notes)
-                adv_stats.update(simulation_stats.adv_stats.get(playerid) or {})
+                adv_stats.update(card_figures(odds, playerid, from_stated[playerid]) if playerid in from_stated else {})
                 if revealed is not None:
                     self.hindsight_ready.emit(round_number, summary,
                                               {kind: revealed_text(counts, kind) for kind, counts in revealed.items()})
@@ -279,43 +268,6 @@ class SimulationThread(QThread):
                                              round_number, adv_stats)
         else:
             emit_error(tr("Couldn't get player id (try reattaching)"), round_number)
-
-    def simulate(self, sim_data, threads, per_thread, timeout=60):
-        """Run the fights on a process pool that lives as long as the tracker. Starting a pool (and importing
-        the simulator in each worker) took about as long as the simulation itself."""
-        if self.executor is None or self.executor_threads != threads:
-            self.shutdown_executor()
-            self.executor = concurrent.futures.ProcessPoolExecutor(max_workers=threads, initializer=watch_parent)
-            self.executor_threads = threads
-        results = []
-        try:
-            futures = [self.executor.submit(simulate_brawl, sim_data, per_thread) for _ in range(threads)]
-        except Exception:
-            self.shutdown_executor()  # the pool won't take work (a worker died): start a fresh one next time
-            raise
-        try:
-            for future in concurrent.futures.as_completed(futures, timeout=timeout):
-                results.extend(future.result())
-        except (concurrent.futures.TimeoutError, concurrent.futures.BrokenExecutor):
-            # After a timeout the workers are still busy with this board, and a pool whose worker died is
-            # unusable: either way, start a fresh pool for the next board.
-            self.shutdown_executor()
-            raise
-        except Exception:
-            # The simulator itself raised on this board (Captain Croc, a card it gets wrong). The workers are
-            # fine, so keep them: restarting the pool costs about as much as a simulation, and a board like that
-            # usually stays for many turns.
-            for future in futures:
-                future.cancel()
-            raise
-        return SimulationResults(results, finalize_adv_stats(results))
-
-    def shutdown_executor(self):
-        if self.executor is not None:
-            for process in list(getattr(self.executor, "_processes", {}).values()):
-                process.terminate()
-            self.executor.shutdown(wait=False, cancel_futures=True)
-            self.executor = None
 
 
 class LogThread(QThread):
@@ -716,7 +668,7 @@ class SBBTracker(QMainWindow):
                 player = self.get_comp(index).player if index is not None else None
                 if player is not None:
                     healths[player_id] = int(player.health)
-            self.board_queue.put((state, current_player_id, settings.get(settings.number_simulations, 1000),
+            self.board_queue.put((state, current_player_id, settings.get(settings.number_simulations),
                                   settings.get(settings.number_threads, 3), round_number, healths))
 
     def update_stats(self, starting_hero: str, player, session_id: str, match_data):
@@ -898,7 +850,7 @@ class SBBTracker(QMainWindow):
         again with what it showed."""
         if settings.get(settings.enable_sim):
             current_player_id = self.current_player.playerid if self.current_player else None
-            self.board_queue.put((boards, current_player_id, settings.get(settings.number_simulations, 1000),
+            self.board_queue.put((boards, current_player_id, settings.get(settings.number_simulations),
                                   settings.get(settings.number_threads, 3), round_number, None, revealed))
 
     def end_hindsight(self, round_num, summary, revealed):

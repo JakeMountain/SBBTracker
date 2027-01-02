@@ -8,7 +8,7 @@ is the Nth attack and everything up to the next one. For watching a fight more f
 **beats** (Beat): its start (the attack itself, with its hits and the deaths they cause) and then each effect that
 changed the board (a trigger, a spell), as the log's effect lines and the simulator's abilities show them. Beats are
 only shown, never compared: the simulator may order effects within a step differently from the game. The log's steps come from its fight events (docs/data-sources.md),
-the simulator's from its fight observer (sbbbattlesim.combat.fight(observer=...)). Each step is compared, in this
+the simulator's from following its fight (sbbfight.watch). Each step is compared, in this
 order, and the first difference is the fight's **divergence**:
 
     attack   who attacked whom
@@ -24,7 +24,7 @@ Characters are told apart by player, slot (the simulator's position, 1-7) and ca
 since a summon gets a new uid and the simulator has none. Hero, treasure and spell effects are seen only through
 what they do to characters.
 
-The simulator's random choices are steered to what the log shows (ScriptedRandom): who attacks first on a tie, each
+The simulator's random choices are steered to what the log shows (_Steered): who attacks first on a tie, each
 attack's target, and as far as can be told, random targets, summons and spells. A choice that can't be matched to the
 log falls back to a seeded random choice, and the fight is replayed a few times with different seeds for those, so a
 divergence is reported only if no try got past it. No Qt here, so it can be tested on its own.
@@ -35,11 +35,12 @@ import difflib
 import itertools
 import random
 import re
-import sys
 from collections import Counter
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 from typing import Optional
+
+import sbbfight
 
 from sbbtracker import sim_input
 from sbbtracker.parsers import log_parser
@@ -461,36 +462,30 @@ def fight_from_lines(boards: dict, lines: list, board_end: int, me: str, result)
 def may_show_everywhere(fight: LoggedFight) -> bool:
     """Whether a fight can show or grow a player's "everywhere" bonus: a character of a tribe that has one is in it, by
     itself or because its side makes it one (The World Tree)."""
-    from sbbbattlesim.player import Player
-    if any(set(Player.EVERYWHERE_STEPS) & char.tribes for player, board in
-           with_what_the_fight_showed(fight, fight.data).items()
-           for char in Player(id=player, **board).valid_characters()):
+    if any(char['tribes'] and everywhere_tribes(char['tribes']) or 'SBB_TREASURE_RADIANTPRISM' in board['treasures']
+           for board in fight.data.values() for char in board['characters']):
         return True
     return any(everywhere_tribes(_card_tribes(key[2])) for step in fight.steps for key in step.summons)
 
 
 # --- the simulator's side -----------------------------------------------------------------------------------------
 
-def _sim_key(char):
-    return (char.player.id, char.position, sim_card_id(char.id))
+def _sim_key(who: sbbfight.Who) -> tuple:
+    return who.player, who.position, sim_card_id(who.id)
 
 
-class _Recorder:
-    """The fight observer: cuts what the simulator does into Steps."""
+class _Recorder(sbbfight.Watcher):
+    """Follows a fight of the simulator and cuts what it does into Steps."""
 
-    def __init__(self, players):
-        self.players = players
+    def __init__(self):
         self.steps = [Step(0, beats=[Beat('start')])]
+        self._stats = {}  # the living characters as of the event being told: key -> (attack, health)
         self._before = None  # (the stats at the end of the last beat kept)
-        self._acting = []  # (actor, card id, word) of the abilities firing now, the outermost first
-
-    def snapshot(self):
-        return {_sim_key(char): (char.attack, char.health) for player in self.players
-                for char in player.valid_characters()}
+        self._acting = []  # (actor, card id, word) of the abilities playing now, the outermost first
 
     def _close_beat(self):
         beats = self.steps[-1].beats
-        beats[-1].stats = self.snapshot()
+        beats[-1].stats = self._stats
         if beats[-1].kind == 'effect' and not _changed(beats[-1], self._before):
             beats.pop()  # (most abilities that fire do nothing: they look for something that isn't there)
         else:
@@ -511,187 +506,147 @@ class _Recorder:
         beat.deaths += deaths
         beat.damage += damage
 
-    def __call__(self, kind, **d):
+    def saw(self, kind, board, *what):
         step = self.steps[-1]
-        if kind == 'trigger':
-            source = d['source']
-            card = source.hero if hasattr(source, 'valid_characters') else source  # (a player's own: its hero's, as
-            #                                                                         the log credits those)
-            self._acting.append((id(source), sim_card_id(str(getattr(card, 'id', '') or '')),
-                                 _TRIGGER_WORDS.get(d.get('event'), '')))
+        self._stats = {_sim_key(who): stats for who, stats in board.items()}
+        if kind == 'acts':
+            who, word = what
+            self._acting.append((who, sim_card_id(who.id), word))
             self._effect(*self._acting[-1])
-        elif kind == 'trigger_end':
-            if self._acting:
-                self._acting.pop()
+        elif kind == 'done':
+            self._acting.pop()
             if self._acting:  # (what the ability that set this one off does next is its own again)
                 self._effect(*self._acting[-1])
         elif kind == 'attack':
             self._close_beat()
-            step.stats = self.snapshot()
-            attack = (_sim_key(d['attacker']), _sim_key(d['defender']))
-            self.steps.append(Step(len(self.steps), attack=attack, events=[('attack',) + attack],
-                                   ranged=bool(getattr(d['attacker'], 'ranged', False)),
+            step.stats = self._stats
+            attack = (_sim_key(what[0]), _sim_key(what[1]))
+            self.steps.append(Step(len(self.steps), attack=attack, events=[('attack',) + attack], ranged=what[2],
                                    beats=[Beat('attack', events=[('attack',) + attack])]))
         elif kind == 'death':
-            step.deaths.append(_sim_key(d['character']))
+            step.deaths.append(_sim_key(what[0]))
             self._note(('death', step.deaths[-1]), deaths=[step.deaths[-1]])
         elif kind == 'summon':
-            step.summons.append(_sim_key(d['character']))
-            step.tribes[step.summons[-1]] = {tribe.value for tribe in d['character'].tribes}
-            self._note(('summon', step.summons[-1]), summons=[step.summons[-1]])
+            self._arrived(what[0], what[1], ('summon', _sim_key(what[0])))
         elif kind == 'transform':
-            step.summons.append(_sim_key(d['new']))
-            step.tribes[step.summons[-1]] = {tribe.value for tribe in d['new'].tribes}
-            self._note(('transform', _sim_key(d['old']), step.summons[-1]), summons=[step.summons[-1]])
+            self._arrived(what[1], what[2], ('transform', _sim_key(what[0]), _sim_key(what[1])))
         elif kind == 'damage':
-            source = d['source']
-            step.damage.append((_sim_key(d['target']), d['amount'], sim_card_id(getattr(source, 'id', '') or '')))
-            self._note(('damage', step.damage[-1][2], step.damage[-1][0], d['amount']),
-                       damage=[step.damage[-1][:2]])
+            source, target, amount = sim_card_id(what[0]), _sim_key(what[1]), what[2]
+            step.damage.append((target, amount, source))
+            self._note(('damage', source, target, amount), damage=[(target, amount)])
         elif kind == 'spell':
-            target = d.get('target')
-            spell = sim_card_id(str(d['spell']))
-            self._effect(('spell', d['player'].id, spell), spell, 'Spell')
-            self._note(('spell', d['player'].id, spell, _sim_key(target) if hasattr(target, 'position') else None))
+            self._note(('spell', what[0], sim_card_id(what[1]), None))
+        elif kind == 'end':
+            self._close_beat()
+            step.stats = self._stats
 
-    def finish(self):
-        self._close_beat()
-        self.steps[-1].stats = self.snapshot()
-        return self.steps
-
-
-_TRIGGER_WORDS = {'OnLastBreath': 'Last Breath', 'OnSlay': 'Slay', 'OnAttackAndKill': 'Slay'}
+    def _arrived(self, who, tribes, event):
+        key = _sim_key(who)
+        self.steps[-1].summons.append(key)
+        self.steps[-1].tribes[key] = set(tribes)
+        self._note(event, summons=[key])
 
 
-class ScriptedRandom(random.Random):
+class _Steered(_Recorder):
     """
-    The simulator's rng for a replay. Each random choice is steered to what the log shows when it can be matched,
-    otherwise it's a seeded random choice. Which choice the simulator is making is told by its caller (the
-    simulator's own function) and by what it chooses among (players, characters or card classes).
+    Follows the simulator through a replay and makes its random choices: each one is steered to what the log shows when
+    it can be matched, otherwise it's left to the simulator's seed.
     """
 
-    def __new__(cls, *args, **kwargs):
-        return super().__new__(cls)  # (random.Random's own __new__ takes only a seed)
-
-    def __init__(self, log_steps, recorder, seed=0):
-        super().__init__(seed)
-        self.log_steps, self.recorder = log_steps, recorder
+    def __init__(self, log_steps):
+        super().__init__()
+        self.log_steps = log_steps
         self.used = Counter()  # (step, 'hint' or 'id', index) -> times used; (step, 'cursor') -> the next hint
         self.steered = self.unsteered = 0
-        self.unsteered_at = Counter()  # 'module.function' -> choices there that the log couldn't steer
-        self._caller = ''
+        self.unsteered_at = Counter()  # '<acting card>: <kind of choice>' -> choices there that the log couldn't steer
+
+    def choose(self, kind, by, options):
+        found = self._pick(kind, by, options)
+        if found is None:
+            self.unsteered += 1
+            self.unsteered_at[f"{by.id if by else 'the fight'}: {kind}"] += 1
+        else:
+            self.steered += 1
+        return found
 
     def _log_step(self, offset=0):
-        index = len(self.recorder.steps) - 1 + offset
+        index = len(self.steps) - 1 + offset
         return self.log_steps[index] if 0 <= index < len(self.log_steps) else None
 
-    def _pick(self, seq):
-        """The element of seq the log points to, or None."""
-        caller = sys._getframe(2)
-        module, function = caller.f_globals.get('__name__', ''), caller.f_code.co_name
-        self._caller = f"{module.rsplit('.', 1)[-1]}.{function}"
-        if not seq:
-            return None
-        first = seq[0]
-        if module == 'sbbbattlesim.combat' and function == 'who_goes_first':
+    def _pick(self, kind, by, options):
+        """The number of the option the log points to, or None."""
+        if kind == 'first':
             # the first attack in turn (a Lightning Dragon's start-of-brawl attack, say, is a bonus attack)
             step = next((step for step in self.log_steps if step.attack and not step.bonus), None)
-            if step and step.attack[0]:
-                return next((p for p in seq if p.id == step.attack[0][0]), None)
-            return None
-        if module == 'sbbbattlesim.events' and function == '_pick_at_random':
-            return self._next_to_act(seq)  # which of a band's effects plays next, where the game picks at random
-        if module == 'sbbbattlesim.combat' and function == 'attack':
+            return options.index(step.attack[0][0]) if step and step.attack[0] and step.attack[0][0] in options else None
+        if kind == 'order':
+            return self._next_to_act(options)  # which of a band's effects plays next, where the game picks at random
+        if kind == 'target':
             step = self._log_step(1)
             if step and step.attack and step.attack[1]:
-                player, slot, _ = step.attack[1]
-                return next((c for c in seq if c.player.id == player and c.position == slot), None)
+                return _first(options, lambda who: (who.player, who.position) == step.attack[1][:2])
             return None
         # the simulator may do an effect a step early or late (it orders some triggers differently), so the
         # neighbouring steps' hints count too, after the current step's. An effect's own hints (the log names the
-        # card that did it, and the simulator's card code is named after its card id) before any other.
-        caller_id = sim_card_id(module.rsplit('.', 1)[-1])
-        for own in (True, False):
+        # card that did it) before any other.
+        for source in (sim_card_id(by.id) if by else '', None):
             for step in (self._log_step(), self._log_step(-1), self._log_step(1)):
-                found = step and self._from_hints(step, seq, first, caller_id if own else None)
+                if step is None:
+                    continue
+                found = (self._from_cards(step, options) if kind == 'card'
+                         else self._from_hints(step, options, source))
                 if found is not None:
                     return found
         return None
 
-    def _next_to_act(self, events):
-        """Of the simulator's events (an OnStart band the game plays in a random order), the one whose card acts first
-        in the log's step, among the effects not yet matched: by card id and player."""
+    def _next_to_act(self, options):
+        """Of the effects that the game plays in a random order, the one whose card acts first in the log's step, among
+        those not yet matched: by card id and player."""
         step = self._log_step()
         if step is None:
             return None
-        for i, beat in enumerate(step.beats):
+        for beat in step.beats:
             if beat.kind != 'effect' or self.used[(step.index, 'actor', beat.actor)]:
                 continue
-            for event in events:
-                source = event.source
-                if sim_card_id(source.id) == sim_card_id(beat.source) and source.player.id == beat.player:
-                    self.used[(step.index, 'actor', beat.actor)] += 1  # (all of the card's effects in the step)
-                    return event
-        return None
-
-    def _from_hints(self, step, seq, first, source_id):
-        if isinstance(first, type):  # a card class: a random summon or spell
-            for i, wanted in enumerate(step.hint_ids):
-                if self.used[(step.index, 'id', i)]:
-                    continue
-                found = next((cls for cls in seq if sim_card_id(cls.id) == wanted), None)
-                if found is not None:
-                    self.used[(step.index, 'id', i)] += 1
-                    return found
-        elif hasattr(first, 'position') and hasattr(first, 'player'):  # a character
-            # the step's next unused hint that is among the choices (the log's order first, then any unused one).
-            # The same card in the hinted slot first: another character can stand there by the time the simulator
-            # picks (a slay effect named the Tweedle Dee a Mummy killed; its Tweedle Dum then took that slot before
-            # the Mummy's Last Breath picked), and only then whoever is in the slot (a transform, an alias).
-            cursor = self.used[(step.index, 'cursor')]
-            for same_card in (True, False):
-                for i in list(range(cursor, len(step.hints))) + list(range(cursor)):
-                    (player, slot, hinted), source = step.hints[i]
-                    if self.used[(step.index, 'hint', i)] or (source_id is not None and source != source_id):
-                        continue
-                    found = next((c for c in seq if c.player.id == player and c.position == slot
-                                  and (not same_card or sim_card_id(c.id) == sim_card_id(hinted))), None)
-                    if found is not None:
-                        self.used[(step.index, 'hint', i)] += 1
-                        self.used[(step.index, 'cursor')] = i + 1
-                        return found
-        return None
-
-    def _unsteered(self):
-        self.unsteered += 1
-        self.unsteered_at[self._caller] += 1
-
-    def choice(self, seq):
-        found = self._pick(seq)
-        if found is None:
-            self._unsteered()
-            return super().choice(seq)
-        self.steered += 1
-        return found
-
-    def sample(self, population, k, **kwargs):
-        population = list(population)
-        if len(population) == 2 and k == 2 and not hasattr(population[0], 'position'):  # who goes first
-            found = self._pick(population)
+            found = _first(options, lambda who: (who.player, sim_card_id(who.id)) == (beat.player, sim_card_id(beat.source)))
             if found is not None:
-                self.steered += 1
-                return [found] + [p for p in population if p is not found]
-        chosen = []
-        for _ in range(k):
-            rest = [p for p in population if p not in chosen]
-            found = self._pick(rest)
-            if found is None:
-                self._unsteered()
-                found = super().choice(rest)
-            else:
-                self.steered += 1
-            chosen.append(found)
-        return chosen
+                self.used[(step.index, 'actor', beat.actor)] += 1  # (all of the card's effects in the step)
+                return found
+        return None
+
+    def _from_cards(self, step, options):
+        """A random summon or spell: the first card the step created that is among the options."""
+        for i, wanted in enumerate(step.hint_ids):
+            if self.used[(step.index, 'id', i)]:
+                continue
+            found = _first(options, lambda card: sim_card_id(card) == wanted)
+            if found is not None:
+                self.used[(step.index, 'id', i)] += 1
+                return found
+        return None
+
+    def _from_hints(self, step, options, source_id):
+        """The step's next unused hint that is among the choices (the log's order first, then any unused one). The same
+        card in the hinted slot first: another character can stand there by the time the simulator picks (a slay effect
+        named the Tweedle Dee a Mummy killed; its Tweedle Dum then took that slot before the Mummy's Last Breath picked),
+        and only then whoever is in the slot (a transform, an alias). `source_id`: only hints of this card's effects."""
+        cursor = self.used[(step.index, 'cursor')]
+        for same_card in (True, False):
+            for i in list(range(cursor, len(step.hints))) + list(range(cursor)):
+                (player, slot, hinted), source = step.hints[i]
+                if self.used[(step.index, 'hint', i)] or (source_id is not None and source != source_id):
+                    continue
+                found = _first(options, lambda who: (who.player, who.position) == (player, slot)
+                               and (not same_card or sim_card_id(who.id) == sim_card_id(hinted)))
+                if found is not None:
+                    self.used[(step.index, 'hint', i)] += 1
+                    self.used[(step.index, 'cursor')] = i + 1
+                    return found
+        return None
+
+
+def _first(options, fits) -> Optional[int]:
+    return next((i for i, option in enumerate(options) if fits(option)), None)
 
 
 # --- comparing --------------------------------------------------------------------------------------------------
@@ -722,7 +677,7 @@ class Replay:
     damage_note: Optional[Divergence] = None  # the first step before it where only the damage differs
     steered: int = 0  # random choices steered to the log
     unsteered: int = 0  # random choices the log couldn't steer (left to the seed)
-    unsteered_at: dict = field(default_factory=dict)  # where those were: 'module.function' -> count
+    unsteered_at: dict = field(default_factory=dict)  # where those were: '<acting card>: <kind of choice>' -> count
     seed: int = 0  # the seed of the replay reported (the one that got furthest)
     heroes: dict = field(default_factory=dict)  # player id -> hero id
     # Each player's "everywhere" bonuses ({tribe: [attack, health]}, see everywhere_shown): what the replay reported
@@ -861,30 +816,21 @@ def with_what_the_fight_showed(fight: LoggedFight, data: dict) -> dict:
     return data
 
 
-def _everywhere_steps() -> dict:
-    """The simulator's tribes with an "everywhere" effect: {tribe name: what one step gives, (attack, health)}."""
-    from sbbbattlesim.player import Player
-    return {tribe.value: step for tribe, step in Player.EVERYWHERE_STEPS.items()}
-
-
-def _card_tribes(content_id: str) -> set:
-    from sbbbattlesim.characters import registry
-    try:
-        return {tribe.value for tribe in registry[content_id]._tribes}
-    except Exception:
-        return set()
+def _card_tribes(content_id: str) -> frozenset:
+    card = sbbfight.CARDS.get(content_id)
+    return card.tribes if card else frozenset()
 
 
 def everywhere_tribes(tribes) -> set:
     """Those of `tribes` that an "everywhere" bonus can be kept for (Monster, Puff Puff)."""
-    return set(tribes) & set(_everywhere_steps())
+    return set(tribes) & set(sbbfight.EVERYWHERE_STEPS)
 
 
 def _everywhere_counts(surplus: tuple, tribes: set) -> Optional[dict]:
     """How many steps of each of `tribes`' "everywhere" bonuses add up to `surplus` (attack, health): {tribe: count},
     or None if none do. A Puff Puff's step has Health and a Monster's doesn't, so there is one answer at most, for a
     card that is both too (beside The World Tree)."""
-    steps, (attack, health) = _everywhere_steps(), surplus
+    steps, (attack, health) = sbbfight.EVERYWHERE_STEPS, surplus
     counts = {}
     for tribe in sorted(tribes, key=lambda tribe: -steps[tribe][1]):
         step_attack, step_health = steps[tribe]
@@ -908,7 +854,7 @@ def everywhere_shown(fight: LoggedFight, divergence: Optional['Divergence'], sim
     if divergence is None or divergence.aspect != 'stats' or divergence.step >= len(sim_steps):
         return {}
     log_step, sim_step = fight.steps[divergence.step], sim_steps[divergence.step]
-    steps = _everywhere_steps()
+    steps = sbbfight.EVERYWHERE_STEPS
     shown = {}
     for key in set(log_step.stats) | set(sim_step.stats):
         logged, simulated = log_step.stats.get(key), sim_step.stats.get(key)
@@ -988,8 +934,6 @@ def replay_with_steps(fight: LoggedFight, data: dict = None, tries: int = 5):
 
 
 def _replay(fight: LoggedFight, data: dict, tries: int, rules: tuple = ()):
-    from sbbbattlesim.combat import fight as sim_fight
-    from sbbbattlesim.player import Player
     replay = Replay(fight.log, fight.index, fight.round, 'skipped', reason=skip_reason(fight),
                     steps=len(fight.steps), heroes={p.strip(): v['hero'] for p, v in fight.data.items()})
     if replay.reason:
@@ -1002,21 +946,19 @@ def _replay(fight: LoggedFight, data: dict, tries: int, rules: tuple = ()):
         best = None
         for seed in range(tries):
             try:
-                players = [Player(id=player, **copy.deepcopy(board)) for player, board in data.items()]
-                recorder = _Recorder(players)
-                rng = ScriptedRandom(fight.steps, recorder, seed)
-                result = sim_fight(*players, rng=rng, observer=recorder)
+                watcher = _Steered(fight.steps)
+                ending = sbbfight.watch(data, watcher, seed)
             except Exception as e:  # (a simulator crash is a finding too, but not a divergence)
                 replay.reason = f'simulator error: {type(e).__name__}: {str(e)[:80]}'
                 return replay, []
-            sim_steps = recorder.finish()
-            divergence, damage_note = compare(fight, sim_steps, result.win_id, result.damage)
+            sim_steps = watcher.steps
+            divergence, damage_note = compare(fight, sim_steps, ending.win_id, ending.damage)
             rank = (divergence is None, divergence.step if divergence else 0,
                     ASPECTS.index(divergence.aspect) if divergence and divergence.aspect in ASPECTS else len(ASPECTS))
             if best is None or rank > best[0]:
-                best = (rank, divergence, damage_note, len(sim_steps), rng.steered, rng.unsteered,
-                        dict(rng.unsteered_at), seed, sim_steps, players)
-            if divergence is None or not rng.unsteered:
+                best = (rank, divergence, damage_note, len(sim_steps), watcher.steered, watcher.unsteered,
+                        dict(watcher.unsteered_at), seed, sim_steps, ending)
+            if divergence is None or not watcher.unsteered:
                 break  # (clean, or nothing left to chance: another seed would do the same)
         # The players' "everywhere" bonuses are hidden until a new card shows one: then the fight is replayed with
         # it, as the after-fight re-run does (the tracker remembers it for later fights: log_parser.EverywhereBonuses)
@@ -1025,19 +967,16 @@ def _replay(fight: LoggedFight, data: dict, tries: int, rules: tuple = ()):
             break
         data, revealed = _with_everywhere(data, shown), _with_everywhere(revealed, shown)
     (replay.divergence, replay.damage_note, replay.sim_steps, replay.steered, replay.unsteered,
-     replay.unsteered_at, replay.seed, sim_steps, players) = best[1:]
+     replay.unsteered_at, replay.seed, sim_steps, ending) = best[1:]
     replay.status = 'clean' if replay.divergence is None else 'diverged'
     replay.everywhere = {player.strip(): board['everywhere'] for player, board in data.items()
                          if board.get('everywhere')}
     replay.everywhere_shown = {player.strip(): board['everywhere'] for player, board in revealed.items()}
     if replay.status == 'clean':
-        replay.everywhere_after = {player.id.strip(): {tribe.value: list(bonus) for tribe, bonus in
-                                                       player.everywhere.items()}
-                                   for player in players if player.everywhere}
-        replay.swallowed_after = {
-            player.id.strip(): {slot: [tuple(card.lasting) for card in char.swallowed]
-                                for slot, char in player.starting_board.items() if char is not None
-                                and getattr(char, 'swallowed', None)} for player in players}
+        replay.everywhere_after = {player.strip(): {tribe: list(bonus) for tribe, bonus in side['everywhere'].items()}
+                                   for player, side in ending.sides.items() if side['everywhere']}
+        replay.swallowed_after = {player.strip(): {slot: held for slot, held in side['swallowed'].items() if held}
+                                  for player, side in ending.sides.items()}
     return replay, sim_steps
 
 

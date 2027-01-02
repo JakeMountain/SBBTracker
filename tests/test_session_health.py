@@ -1,6 +1,6 @@
 """Things that wore a long session down: worker threads ended by one bad input, work done for graphs nobody is
-looking at, the simulator pool restarted every turn, and settings that didn't hold."""
-import concurrent.futures
+looking at, a simulation that fails, and settings that didn't hold."""
+import dataclasses
 import json
 import queue
 import unittest
@@ -17,15 +17,15 @@ app = QApplication.instance() or QApplication([])
 import matplotlib  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
-from sbbbattlesim.exceptions import SBBBSCrocException  # noqa: E402
+import sbbfight  # noqa: E402
 
 from sbbtracker import graphs, settings, stats, updater  # noqa: E402
+from sbbtracker.parsers.log_parser import Card  # noqa: E402
 from sbbtracker.utils import sbb_window_utils  # noqa: E402
 from sbbtracker.windows import main_windows as mw  # noqa: E402
 from sbbtracker.windows.board_comps import BoardComp  # noqa: E402
 from sbbtracker.windows.overlays import OverlayBoardComp, OverlayWindow  # noqa: E402
 from sbbtracker.windows.settings_window import SettingsWindow  # noqa: E402
-from tests import sim_fakes  # noqa: E402
 from tests.test_stats import make_stats, random_matches  # noqa: E402
 
 
@@ -38,32 +38,46 @@ def live_states(players=8, rounds=6):
     return states
 
 
-class SimulatorPoolTest(unittest.TestCase):
+class SimulationThreadTest(unittest.TestCase):
+    """The odds of a fight, from its boards to what the overlay is told."""
+
     def setUp(self):
         self.thread = mw.SimulationThread(queue.Queue())
-        self.addCleanup(self.thread.shutdown_executor)
+        self.odds, self.errors = [], []
+        self.thread.end_simulation.connect(lambda *result: self.odds.append(result))
+        self.thread.error_simulation.connect(lambda *error: self.errors.append(error))
+        self.boards = {player: [Card(action_type='ActionCreateCard', playerid=player, content_id='BlackCat', zone='Char',
+                                     slot='0', cardattack=attack, cardhealth='3', is_golden=False, cost='2',
+                                     subtypes=None, counter=-1),
+                                Card(action_type='ActionCreateCard', playerid=player, content_id='Gwen', zone='Hero',
+                                     slot='0', cardattack='0', cardhealth='30', is_golden=False, cost='0',
+                                     subtypes=None, counter=-1, level='3')]
+                       for player, attack in (('me', '5'), ('them', '1'))}
 
-    def simulate(self, fake, **kwargs):
-        with mock.patch.object(mw, "simulate_brawl", fake):
-            return self.thread.simulate({}, 1, 4, **kwargs)
+    def simulate(self):
+        self.thread.simulate_board(self.boards, 'me', 1000, 2, 4)
 
-    def test_pool_survives_a_board_the_simulator_rejects(self):
-        """Captain Croc raises in every worker. Tearing the pool down for it meant starting (and re-importing the
-        simulator in) every worker process again on each turn the card stayed on a board."""
-        self.assertEqual(len(self.simulate(sim_fakes.fights).results), 4)
-        pool = self.thread.executor
-        with self.assertRaises(SBBBSCrocException):
-            self.simulate(sim_fakes.unsupported_board)
-        self.assertIs(self.thread.executor, pool)
-        self.assertEqual(len(self.simulate(sim_fakes.fights).results), 4)
-        self.assertIs(self.thread.executor, pool)
+    def test_a_fight_gets_its_odds_and_what_its_cards_do(self):
+        self.simulate()
+        self.assertEqual(self.errors, [])
+        (win, tie, loss, win_damage, _, round_number, figures), = self.odds
+        self.assertEqual((win, tie, loss, round_number), (100, 0, 0, 4))
+        self.assertGreater(win_damage, 0)
+        self.assertGreaterEqual(float(figures['Average Number of Summons']), 0)  # (a Black Cat's Cat)
 
-    def test_pool_is_replaced_after_a_timeout(self):
-        self.simulate(sim_fakes.fights)
-        with self.assertRaises(concurrent.futures.TimeoutError):
-            self.simulate(sim_fakes.never_finishes, timeout=0.5)
-        self.assertIsNone(self.thread.executor)  # its workers are still busy: the next board gets a new pool
-        self.assertEqual(len(self.simulate(sim_fakes.fights).results), 4)
+    def test_a_board_the_simulator_refuses_is_an_error_and_the_next_one_gets_its_odds(self):
+        cat = self.boards['them'][0]
+        self.boards['them'][0] = dataclasses.replace(cat, content_id='CaptainCroc')
+        self.simulate()
+        self.assertEqual((self.odds, self.errors), ([], [('Captain Croc: contents unknown', 4)]))
+        self.boards['them'][0] = cat
+        self.simulate()
+        self.assertEqual((len(self.odds), len(self.errors)), (1, 1))
+
+    def test_a_failure_inside_the_simulator_is_an_error_too(self):
+        with mock.patch.object(sbbfight, 'simulate', side_effect=RuntimeError('the fight engine failed')):
+            self.simulate()
+        self.assertEqual((self.odds, self.errors), ([], [('Error in simulation!', 4)]))
 
 
 class HiddenGraphsTest(unittest.TestCase):

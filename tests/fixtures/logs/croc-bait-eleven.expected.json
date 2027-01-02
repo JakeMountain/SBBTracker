@@ -663,7 +663,6 @@
       ],
       "spells": [],
       "hand": [
-       "SBB_CHARACTER_THEGREENKNIGHT",
        "SBB_CHARACTER_FORGEMASTERDWARF",
        "SBB_CHARACTER_LEAPFROG",
        "SBB_CHARACTER_THEGREATANDPOWERFUL",
@@ -716,7 +715,6 @@
        "SBB_SPELL_PIGOMORPH"
       ],
       "hand": [
-       "SBB_CHARACTER_THEGREENKNIGHT",
        "SBB_CHARACTER_THETOOTHFAIRY"
       ]
      },

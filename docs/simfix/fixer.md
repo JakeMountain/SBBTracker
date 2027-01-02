@@ -22,7 +22,8 @@ Pull everything else only when a question needs it:
 - Trigger order rules: docs/combat-trigger-order.md (27 KB: grep for card names, keywords, TO-ids).
 - Log format: docs/data-sources.md (grep for the line type).
 - Card text: assets/CardFile.txt (fields row|id|?|name|level|cost|atk|hp|text|Regular/Golden|type|tribes|keywords).
-- Simulator source: your worktree's `sbbbattlesim/`.
+- Simulator source: your worktree's `rust/fight/src/combat/`; `rust/README.md` says where things are (read it in full before
+  changing code). Never the Python package `sbbbattlesim/`: nothing plays fights with it.
 - Real-fight tests: CONTRIBUTING.md, "Watching a fight, and turning it into a test".
 
 ## Method
@@ -57,8 +58,10 @@ Pull everything else only when a question needs it:
 ## Where you work
 
 - Two worktrees (named in your task): the simulator and the tracker, each on its own branch. Edit only those. The
-  simulator worktree is usually the tracker worktree's `sbbtracker/SBBBattleSim` on its own branch. Always run with
-  PYTHONPATH="<sim worktree>;<tracker worktree>", so the venv's installed simulator is never the one imported.
+  simulator worktree is usually the tracker worktree's `sbbtracker/SBBBattleSim` on its own branch. After every
+  change to it run `$PY <tracker worktree>/tools/build_engine.py <sim worktree>`, and always run with
+  PYTHONPATH="<sim worktree>/rust/python/python;<sim worktree>;<tracker worktree>", so the venv's installed simulator is
+  never the one imported.
 - **Docs are part of the fix, not a report item.** Write them yourself in the tracker worktree and commit them:
   every rule you established, corrected or left as hypothesis goes in docs/combat-trigger-order.md (an existing
   TO-id, or a new one in its format: Rule / Evidence / Confidence / Validator / Simulator), and anything about log
@@ -74,8 +77,8 @@ Pull everything else only when a question needs it:
 `TRACKER=<tracker worktree> bash tools/simfix/validate.sh <sim worktree> <the log>`
 (Full tracker tests, when you change the tracker: `$PY -m pytest <tracker worktree>/tests -q -p no:cacheprovider`.)
 
-Prints: sim unit tests; real-fight replay corpus vs baseline (no regression allowed); simcheck (fixed-seed boards
-against the simulator you started from; explain every change); tracker sim tests; the log's diverging fights. ~25 s, checks in parallel.
+Builds the engine, then prints: sim rule tests and lints; real-fight replay corpus vs baseline (no regression allowed); simcheck (fixed-seed boards
+against the simulator you started from; explain every change); tracker sim tests; the log's diverging fights. Under a minute, checks in parallel.
 
 ## Finishing
 

@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QApplication
 
 app = QApplication.instance() or QApplication([])
 
-from sbbtracker import accounts, paths, record_import, settings, stats  # noqa: E402
+from sbbtracker import accounts, history_index, paths, record_import, settings, stats  # noqa: E402
 from sbbtracker.windows import luck_tab, main_windows, unit_stats_tab  # noqa: E402
 from sbbtracker.windows.overlay_state import OverlayState  # noqa: E402
 from sbbtracker.windows.account_picker import COMBINE, AccountPicker, CombineDialog, OldAccountBar  # noqa: E402
@@ -49,6 +49,8 @@ class AccountsTest(unittest.TestCase):
             patch = mock.patch.object(target, name, self.folder.joinpath("stats.csv"))
             patch.start()
             self.addCleanup(patch.stop)
+        # (before the stats file is put back, which gives the index another one: this one would stay open)
+        self.addCleanup(lambda: history_index.default_index().close())
 
     def player_stats(self, *rows):
         player_stats = stats.PlayerStats()

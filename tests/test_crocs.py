@@ -10,6 +10,8 @@ import unittest
 from collections import Counter
 from pathlib import Path
 
+import sbbfight
+
 from sbbtracker import fight_replay, sim_input
 from sbbtracker.parsers import log_parser
 from sbbtracker.utils import asset_utils
@@ -478,8 +480,7 @@ class RecordedGameTest(unittest.TestCase):
         self.assertEqual([inner.swallowed[0].content_id for inner in golden.swallowed],
                          ['ScionoftheStorm', 'TheGreatPumpkin'])
         # (and the fight can be simulated: no Croc is unknown)
-        from sbbbattlesim.simulate import simulate_brawl
-        self.assertEqual(len(simulate_brawl(sim_input.to_sim_input(board), 2)), 2)
+        self.assertTrue(sbbfight.simulate(sim_input.to_sim_input(board), 2).results)
 
 
     def test_the_cast_that_swallowed_eleven(self):

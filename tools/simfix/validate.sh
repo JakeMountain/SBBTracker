@@ -7,10 +7,11 @@
 #
 # <simulator dir> is a checkout of SBBBattleSim (a worktree of the submodule, usually). TRACKER is the tracker
 # checkout whose tools, tests and replay corpus are used (default: the one this script is in); give it when the fix
-# changes the tracker too. The simulator is imported from <simulator dir>, never the venv's installed copy.
+# changes the tracker too. The simulator's engine is built first (needs Rust), and imported from <simulator dir>, never the
+# venv's installed copy.
 #
 # Prints:
-#   - the simulator's unit tests;
+#   - the simulator's tests (the game's rules, then the Python module's) and the Rust lints;
 #   - the replay corpus against its baseline (tests/fixtures/logs/corpus; no clean fight may regress);
 #   - simcheck: which of its fixed-seed boards give a different result than the simulator the fix started from
 #     (the merge-base with the fork's main; its fingerprint is made once and cached);
@@ -30,12 +31,18 @@ py=${PY:-$(winpath "$home")/venv/Scripts/python}; [ -x "$py" ] || py=$(winpath "
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) sep=';' ;; *) sep=':' ;; esac
 out=$(winpath "${SIMFIX_OUT:-${TMPDIR:-/tmp}/simfix}")
 mkdir -p "$out"
-export PYTHONPATH="$sim$sep$tracker" PYTHONWARNINGS=ignore
+export PYTHONWARNINGS=ignore PYTHONHASHSEED=0
+built=$(winpath "$(PYTHONPATH= "$py" "$main/tools/build_engine.py" "$sim" 2>"$out/build.txt")") && [ -n "$built" ] ||
+  { echo "== the engine doesn't build"; grep -A12 -E "^error" "$out/build.txt" | head -60; exit 1; }
+export PYTHONPATH="$built$sep$sim$sep$tracker"
 
-echo "== simulator from: $("$py" -c "import sbbbattlesim,os;print(os.path.dirname(sbbbattlesim.__file__))")   tracker from: $tracker"
+echo "== simulator from: $("$py" -c "import sbbfight,os;print(os.path.dirname(sbbfight.__file__))")   tracker from: $tracker"
 sim_tests() {
 echo "== simulator tests"
-"$py" -m pytest "$sim/tests" -q -p no:cacheprovider -x --no-header 2>&1 | grep -E "passed|failed|error|FAILED|Error" | tail -6
+"$py" -m pytest "$sim/tests" -q -p no:cacheprovider --no-header --rootdir "$sim" 2>&1 | grep -E "passed|failed|error|FAILED|Error" | tail -6
+"$py" -m pytest "$sim/rust/python/tests" -q -p no:cacheprovider --no-header --rootdir "$sim/rust/python" 2>&1 | grep -E "passed|failed|error|FAILED|Error" | tail -6
+cargo fmt --manifest-path "$sim/rust/Cargo.toml" --all --check >/dev/null 2>&1 || echo "not formatted: cargo fmt --all"
+cargo clippy --manifest-path "$sim/rust/Cargo.toml" --release --locked --all-targets -- -D warnings 2>&1 | grep -E "^(error|warning)" -A4 | head -12
 }
 corpus() {
 echo "== replay corpus (against its baseline)"
@@ -44,14 +51,15 @@ echo "== replay corpus (against its baseline)"
 simcheck() {
 base=$(git -C "$sim" merge-base HEAD origin/main 2>/dev/null || git -C "$sim" rev-parse HEAD)
 echo "== simcheck (boards whose result changed since ${base:0:7})"
+if ! git -C "$sim" cat-file -e "$base:rust" 2>/dev/null; then echo "${base:0:7} has no Rust engine to compare with"; return; fi
 if [ ! -f "$out/simcheck-$base.json" ]; then
   git -C "$sim" worktree add -q --detach "$out/base-$base" "$base"
-  PYTHONPATH="$(winpath "$out/base-$base")" PYTHONHASHSEED=0 "$py" "$main/tools/simcheck/check.py" \
-    "$(winpath "$out/base-$base")" "$out/simcheck-$base.json" >/dev/null 2>&1
+  "$py" "$main/tools/build_engine.py" "$out/base-$base" >/dev/null 2>&1
+  "$py" "$main/tools/simcheck/check.py" "$out/base-$base" "$out/simcheck-$base.json" 2>&1 >/dev/null | tail -3
   git -C "$sim" worktree remove --force "$out/base-$base"
 fi
 name=$(basename "$sim")
-PYTHONHASHSEED=0 "$py" "$main/tools/simcheck/check.py" "$sim" "$out/simcheck-$name.json" >/dev/null 2>&1
+"$py" "$main/tools/simcheck/check.py" "$sim" "$out/simcheck-$name.json" 2>&1 >/dev/null | tail -3
 "$py" "$main/tools/simcheck/cmp.py" "$out/simcheck-$base.json" "$out/simcheck-$name.json" 2>&1 | tail -15
 }
 tracker_tests() {

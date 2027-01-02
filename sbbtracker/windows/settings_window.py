@@ -19,6 +19,8 @@ from sbbtracker.utils.qt_utils import FitComboBox
 from sbbtracker.utils import asset_utils, hotkey
 from sbbtracker.windows.constants import primary_color
 
+MAX_SIMULATIONS = 100_000  # (a second or so at most)
+
 
 class ImportThread(QThread):
     """Reads the game's record files (record_import.find_games). The games are added to the history by whoever
@@ -335,7 +337,7 @@ and Lunco
         enable_sim_checkbox.setEnabled(enable_overlay_checkbox.isChecked())
         enable_overlay_checkbox.stateChanged.connect(lambda state: enable_sim_checkbox.setEnabled(bool(state)))
 
-        self.num_sims_silder = SliderCombo(100, 10000, settings.get(settings.number_simulations, 1000))
+        self.num_sims_silder = SliderCombo(100, MAX_SIMULATIONS, settings.get(settings.number_simulations))
         self.num_threads_slider = SliderCombo(1, settings.max_threads(), settings.get(settings.number_threads))
         self.simulator_transparency_slider = SliderCombo(0, 100, settings.get(settings.simulator_transparency))
         self.simulator_scale_slider = SliderCombo(SIM_SCALE_MIN, SIM_SCALE_MAX, settings.get(settings.simulator_scale))
@@ -345,6 +347,8 @@ and Lunco
         self.simulator_layout_chooser.setCurrentIndex(
             max(0, self.simulator_layout_chooser.findData(settings.get(settings.simulator_layout))))
         odds_decimals_checkbox = SettingsCheckbox(settings.odds_decimals)
+        odds_during_combat_checkbox = SettingsCheckbox(settings.odds_during_combat)
+        odds_during_combat_checkbox.setToolTip(tr("Otherwise they show once the fight is over, so they don't spoil it."))
         self.simulator_adv_scale_slider = SliderCombo(SIM_SCALE_MIN, SIM_SCALE_MAX,
                                                       settings.get(settings.simulator_adv_scale))
         enable_comps = SettingsCheckbox(settings.enable_comps)
@@ -361,6 +365,7 @@ and Lunco
         simulator_section.addRow(tr("Adjust simulator transparency"), self.simulator_transparency_slider)
         simulator_section.addRow(tr("Simulator scale"), self.simulator_scale_slider)
         simulator_section.addRow(tr("Simulator layout"), self.simulator_layout_chooser)
+        simulator_section.addRow(tr("Show odds during combat"), odds_during_combat_checkbox)
         simulator_section.addRow(tr("Show decimals (45.67% rather than 46%)"), odds_decimals_checkbox)
         simulator_section.addRow(tr("Advanced Simulator Stats (EXPERIMENTAL)"), enable_adv_sim_stats_checkbox)
         simulator_section.addRow(tr("Advanced Simulator Stats scale"), self.simulator_adv_scale_slider)
@@ -495,7 +500,7 @@ and Lunco
             max(0, self.language_select.findText(names.get(settings.get(settings.language), "English"))))
         self.graph_color_chooser.setCurrentIndex(
             max(0, self.graph_color_chooser.findText(settings.get(settings.live_palette))))
-        self.num_sims_silder.set_value(int(settings.get(settings.number_simulations, 1000)))
+        self.num_sims_silder.set_value(int(settings.get(settings.number_simulations)))
         self.num_threads_slider.set_value(int(settings.get(settings.number_threads)))
         self.stream_overlay_color.editor.setText(settings.get(settings.stream_overlay_color))
         self.max_scores.setText(str(settings.get(settings.streamable_score_max_len)))
@@ -554,7 +559,7 @@ and Lunco
                       min(max(self.simulator_adv_scale_slider.get_value(), SIM_SCALE_MIN), SIM_SCALE_MAX))
         # 1 to 4 worker processes. (This was max(value, 4): saving the settings, for any reason, set it to 4.)
         settings.set_(settings.number_threads, min(max(self.num_threads_slider.get_value(), 1), settings.max_threads()))
-        settings.set_(settings.number_simulations, min(max(self.num_sims_silder.get_value(), 100), 10000))
+        settings.set_(settings.number_simulations, min(max(self.num_sims_silder.get_value(), 100), MAX_SIMULATIONS))
         settings.set_(settings.stream_overlay_color, self.stream_overlay_color.editor.text())
         settings.set_(settings.overlay_comps_scaling, self.overlay_comps_scaling.get_value())
         settings.set_(settings.turn_display_transparency, self.turn_transparency.get_value())
@@ -581,6 +586,8 @@ and Lunco
         self.main_window.overlay.set_comps_enabled(settings.get(settings.enable_comps))
         self.main_window.streamer_overlay.set_comps_enabled(settings.get(settings.enable_comps))
         self.main_window.overlay.simulation_stats.setVisible(settings.get(settings.enable_sim))
+        if settings.get(settings.odds_during_combat):  # switched on in the middle of a fight: show the odds held back
+            self.main_window.overlay_state.show_chances()
         self.main_window.overlay.show_button.setVisible(settings.get(settings.show_tracker_button))
         self.main_window.overlay.turn_display.setVisible(settings.get(settings.enable_turn_display))
         self.main_window.overlay.adv_simulation_stats.setVisible(settings.get(settings.enable_adv_sim_stats))

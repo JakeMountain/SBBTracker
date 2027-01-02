@@ -13,7 +13,10 @@ fix starts by adding or updating its rule here.
 
 **Confidence:** *confirmed* = at least 5 independent cases, no counterexample; *likely* = 1-4 cases; *hypothesis* = no
 log case yet (card text or player knowledge); *violated* = a counterexample exists, see the rule.
-**Simulator:** `matches`, `breaks` (with the test that shows it) or `not checked`.
+**Simulator:** `matches`, `breaks` (with the test that shows it) or `not checked`. Names of Python code in these lines
+(`start_of_brawl.py`, `OnDeath...`, `Player...`, `action.die_together`) are of the engine used until January 2027. The Rust
+engine follows the same rules and the same tests; its orders are in `rust/fight/src/combat/kit.rs` (`start_step`,
+`death_step`) and `mod.rs` (`start_of_brawl`, `slays`, `play_deaths`). Write new lines with its names.
 
 ## Limits
 
@@ -867,7 +870,8 @@ Simulator:   matches. `count_starting_board` (treasures, heroes), `Player.add_au
   97 Cinder-Ella, 215 Lancelot, 63 Nutcracker lines in our logs), so it progresses nothing; a golden offered in the
   shop still has one (`Flags:+G Counter:3` on a Brave Princess, `Counter:4` on Nutcrackers, Hercules `Counter:100`)
   and progresses it (likely: no fight of one logged). A completed quest stops counting. Lancelot progresses at most
-  once per brawl. Hercules' quest ("I deal 100 damage") isn't implemented.
+  once per brawl. Hercules' quest counts the damage he deals. Lancelot's counts what he gains while he dies, too: one that
+  slayed and died in the same attack finished his quest (2026-12-16 fight 24).
   The quest is only the progress: the card's own ability works with or without one. Brave Princess ("Quest: I
   **Slay** 3 enemies") is a Slay character golden or not: her kill plays `FX_GENERIC_SLAY_ROYAL` (the Slay effect of
   a Royal, as Ogre Princess's and Lancelot's do) and Bad Moon gives her +1/+2 per trigger. Confirmed: a golden Brave
@@ -893,8 +897,9 @@ Simulator:   matches. `count_starting_board` (treasures, heroes), `Player.add_au
   (corpus 2026-12-16); a regular one in slot 4 came out before a golden one in slot 1 that had been merged after it
   arrived (croc-bait-eleven fight 14). Likely.
   The tracker also follows a card moved from the board (or shop) into the hand: the game only sends the move
-  (`HandTracker`; a card taken back off the board used to vanish). Checked on the fixture logs: every card the
-  tracker holds at a fight is in the hand the next round lists, none invented.
+  (`HandTracker`; a card taken back off the board used to vanish). A hand holds 4 cards, and each shop phase lists it
+  anew: a card that isn't listed then has left unseen (data-sources.md, *Your own hand on the fight board*). The simulator
+  takes the hand in the order it is given for Time Flies, and its slots for Mordred, whose card is chosen by place.
 
 - **What a fight reveals of an opponent's hand.** The log never shows an opponent's hand; a fight shows a card
   that comes out of it: one that summons itself (Time Flies) or the one Mordred summons. It is created with the stats

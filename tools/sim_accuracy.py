@@ -3,7 +3,7 @@ How well the simulator's odds match real fights. Every fight in the given logs i
 it, and compared with its real result (each fight's ActionBrawlComplete line).
 
     venv/Scripts/python tools/sim_accuracy.py out.json "%USERPROFILE%/AppData/LocalLow/Good Luck Games/Storybook Brawl/Player-prev.log"
-    venv/Scripts/python tools/sim_accuracy.py out.json tests/fixtures/logs/ranked-2games.log.gz --fights 200
+    venv/Scripts/python tools/sim_accuracy.py out.json tests/fixtures/logs/ranked-2games.log.gz
 
 Prints the Brier score (0 is perfect; always saying 1/3 each scores 0.667), how often the most likely outcome
 happened, calibration by predicted win chance, the biggest surprises and the damage error. out.json holds every
@@ -24,13 +24,12 @@ OUTCOMES = ('win', 'tie', 'loss')
 
 
 def simulate(data, me, fights, threads):
-    from sbbbattlesim.simulate import _process
-    results = _process(data, t=threads, k=max(1, fights // threads), timeout=600)
+    import sbbfight
     damage = defaultdict(list)
-    for r in results:
-        damage[r.win_id].append(r.damage)
+    for r in sbbfight.simulate(data, fights, threads).results:
+        damage[r.win_id] += [r.damage] * r.count
     opponent = next(player for player in data if player != me)
-    n = len(results)
+    n = fights
     return dict(win=len(damage[me]) / n, tie=len(damage[None]) / n, loss=len(damage[opponent]) / n,
                 win_dmgs=damage[me], loss_dmgs=damage[opponent])
 
@@ -65,7 +64,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('out', type=Path)
     ap.add_argument('logs', nargs='+')
-    ap.add_argument('--fights', type=int, default=400, help="simulated fights per real one")
+    ap.add_argument('--fights', type=int, default=10000, help="simulated fights per real one")
     ap.add_argument('--threads', type=int, default=4)
     a = ap.parse_args()
     rows, skipped = [], Counter()

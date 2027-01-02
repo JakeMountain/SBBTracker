@@ -4,6 +4,10 @@ How to fix the simulator when it gets a fight wrong. It is written for Claude an
 before you start a simulator fix, along with [combat-trigger-order.md](combat-trigger-order.md), which says in what
 order a fight's triggers happen.
 
+The simulator is the Rust engine in `sbbtracker/SBBBattleSim/rust`; its [README](../sbbtracker/SBBBattleSim/rust/README.md)
+says where things are and how to add a card. Until January 2027 it was the Python package `sbbbattlesim` next to it, which
+now only sets up the boards of the rule tests. Never fix anything there.
+
 ## The principle
 
 A fight where the simulator disagrees with the game tells you that the simulator's model of some *mechanic* is
@@ -14,8 +18,7 @@ The failure mode this guide exists to prevent:
 
 1. A fight diverges.
 2. The cause is found in one card's file.
-3. A special case is added (a new flag, a new `ActionReason`, an `if card.id == ...`) that makes this board come
-   out right.
+3. A special case is added (a new flag, a new rule bit, an `if u.card == ...`) that makes this board come out right.
 4. A test is written that rebuilds exactly this board and asserts the new numbers.
 
 Every step of that looks reasonable, and the result is still bad. The special case usually means that a shared
@@ -57,7 +60,7 @@ Riverwish Mermaid and a golden Baba Yaga, with Bad Moon and Jormungand on the bo
   +1/+2 and Jormungand's +20/+20.
 - *Log:* 10 Slay effects, ten +1/+1, ten +1/+2 from Bad Moon, ten +20/+20 on Jormungand. That matches the
   prediction, so the game has no bug here.
-- *Old simulator:* 3 triggers, each +1/+1 doubled again to +2/+2. Pea's ability wasn't doubled. Her stat-doubling
+- *Old simulator (the Python one):* 3 triggers, each +1/+1 doubled again to +2/+2. Pea's ability wasn't doubled. Her stat-doubling
   fired on each trigger instead, because Riverwish's slay reward was tagged `SUPPORT_BUFF`. That tag means "a
   support's stat bonus", and it's the tag Pea's doubling reads. The fix (SBBBattleSim#16) gave the reward its own
   tag and let `Support` give its ability more than once.
@@ -75,10 +78,11 @@ Answer each question from evidence in this order: real logs (`tools/fight_replay
 the trigger-order reference, card text, then player knowledge. Say which one each answer rests on. "Hypothesis" is a
 fine answer, but write it down as one.
 
-Then answer the same questions about the simulator: which class, event, `ActionReason` and priority implement each
-mechanic, and which other code reads them. In this codebase a mechanic is rarely in one place. `ActionReason` values
-are tags that other cards check. A card's `_tribes` and its `tribes` differ by what auras lend it. `Support`,
-`Aura` and `Buff` are recorded in `_action_history` and read back by copies, transforms and Last Breaths.
+Then answer the same questions about the simulator: which function of `combat/mod.rs` (when), which arms (what) and which
+step of `kit::start_step` or `kit::death_step` (in which order) implement each mechanic, and which other code reads them.
+In this codebase a mechanic is rarely in one place. What a character has of its own (`attack`, `health`) is kept apart from
+what its board lends it (`aura_attack`, `aura_health`, lent types and keywords): copies, transforms and Last Breaths each
+take one or both along. The `rule::` bits in `characters.rs` say which cards make the rest of a fight behave differently.
 
 ## Where the flaw lives
 
@@ -93,24 +97,21 @@ When you know what's wrong, decide what level it is at:
 An engine-level example: Good Boy's Last Breath reaching a Time Flies that his own death brought out of the hand was
 first fixed by changing Good Boy's priority whenever a Time Flies was in hand. That's really a death-ordering rule:
 a hand summon arrives after Last Breaths that summon and before every other Last Breath (TO-022). It now
-lives in `die_together`, where every Last Breath of that kind follows it, on both sides.
+lives where deaths are played (`play_deaths`), and every Last Breath of that kind follows it, on both sides.
 
 Most bugs that look like card bugs are mechanic bugs. Warning signs that you are about to patch a mechanic bug as if
 it were a card bug:
 
-- You're adding a new `ActionReason`, flag or property so that *one* card can be told apart from others that share
-  a tag. Ask what the tag was supposed to mean and whether the other cards using it fit that meaning. (A
-  card's own reason for its own effect, like `LANCELOT_SLAY`, is this codebase's convention and fine. The trouble is
-  a tag that other code reads for its meaning, like `SUPPORT_BUFF`, carried by something that doesn't mean that.)
-- You're writing `if ...id == 'SBB_...'` in a file that isn't that card's.
-- A card's file reaches into another card or treasure by ID (Riverwish Mermaid applying Cloak of the Assassin's
-  aura itself). The interaction between them belongs to the mechanic they share (slay), not to either card.
-- There's a `TODO` or "this probably doesn't work with X" next to the code you're changing (Empress Pea's file says
-  exactly that about Riverwish Mermaid). Someone already saw the flaw and patched around it.
-- You're copying logic from another card's file. Move it to the shared code instead, as `Character.own_stats()` was
-  for Southern Siren's copy and Polywoggle's transform, which both need "a character without what its board lends it".
-  Check that the shared idea really fits each card: the Reduplicator's copy stays on the same board, so it keeps
-  those stats and doesn't use `own_stats()`.
+- You're adding a flag, a field on `Unit` or a `rule::` bit so that *one* card can be told apart from others that share a
+  concept. Ask what the concept was supposed to mean and whether the other cards using it fit that meaning. (A bit that
+  several cards could have is this codebase's convention and fine.)
+- You're naming a card (`C_...`, `T_...`) in `mod.rs`, or in another card's arm. The interaction between two cards belongs
+  to the mechanic they share (slay), not to either card. `kit.rs` is the one place for cards that change the rules.
+- There's a `TODO` or "this probably doesn't work with X" next to the code you're changing. Someone already saw the flaw
+  and patched around it.
+- You're copying logic from another card's arm. Move it to shared code instead, as `Unit::as_kept`, `exact_copy` and
+  `alive_again` are for the cards that copy, transform or bring back a character. Check that the shared idea really fits
+  each card: the Reduplicator's copy stays on the same board, so it keeps what that board gave it.
 
 A special case is sometimes right: the game has card-specific exceptions too. When it is, say in a comment what game
 behaviour it models and why the general rule doesn't cover it.
@@ -118,8 +119,8 @@ behaviour it models and why the general rule doesn't cover it.
 ## When the game changes a rule
 
 The simulator follows the game as it is now. Fights played before a change would then look like simulator mistakes, so
-the old behaviour is kept for them: name it in `sbbbattlesim/old_rules.py`, branch on `player.old_rules` where the rule
-lives, and add it to `fight_replay.OLD_RULES` (the card whose fights it can touch, and what it did in words). A fight
+the old behaviour is kept for them: name it in `old_rule` (`combat/mod.rs`), branch on the side's `old_rules` where the
+rule lives, and add it to `fight_replay.OLD_RULES` (the card whose fights it can touch, and what it did in words). A fight
 that diverges is tried again under those rules and, if that matches the log, is shown as played before the change.
 
 This is only for the game changing (its developers said so, or the same setup behaves differently from some date on).
@@ -129,8 +130,7 @@ A rule the simulator had wrong is fixed, not kept.
 
 Once you know which mechanic was wrong, find every other card it touches *before* you decide the fix is done:
 
-- `grep` the simulator for the class, event, `ActionReason`, property or helper you changed, and for the cards that
-  read it. Each hit is either fixed by your change, unaffected (say why), or a new bug.
+- `grep` the engine for the function, field, `rule::` bit or step you changed, and for the cards that read it. Each hit is either fixed by your change, unaffected (say why), or a new bug.
 - Think about the game's other cards with the same keyword or shape. A support bug: every support, Banner of
   Command, and every card that reacts to being supported. A slay bug: every slay, Cloak of the Assassin, Bad Moon,
   Baba Yaga. An aura bug: every aura, and characters that arrive, leave or are copied mid-fight. A tribe bug: every
@@ -149,16 +149,19 @@ A test should state a rule of the game and check that the simulator follows it. 
 - **Covers the family, not just the card that diverged.** Parametrize over the cards that share the mechanic
   (several supports, several slays, golden and not) so the next card in the family is covered too.
 - **Asserts what the game shows** (attack, health, tribes, who's on the board, who died), not the simulator's
-  internals. A count of registered events or a check that an action has some `reason` breaks when the
-  implementation is cleaned up and passes when the game behaviour is wrong in a new way.
+  internals. A check of how the engine got there breaks when the implementation is cleaned up and passes when the
+  game behaviour is wrong in a new way.
 - **Includes the real fight when you have one.** A replayed log or saved `.sbbfight`
   (see [CONTRIBUTING](../CONTRIBUTING.md), *Watching a fight, and turning it into a test*) keeps the original case
   checked. It's in addition to the rule tests, not instead of them.
 
 If you can't write the test without naming the exact board that diverged, you probably haven't found the rule yet.
 
-Two things that catch people out. Players are always built raw (`Player.__init__` forces it), so supports and auras
-don't add stats at setup: a test of a support's stats needs the supporter to arrive mid-fight. And the replay
+The tests are in `sbbtracker/SBBBattleSim/tests`, in Python: they make two players, `fight(...)`, and look at the players
+afterwards. The Rust engine plays the fight, so build it after every change (`tools/build_engine.py`; `validate.sh` does).
+
+Two things that catch people out. A board's stats are those the game shows, with supports and auras already in them, so
+those don't add stats at setup: a test of a support's stats needs the supporter to arrive mid-fight. And the replay
 corpus is also evidence. If changing a card makes a clean corpus fight diverge, the game disagrees with the change.
 That's how the Tweedle Dee and Romeo "double counts" turned out to be what the game does.
 
@@ -170,10 +173,9 @@ rule.
 
 ## Card data
 
-The simulator's test `tests/test_card_data.py` checks every card against `assets/CardFile.txt`: tribes, level, cost,
-base stats (regular and golden), and whether random summons can pick it. Run it when you add or change a card. A card
-that differs from the card data on purpose goes in its exclusion list, with the reason. A second test,
-`test_every_card_id_the_simulator_names_is_registered`, catches a card id in the code that names no card.
+The engine's card database (`rust/fight/src/card_table.rs`: tribes, keywords, level, cost, base stats, whether random summons
+can pick a card) is generated from `assets/CardFile.txt` by `rust/tools/gen_cards.py`. Run it after changing the card file;
+`tests/test_card_coverage.py` fails when it is out of date, or when a card in the pool isn't played in fights.
 
 ## Check the whole simulator, not just the fight you fixed
 
@@ -184,8 +186,8 @@ that differs from the card data on purpose goes in its exclusion list, with the 
 - `tools/fight_replay.py` over every log you have, before and after. The fixed fight should now be clean, and no
   fight that was clean should now diverge. A mechanic fix often cleans up fights you weren't looking at; that
   supports your diagnosis.
-- `tools/simcheck` (`check.py` and `cmp.py`) to see which fights' results changed, and `stat_cmp.py` for the
-  odds. Every changed fight should involve the mechanic you changed. A change you can't explain is a bug.
+- `tools/simcheck` (`check.py` and `cmp.py`) to see which fights' results changed, and by how much their odds did. Every
+  fight whose odds moved (a |z| over 3) should involve the mechanic you changed. A change you can't explain is a bug.
 - `tools/sim_accuracy.py`'s Brier score before and after, if you have logs.
 - `tools/trigger_order.py` if you touched order.
 
