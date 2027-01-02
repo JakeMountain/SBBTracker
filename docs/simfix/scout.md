@@ -9,7 +9,7 @@ Read docs/simfix/fixer.md (the top section, and
 "Method" steps 1-5). Do steps 1-3 fully (measure exactly, find every instance including ones the simulator gets right,
 candidate causes over the whole card pool ruled in/out with evidence), and steps 4-5 as far as evidence allows.
 Use the cheap probe: replay with an input changed to test a hypothesis (load the fight data the way
-tools/fight_replay.py does, change one value, re-run). Run tools with the main checkout's venv python from the main repo, no PYTHONPATH needed.
+tools/fight_replay.py does, change one value, re-run). Run tools with the main checkout's venv python from the main repo, no PYTHONPATH needed (if `import sbbfight` fails there, build it: `tools/build_engine.py` prints what to put on PYTHONPATH).
 
 Write the packet to the path in your task, with:
 1. The exact divergence: numbers and shape.

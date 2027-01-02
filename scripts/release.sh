@@ -18,7 +18,7 @@ if [[ "$1" == "tag" ]]; then
     exit 0
 fi
 # the tracker's tests use the installed simulator: install the submodule's first
-venv/Scripts/python -m pip install --no-deps ./sbbtracker/SBBBattleSim
+venv/Scripts/python -m pip install --no-deps ./sbbtracker/SBBBattleSim/rust/python
 ./scripts/test.sh
 git fetch origin main
 git switch -C release-bump origin/main  # (-C: last release's local branch may still be here)

@@ -10,12 +10,14 @@ before touching simulator code (they are maintained; don't work from memory of t
 
 - `docs/fixing-the-simulator.md` — the principle, the questions to answer, levels (card / mechanic / engine), the
   family sweep, how to test, how to validate, the checklist. **Read it in full every time.**
+- `sbbtracker/SBBBattleSim/rust/README.md` — where things are in the simulator (the Rust engine) and how to add a card. The
+  Python package `sbbbattlesim` beside it is no longer the simulator: never fix anything there.
 - `docs/combat-trigger-order.md` — the order rules (TO-ids). Large: grep it for card names, keywords, TO-ids.
 - `docs/simfix/scout.md` and `docs/simfix/fixer.md` — the briefs agents get in the pipeline below.
-- `tools/simfix/validate.sh` — all validation in one command (~25 s, checks in parallel).
+- `tools/simfix/validate.sh` — builds the engine and runs all validation in one command (under a minute, checks in parallel; needs Rust).
 
 Why this matters: a divergence means the simulator's model of some *mechanic* is wrong. A flag, a new
-`ActionReason` or an `if id == ...` plus a test that rebuilds the exact board makes one fight pass and leaves the
+rule bit or an `if card == ...` plus a test that rebuilds the exact board makes one fight pass and leaves the
 mechanic wrong for every other card that shares it. Avoiding that is the whole point of the method.
 
 ## Pick the mode
@@ -68,7 +70,9 @@ git -C <root>/wt/<name>/sbbtracker/SBBBattleSim switch -c simfix-<name> origin/m
 ```
 
 `<repo>` is the SBBTracker checkout, `<root>` its parent. Python is the main checkout's `venv/Scripts/python`
-(worktrees have none); run with `PYTHONPATH="<wt>/sbbtracker/SBBBattleSim;<wt>"` and `PYTHONHASHSEED=0`.
+(worktrees have none); build the engine after each change
+(`tools/build_engine.py <wt>/sbbtracker/SBBBattleSim`) and run with
+`PYTHONPATH="<wt>/sbbtracker/SBBBattleSim/rust/python/python;<wt>/sbbtracker/SBBBattleSim;<wt>"`.
 
 ### 4. Scouts (cheap model, all groups in parallel)
 
@@ -97,11 +101,11 @@ The fixer commits on both branches (docs included), doesn't push, and reports in
 
 ### 6. Check each fixer's work
 
-Don't just relay the report. Read the code diff (`git show HEAD -- sbbtracker`, `-- sbbbattlesim`), not the tests
+Don't just relay the report. Read the code diff (`git show HEAD -- sbbtracker`, `-- rust`), not the tests
 and docs in full. Check:
 
-- **Level and shape**: no card id checks in shared code, no new tag that exists only to tell one card apart, no
-  test named after a fight or asserting internals (event counts, `reason`s). The guide's warning signs list is the
+- **Level and shape**: no card id checks in shared code, no new flag that exists only to tell one card apart, no
+  test named after a fight or asserting internals. The guide's warning signs list is the
   checklist.
 - **Hidden state** (an opponent's hand, an "everywhere" bonus from cards never seen): not guessed from the starting
   board, and no "suspects" list of cards seen on earlier boards. The simulator takes it as an input with a safe

@@ -41,7 +41,8 @@ Bug reports and pull requests are welcome at https://github.com/JakeMountain/SBB
   the rule rather than the one board that showed it.
 - **Simulator changes:** check them with `tools/simcheck` (see the README's Tests section). If one changes the
   odds, say so in the PR, with `tools/sim_accuracy.py`'s Brier score before and after if you have logs. Simulator
-  changes go to [the simulator fork](https://github.com/JakeMountain/SBBBattleSim) first (open the PR
+  changes are made in its Rust engine (`sbbtracker/SBBBattleSim/rust`, see its README for how to add a card) and go to
+  [the simulator fork](https://github.com/JakeMountain/SBBBattleSim) first (open the PR
   with `--repo JakeMountain/SBBBattleSim`, or `gh` targets the archived original), then bump the submodule here.
 - **Finding simulator bugs:** `tools/fight_replay.py` replays every fight in a log through the simulator, steering
   its random choices (who attacks first on a tie, attack targets, random targets, summons and spells) to what the log

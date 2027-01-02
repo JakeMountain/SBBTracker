@@ -46,7 +46,7 @@ jobs:
       - name: Install
         run: |
           python -m pip install -r requirements-dev.txt
-          python -m pip install --no-deps ./sbbtracker/SBBBattleSim
+          python -m pip install --no-deps ./sbbtracker/SBBBattleSim/rust/python
 
       - name: Version
         id: version
@@ -66,7 +66,10 @@ jobs:
         run: python -m unittest discover -s tests -t .
 
       - name: Simulator tests
-        run: python -m pytest sbbtracker/SBBBattleSim/tests -q -p no:cacheprovider --rootdir sbbtracker/SBBBattleSim
+        run: |
+          python -m pytest sbbtracker/SBBBattleSim/tests -q -p no:cacheprovider --rootdir sbbtracker/SBBBattleSim
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pytest sbbtracker/SBBBattleSim/rust/python/tests -q -p no:cacheprovider --rootdir sbbtracker/SBBBattleSim/rust/python
 
       - name: Card art
         shell: pwsh

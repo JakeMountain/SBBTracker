@@ -24,7 +24,7 @@ The game's server can change any of this without warning.
 | `assets/CardFile.txt` | Card names, ids, tier, base stats, tribes, keywords, card text (regular and golden), whether a card is in the pool | `utils/asset_utils.py` | Frozen at the original tracker's last update (Dec 2022) |
 | `docs/reference/hatball/` | Card rulings and rules sections from Hatball Fork, a community reference (not read by the tracker). Refresh with `tools/fetch_hatball.py`; look up a card with `tools/card.py` | Nothing in the app; `tools/card.py` | Community site, not the game. For people and agents working out how cards interact; see its README |
 | `cards/*.png` | Card art | `asset_utils.get_card_path` | Not in git; copied from an install |
-| `sbbbattlesim` card classes | How each card behaves in a fight | the simulator | Hand-written. Cards without a class fight as plain stats |
+| `sbbfight` (the simulator, in Rust) | How each card behaves in a fight | the simulator | Hand-written. Cards it doesn't play fight as plain stats |
 
 ---
 
@@ -232,7 +232,10 @@ fight through the simulator. What it relies on, checked on 0.74.16 logs:
   Weirding, Forking Rod) logs one `ActionCastSpell`: the second cast shows only in what it does (Croc Bait: the
   Croc it made removed and another made; Evil Twin: a second copy).
 - **Your own hand on the fight board.** The fight boards never include a hand. `HandTracker` follows your hand
-  through the shop phase and adds it.
+  through the shop phase and adds it. A hand holds 4 cards. **Each shop phase creates the whole hand again**, and a card
+  can leave it with no `ActionRemoveCard` (one that turned into another card): start over from there, or it stays for the
+  rest of the game (croc-bait-eleven round 15 had a fifth card). Checked on all our logs: of 1,712 cards held at the end
+  of a fight, the 25 that weren't created again had all left unseen.
 - **Your own hero at fight start.** The revived client re-creates every card at fight start except the local
   player's hero, so `add_missing_heroes` fills it in.
 - **The order of tied players in the portrait strip.** Players on the same health share a `Place`, and the
@@ -375,16 +378,16 @@ never leaves the machine.
 | Card art | `cards/<Id>.png` (**not in git**, gitignored) | Copied from an install of the original v4.16.1. The installer and portable zip ship it | Made from Good Luck Games' art by `tools/resize_card_art.py` (masks, borders and scaling, using opencv). The source art pack isn't in the repo |
 | UI art | `assets/*.png` (borders, orbs, masks, icons) | The original tracker | Some is drawn after the game's own art. See `StorybookBrawl.md` |
 | Hero skin names | `asset_utils.skin_mapping` | Collected by hand | A skin not in the map shows as an unknown card |
-| Card behavior in fights | `sbbtracker/SBBBattleSim/sbbbattlesim/{characters,treasures,spells,heroes}/` | Hand-written, one class per card id ([our fork](https://github.com/JakeMountain/SBBBattleSim)) | A card id with no class **fights as plain stats** (a character) or **does nothing** (a treasure, spell or hero), silently. See "Cards with no simulator class" below |
+| Card behavior in fights | `sbbtracker/SBBBattleSim/rust/fight/src/combat/` | Hand-written ([our fork](https://github.com/JakeMountain/SBBBattleSim), `rust/README.md`) | A card it doesn't play **fights as plain stats** (a character) or **does nothing** (a treasure, spell or hero), silently. See "Cards the simulator doesn't play" below |
 
 Storybook Brawl's card art and graphics are © Good Luck Games (see `StorybookBrawl.md`).
 
-### Cards with no simulator class
+### Cards the simulator doesn't play
 
 The simulator takes each character's attack and health **as logged at the start of the fight**. Those already
 include everything done in the shop: "this brawl" buffs such as Blaze of Glory (checked in a log: the target
-fought at its buffed attack), permanent buffs, auras, Boiling Beaker. So a card needs a class only if it does
-something *during* the fight. In December 2026, 32 cards in the pool had no class:
+fought at its buffed attack), permanent buffs, auras, Boiling Beaker. So the simulator has to play a card only if it does
+something *during* the fight. The ones in the pool that it leaves out on purpose (`SHOP_ONLY` in `rust/fight/src/combat`):
 
 - **No fight effect, nothing missing:**
   - spells: Blaze of Glory (cast in the shop, already in the stats);
@@ -395,13 +398,13 @@ something *during* the fight. In December 2026, 32 cards in the pool had no clas
     Mask, Morgan le Fay, Pan's Shadow, Peter Pants, Phoenix Angel, Pied Piper, Puffy, Rumplestiltskin, Sharebear,
     Sir Galahad, Skip the Time Skipper, The Cursed King, The Headless Horseman (Kidnap's copy arrives after the
     fight), The Sphinx, Wonder Waddle, Xelhua and Zippee the Zombee.
-- **Fight effect, possibly missing:** Grandmother as the Big Bad Wolf ("your characters have +5/+5"). The logged
-  stats include it, but a character summoned during the fight may not get it.
+- **Played, though easy to miss:** Grandmother as the Big Bad Wolf ("your characters have +5/+5"). The logged stats
+  include it; a character summoned during the fight gets it too.
 - **Fixed in this review:** Hermes' Magic Beans ("You attack first this brawl") now counts toward who attacks first,
   like Hermes' Sandals.
 
 The list above was sorted by hand from `CardFile.txt`'s card text. `tests/test_card_coverage.py` keeps it honest: it
-fails for an in-pool card with neither a simulator class nor an entry, with its reason, in its `NO_FIGHT_EFFECT`.
+fails for an in-pool card that the simulator neither plays nor lists as doing nothing in a fight.
 
 ## 5. What the tracker keeps and sends
 

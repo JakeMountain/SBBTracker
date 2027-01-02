@@ -101,12 +101,13 @@ Logs from ordinary games are welcome too, even with no bug: they are used to che
 accuracy (use the "Simulator accuracy / share a game log" form).
 
 ## Running from source (Windows, Python 3.12)
+The simulator is compiled: install [Rust](https://rustup.rs) first.
 ```powershell
 git clone --recurse-submodules https://github.com/JakeMountain/SBBTracker.git
 cd SBBTracker
 py -3.12 -m venv venv
 .\venv\Scripts\python -m pip install -r requirements-dev.txt
-.\venv\Scripts\python -m pip install --no-deps .\sbbtracker\SBBBattleSim
+.\venv\Scripts\python -m pip install --no-deps .\sbbtracker\SBBBattleSim\rust\python
 .\run.ps1
 ```
 `requirements.txt` is the app's runtime dependencies, `requirements-build.txt` adds what building the installer needs
@@ -119,7 +120,8 @@ installed copy, `%LOCALAPPDATA%\Programs\SBBTracker\cards`.) Without it, boards 
 blank cards with the right stats, and the portrait order can't be read off the screen.
 
 The simulator is installed as a normal (non-editable) package, so after changing anything under
-`sbbtracker\SBBBattleSim`, reinstall it: `.\venv\Scripts\python -m pip install --no-deps .\sbbtracker\SBBBattleSim`.
+`sbbtracker\SBBBattleSim\rust`, reinstall it: `.\venv\Scripts\python -m pip install --no-deps .\sbbtracker\SBBBattleSim\rust\python`.
+(Or only build it, which takes seconds: `.\venv\Scripts\python tools\build_engine.py` says what to put on `PYTHONPATH`.)
 
 For testing by hand, `.\scripts\make-dev-shortcut.ps1` puts an **SBBTracker (dev)** shortcut on the desktop that runs
 this checkout's code (no console window, no build). It uses your normal tracker data; close an installed tracker
@@ -128,9 +130,10 @@ first, since only one runs at a time.
 ## Tests
 ```powershell
 .\venv\Scripts\python -m unittest discover -s tests -t .            # the tracker
-.\venv\Scripts\python -m pytest sbbtracker\SBBBattleSim\tests -q -p no:cacheprovider --rootdir sbbtracker\SBBBattleSim   # the simulator
+.\venv\Scripts\python -m pytest sbbtracker\SBBBattleSim\tests -q -p no:cacheprovider --rootdir sbbtracker\SBBBattleSim   # the simulator: the game's rules
+.\venv\Scripts\python -m pytest sbbtracker\SBBBattleSim\rust\python\tests -q -p no:cacheprovider --rootdir sbbtracker\SBBBattleSim\rust\python   # its Python module
 ```
-or `./scripts/test.sh` in Git Bash, which runs both. GitHub Actions runs the same on every pull request. The
+or `./scripts/test.sh` in Git Bash, which runs them all. GitHub Actions runs the same on every pull request. The
 tracker's tests point `APPDATA` at a temporary folder, so they never touch your real stats.
 
 - **Logs in tests:** `tests/fixtures/logs` holds anonymized game logs, made with `tools/make_fixture_log.py`, with
@@ -143,8 +146,8 @@ tracker's tests point `APPDATA` at a temporary folder, so they never touch your 
   - `tests/test_replay_corpus.py` replays every fight in `tests/fixtures/logs/corpus` (anonymized real logs) and
     fails if one that replayed cleanly now diverges; `tools/replay_corpus.py` shows the state and `--update`
     records a new baseline;
-  - `tools/simcheck/check.py` and `cmp.py` confirm a change didn't alter any fight it shouldn't have;
-  - `tools/simcheck/stat_cmp.py` compares two simulator versions statistically.
+  - `tools/simcheck/check.py` and `cmp.py` confirm a change didn't alter any fight it shouldn't have, and say how much
+    the odds of the others moved.
 
 ## Building a release
 Releases are built by GitHub Actions, so anyone with push rights can make one:

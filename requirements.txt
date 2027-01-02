@@ -10,4 +10,5 @@ PySide6==6.8.3
 qt-material==2.17
 pywin32==312
 construct==2.10.70
-# sbbbattlesim: install from the submodule: pip install --no-deps ./sbbtracker/SBBBattleSim
+# sbbfight, the simulator: built from the submodule, which takes Rust (https://rustup.rs):
+#   pip install --no-deps ./sbbtracker/SBBBattleSim/rust/python
