@@ -19,6 +19,8 @@ from sbbtracker.utils.qt_utils import FitComboBox
 from sbbtracker.utils import asset_utils, hotkey
 from sbbtracker.windows.constants import primary_color
 
+MAX_SIMULATIONS = 100_000  # (a second or so at most)
+
 
 class ImportThread(QThread):
     """Reads the game's record files (record_import.find_games). The games are added to the history by whoever
@@ -335,7 +337,7 @@ and Lunco
         enable_sim_checkbox.setEnabled(enable_overlay_checkbox.isChecked())
         enable_overlay_checkbox.stateChanged.connect(lambda state: enable_sim_checkbox.setEnabled(bool(state)))
 
-        self.num_sims_silder = SliderCombo(100, 10000, settings.get(settings.number_simulations, 1000))
+        self.num_sims_silder = SliderCombo(100, MAX_SIMULATIONS, settings.get(settings.number_simulations))
         self.num_threads_slider = SliderCombo(1, settings.max_threads(), settings.get(settings.number_threads))
         self.simulator_transparency_slider = SliderCombo(0, 100, settings.get(settings.simulator_transparency))
         self.simulator_scale_slider = SliderCombo(SIM_SCALE_MIN, SIM_SCALE_MAX, settings.get(settings.simulator_scale))
@@ -495,7 +497,7 @@ and Lunco
             max(0, self.language_select.findText(names.get(settings.get(settings.language), "English"))))
         self.graph_color_chooser.setCurrentIndex(
             max(0, self.graph_color_chooser.findText(settings.get(settings.live_palette))))
-        self.num_sims_silder.set_value(int(settings.get(settings.number_simulations, 1000)))
+        self.num_sims_silder.set_value(int(settings.get(settings.number_simulations)))
         self.num_threads_slider.set_value(int(settings.get(settings.number_threads)))
         self.stream_overlay_color.editor.setText(settings.get(settings.stream_overlay_color))
         self.max_scores.setText(str(settings.get(settings.streamable_score_max_len)))
@@ -554,7 +556,7 @@ and Lunco
                       min(max(self.simulator_adv_scale_slider.get_value(), SIM_SCALE_MIN), SIM_SCALE_MAX))
         # 1 to 4 worker processes. (This was max(value, 4): saving the settings, for any reason, set it to 4.)
         settings.set_(settings.number_threads, min(max(self.num_threads_slider.get_value(), 1), settings.max_threads()))
-        settings.set_(settings.number_simulations, min(max(self.num_sims_silder.get_value(), 100), 10000))
+        settings.set_(settings.number_simulations, min(max(self.num_sims_silder.get_value(), 100), MAX_SIMULATIONS))
         settings.set_(settings.stream_overlay_color, self.stream_overlay_color.editor.text())
         settings.set_(settings.overlay_comps_scaling, self.overlay_comps_scaling.get_value())
         settings.set_(settings.turn_display_transparency, self.turn_transparency.get_value())

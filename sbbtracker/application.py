@@ -1,5 +1,4 @@
 import logging
-import multiprocessing
 import os
 import sys
 import threading
@@ -163,12 +162,6 @@ def recover_from_failed_start():
 
 
 def main():
-    try:
-        multiprocessing.freeze_support()  # in a simulator worker this runs the work and exits
-    except OSError:
-        # a worker that starts after the tracker has closed can't reach it: leave quietly, no error dialog
-        os._exit(1)
-
     from PySide6.QtCore import Qt, QLockFile
     from PySide6.QtGui import QPixmap
     from PySide6.QtWidgets import QApplication, QMessageBox, QSplashScreen
@@ -259,10 +252,7 @@ def main():
     # If the main window was closed while one of the dialogs above was open, its quit() already ended that
     # dialog's event loop, and a fresh app.exec() would wait forever with no window.
     exit_code = app.exec() if main_window.isVisible() else 0
-    # Stats and settings are saved in closeEvent. A simulation cut off mid-run leaves its process pool behind,
-    # and the interpreter would wait on it forever at exit, so end the workers and leave right away.
-    for child in multiprocessing.active_children():
-        child.terminate()
+    # Stats and settings are saved in closeEvent: leave right away, without waiting for a thread at work.
     logging.shutdown()
     os._exit(exit_code)
 

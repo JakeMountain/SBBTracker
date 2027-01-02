@@ -1,6 +1,6 @@
 """
 A fight's boards, as the log parser gathers them, turned into the simulator's input. This is the only place the
-tracker's parsed cards meet the simulator: the simulator takes plain dicts (documented in its README) and knows
+tracker's parsed cards meet the simulator: the simulator takes plain dicts (sbbfight documents them) and knows
 nothing about the parser. No Qt, so it can be tested on its own.
 
     {player id: {"characters": [{"id": "SBB_CHARACTER_MEDUSA", "attack": 4, "health": 4, "golden": False,
@@ -21,6 +21,8 @@ nothing about the parser. No Qt, so it can be tested on its own.
 Ids are always the card database's SBB_ ids, never the log's card names. matches/*.json saves this, with
 "board-format": 2 on the match (older matches saved log names, level 0 and no tribes).
 """
+import sbbfight
+
 from sbbtracker.utils import asset_utils
 
 
@@ -59,13 +61,12 @@ def own_stats(board: list, uid: str, spells_cast: int) -> dict:
     """
     {'attack', 'health', 'tribes'} that your character `uid` has by itself, off your side as the shop shows it
     (log_parser.ShopSide.board), with `spells_cast` spells cast by then: the stats shown, less what the board lends
-    it. The simulator knows what a board lends (simulate.own_stats).
+    it. The simulator knows what a board lends (sbbfight.own_stats).
     """
-    from sbbbattlesim.simulate import own_stats as sim_own_stats  # (only a Croc Bait needs it: the parser starts fast)
     zone = next(card.zone for card in board if card.card_uid == uid)
     index = [card.card_uid for card in board if card.zone == zone].index(uid)
     (side,) = to_sim_input({'': board}).values()
-    return sim_own_stats({**side, 'spells_cast': spells_cast}, {'Char': 'characters', 'Hand': 'hand'}[zone], index)
+    return sbbfight.own_stats({**side, 'spells_cast': spells_cast}, {'Char': 'characters', 'Hand': 'hand'}[zone], index)
 
 
 def from_boards(boards: dict) -> dict:

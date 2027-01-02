@@ -1,18 +1,17 @@
-"""The tracker's own board -> simulator input conversion gives what the simulator's old from_state gave, with ids."""
+"""The tracker's own board -> simulator input conversion (sim_input.py)."""
 import tests  # noqa: F401  (isolates APPDATA first)
 
 import gzip
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from sbbbattlesim import from_state
-
 from sbbtracker import sim_input
 from sbbtracker.parsers import log_parser
-from sbbtracker.utils import asset_utils
 
 FIXTURE = Path(__file__).parent.joinpath("fixtures", "logs", "ranked-2games.log.gz")
+EXPECTED = Path(__file__).parent.joinpath("fixtures", "sim-input-ranked-2games.json")
 
 
 def fixture_boards():
@@ -22,20 +21,14 @@ def fixture_boards():
 
 
 class SimInputTest(unittest.TestCase):
-    def test_same_as_the_simulators_from_state(self):
-        boards = fixture_boards()
-        self.assertGreater(len(boards), 10)
-        for boards_of_fight in boards:
-            ours = sim_input.to_sim_input(boards_of_fight)
-            for data in ours.values():  # (what a fight showed of a player's "everywhere" bonuses: from_state is older)
-                data.pop("everywhere", None)
-            theirs = from_state(asset_utils.replace_template_ids(boards_of_fight))
-            for data in theirs.values():  # (theirs passed an unset quest counter on, as -1)
-                if "mihri_buff" in data:
-                    data["mihri_buff"] = max(0, data["mihri_buff"])
-            for data in ours.values():  # (from_state had no spell count; yours is now always given)
-                data.pop("spells_cast", None)
-            self.assertEqual(ours, theirs)
+    def test_a_recorded_games_boards(self):
+        """Every board of the fixture log, as written down when it was compared with the conversion that the first
+        simulator had of its own."""
+        boards = json.loads(json.dumps([sim_input.to_sim_input(board) for board in fixture_boards()]))
+        expected = json.loads(EXPECTED.read_text(encoding="utf-8"))
+        self.assertEqual(len(boards), len(expected))
+        for index, (board, wanted) in enumerate(zip(boards, expected)):
+            self.assertEqual(board, wanted, f"fight {index}")
 
     def test_the_boards_are_not_changed(self):
         boards = fixture_boards()[0]

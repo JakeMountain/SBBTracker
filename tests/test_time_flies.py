@@ -4,12 +4,8 @@ import tests  # noqa: F401  (isolates APPDATA first)
 
 import unittest
 
-from sbbbattlesim import fight, from_state
-from sbbbattlesim.action import ActionReason
-from sbbbattlesim.player import Player
-
+from sbbtracker import sim_input
 from sbbtracker.parsers import log_parser
-from sbbtracker.utils import asset_utils
 
 TIME_FLIES = 'SBB_CHARACTER_LEAPFROG'
 
@@ -18,20 +14,6 @@ def action(line):
     """One [RECV] log line, as the parser turns it into an Action."""
     line = line.split(' ', 2)[2]  # drop "[RECV] @0 "
     return log_parser.Action(log_parser.process_line(line, None))
-
-
-def char(id='SBB_CHARACTER_CAT', position=1, attack=1, health=1, golden=False):
-    return {'id': id, 'attack': attack, 'health': health, 'golden': golden, 'cost': 1, 'position': position,
-            'keywords': [], 'tribes': ['animal'], 'quest_counter': 0}
-
-
-def player(characters, hand=()):
-    return Player(id='p', hero='MISSING HERO', characters=characters, treasures=[], spells=[], level=4,
-                  hand=list(hand))
-
-
-def time_flies_summons(p):
-    return [r for r in p.combat_records if r.reason == ActionReason.SUMMON and r.target.id == TIME_FLIES]
 
 
 class HandTrackerTest(unittest.TestCase):
@@ -62,6 +44,17 @@ class HandTrackerTest(unittest.TestCase):
                   '[RECV] @0 [ActionMoveCard] TimeFlies<f894a4b2> --> Hand[1]')
         self.assertEqual([c.card_uid for c in self.board()], ['75c8c5aa', 'f894a4b2'])
         self.assertEqual(self.board()[1].slot, '1')
+
+    def test_after_a_fight_the_hand_is_what_the_game_shows_again(self):
+        """A card can leave the hand unseen: a Green Knight turned into a Cupid as a fight began, with no line for it, and
+        stayed for the rest of the game, a fifth card in a hand of 4 (croc-bait-eleven.log.gz, rounds 13 to 15)."""
+        self.feed('[RECV] @0 [ActionUpdateCard] TimeFlies<26ba5397> Mountain23<U>:Hand[0] 14/2 Cost:4 Flags:+M',
+                  '[RECV] @0 [ActionUpdateCard] TheGreenKnight<81197009> Mountain23<U>:Hand[1] 34/30 Cost:6 Flags:+M')
+        self.hands.observe(log_parser.RoundStart(action_type=log_parser.EVENT_ENTERSHOPPHASE, round_num=15))
+        self.feed('[RECV] @0 [ActionCreateCard] Cupid<37eae93f> Mountain23<U>:Hand[1] 25/10 Cost:5 Flags:+M',
+                  '[RECV] @0 [ActionCreateCard] TimeFlies<26ba5397> Mountain23<U>:Hand[0] 14/2 Cost:4 Flags:+M')
+        # (in the order they came to it, as before)
+        self.assertEqual([c.content_id for c in self.board()], ['TimeFlies', 'Cupid'])
 
     def test_played_or_removed_cards_leave_the_hand(self):
         self.feed('[RECV] @0 [ActionUpdateCard] TimeFlies<75c8c5aa> Mountain23<U>:Hand[0] 2/2 Cost:4 Flags:+M',
@@ -104,71 +97,9 @@ class HandTrackerTest(unittest.TestCase):
         board = [action('[RECV] @0 [ActionCreateCard] BlackCat<1811cc92> Mountain23<U>:Char[1] 12/6 Cost:2')]
         brawl = {'Mountain23': board}
         self.hands.add_to(brawl)
-        state = from_state(asset_utils.replace_template_ids(brawl))
+        state = sim_input.to_sim_input(brawl)
         self.assertEqual([(c['id'], c['attack'], c['health']) for c in state['Mountain23']['hand']],
                          [(TIME_FLIES, 2, 2)])
-
-
-class SimulatorTest(unittest.TestCase):
-    def test_stats(self):
-        from sbbbattlesim.characters import registry
-        cls = registry[TIME_FLIES]
-        self.assertEqual((cls._attack, cls._health, cls._level), (2, 2, 4))
-
-    def test_on_a_full_board_each_death_makes_room_for_one_time_flies_at_the_dead_slot(self):
-        # (With more free slots one death brings out more: TO-042, the simulator's tests/test_hand_summons.py.)
-        p = player([char(position=slot) for slot in range(1, 8)],
-                   hand=[char(TIME_FLIES, position=1, attack=2, health=2),
-                         char(TIME_FLIES, position=2, attack=2, health=2)])
-        p.despawn(p.characters[1], reason=ActionReason.DAMAGE_WHILE_DEFENDING)
-        self.assertEqual(p.characters[1].id, TIME_FLIES)
-        self.assertEqual(len(p.hand), 1)
-        p.despawn(p.characters[2], reason=ActionReason.DAMAGE_WHILE_DEFENDING)
-        self.assertEqual(p.characters[2].id, TIME_FLIES)
-        self.assertEqual(p.hand, [])
-        p.despawn(p.characters[1], reason=ActionReason.DAMAGE_WHILE_DEFENDING)  # nothing left in hand
-        self.assertIsNone(p.characters[1])
-
-    def test_after_the_dead_characters_last_breath(self):
-        # Log: Black Cat dies, its Cat takes the slot, then Time Flies goes to the next free spawn slot
-        p = player([char('SBB_CHARACTER_BLACKCAT', position=2), char(position=3), char(position=4)],
-                   hand=[char(TIME_FLIES, attack=2, health=2)])
-        p.despawn(p.characters[2], reason=ActionReason.DAMAGE_WHILE_DEFENDING)
-        self.assertEqual(p.characters[2].id, 'SBB_CHARACTER_CAT')
-        self.assertEqual(p.characters[1].id, TIME_FLIES)
-
-    def test_fight_counts_the_summons(self):
-        enemy = player([char(position=1, attack=50, health=50)])
-        enemy.id = 'e'
-        me = player([char(position=1)], hand=[char(TIME_FLIES, attack=2, health=2)] * 2)
-        fight(me, enemy)
-        self.assertEqual(len(time_flies_summons(me)), 2)
-
-    def test_summons_stat_shows_for_time_flies_in_hand(self):
-        # Issue #13: full board, two Black Cats and a Time Flies in hand showed "summons expected 2"
-        from sbbbattlesim.stats import calculate_adv_stats
-        enemy = player([char(position=1, attack=50, health=50)])
-        enemy.id = 'e'
-        me = player([char(position=1)], hand=[char(TIME_FLIES, attack=2, health=2)])
-        fight(me, enemy)
-        self.assertEqual(calculate_adv_stats(me).get('average_number_of_summons'), 1)
-
-    def test_summons_average_is_not_floored(self):
-        from sbbbattlesim.stats import registry
-        self.assertEqual(registry.stats['average_number_of_summons'].merge([2, 3, 3]), 2.7)
-
-    def test_transform_is_not_a_summon(self):
-        from sbbbattlesim.characters import registry
-        p = player([char(position=1)])
-        p.transform(p.characters[1], registry['SBB_CHARACTER_CAT'].new(player=p, position=1, golden=False))
-        self.assertEqual([r for r in p.combat_records if r.reason == ActionReason.SUMMON], [])
-
-    def test_no_hand_no_summon(self):
-        enemy = player([char(position=1, attack=50, health=50)])
-        enemy.id = 'e'
-        me = player([char(position=1)])
-        fight(me, enemy)
-        self.assertEqual(time_flies_summons(me), [])
 
 
 if __name__ == '__main__':

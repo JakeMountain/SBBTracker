@@ -2,7 +2,8 @@ import tests  # noqa: F401  (isolates APPDATA first)
 
 import io
 import unittest
-from types import SimpleNamespace
+
+from sbbfight import Result
 
 from sbbtracker.parsers import log_parser
 from sbbtracker.utils import asset_utils
@@ -36,13 +37,13 @@ class ParserResilienceTest(unittest.TestCase):
                          ["s", "s-1", "t", "t-1"])
 
 
-def fight(win_id, damage):
-    return SimpleNamespace(win_id=win_id, damage=damage)
+def fight(win_id, damage, count=1):
+    return Result(win_id, damage, count)
 
 
 class SimSummaryTest(unittest.TestCase):
     def test_percentages_and_damage(self):
-        results = [fight("me", 6)] * 6 + [fight(None, 0)] * 1 + [fight("them", 10)] * 3
+        results = [fight("me", 6, 6), fight(None, 0), fight("them", 10, 3)]
         summary = summarize_simulation(results, "me")
         self.assertEqual((summary["win-percent"], summary["tie-percent"], summary["loss-percent"]), (60, 10, 30))
         self.assertEqual((summary["win-dmg"], summary["loss-dmg"]), (6, 10))
@@ -55,7 +56,7 @@ class SimSummaryTest(unittest.TestCase):
         self.assertEqual(summary["lethal-loss-percent"], 25)  # the 12-damage loss kills me
 
     def test_all_ties(self):
-        summary = summarize_simulation([fight(None, 0)] * 4, "me", {"me": 5, "them": 5})
+        summary = summarize_simulation([fight(None, 0, 4)], "me", {"me": 5, "them": 5})
         self.assertEqual((summary["win-percent"], summary["tie-percent"], summary["loss-percent"]), (0, 100, 0))
         self.assertEqual((summary["lethal-win-percent"], summary["lethal-loss-percent"]), (0, 0))
 

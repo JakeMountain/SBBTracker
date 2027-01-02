@@ -22,7 +22,7 @@ def load():
     return {}
 
 
-VERSION = 4
+VERSION = 5
 COMPS_SIZE_AT_100 = 0.8  # the board popup at "100%" is what 80% was before settings version 1
 
 
@@ -70,6 +70,11 @@ def migrate(loaded: dict) -> dict:
         # win streak, alignment). Move the old defaults: 100, and 125, which version 1 made of the default before it.
         if loaded.get("overlay-comps-scaling") in (100, 125):
             loaded["overlay-comps-scaling"] = overlay_comps_scaling.default
+    if loaded and loaded.get("settings-version", 0) < 5:
+        # Version 5 came with a simulator that is about a thousand times as fast: 10,000 fights take less time than the
+        # old default of 1,000 did, and the odds hold still between two runs. Move that default.
+        if loaded.get("number-simulations") == 1000:
+            loaded["number-simulations"] = number_simulations.default
     loaded["settings-version"] = VERSION
     return loaded
 
@@ -136,7 +141,7 @@ odds_decimals = Setting("odds-decimals", False)  # 45.67% rather than 46%
 simulator_adv_position = Setting("simulator-adv-position", (0, 0))
 simulator_adv_scale = Setting("simulator-adv-scale", 100)
 turn_indicator_position = Setting("turn-indicator-position", (0, 0))
-number_simulations = Setting("number-simulations", 1000)
+number_simulations = Setting("number-simulations", 10_000)
 number_threads = Setting("number-threads", default_threads())
 turn_display_font_size = Setting("turn-display-font-size", 25)
 turn_display_transparency = Setting("turn_display_transparency", 0)

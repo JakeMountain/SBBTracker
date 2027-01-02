@@ -17,8 +17,7 @@ import copy
 import unittest
 from pathlib import Path
 
-from sbbbattlesim.characters import registry
-from sbbbattlesim.utils import Tribe
+from sbbfight import CARDS
 
 from sbbtracker import fight_replay as fr
 from sbbtracker.parsers import log_parser
@@ -28,6 +27,7 @@ FIXTURE = Path(__file__).parent.joinpath('fixtures', 'logs', '2026-12-10-sphinx.
 MEDUSA = 'SBB_CHARACTER_MEDUSA'  # Evil, Monster
 PUFF_PUFF = 'SBB_CHARACTER_PUFFPUFF'  # Good, Puff
 SHEEP = 'SBB_CHARACTER_SHEEP'  # Good, Animal
+ALL_TYPES = {tribe for card in CARDS.values() for tribe in card.tribes}
 
 
 def shown(*characters, all_types=()):
@@ -40,8 +40,8 @@ def shown(*characters, all_types=()):
         if arrived:
             log_step.summons.append(key)
             sim_step.summons.append(key)
-            sim_step.tribes[key] = ({tribe.value for tribe in Tribe} if player in all_types
-                                    else {tribe.value for tribe in registry[card]._tribes})
+            sim_step.tribes[key] = (ALL_TYPES if player in all_types
+                                    else set(CARDS[card].tribes))
     fight = fr.LoggedFight('x', 0, 1, 'Me', {}, [fr.Step(0), log_step])
     divergence = fr.Divergence(1, 'stats', [], [], [], [])
     return fr.everywhere_shown(fight, divergence, [fr.Step(0), sim_step])

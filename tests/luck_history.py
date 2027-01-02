@@ -10,6 +10,8 @@ from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 
+from sbbfight import Result
+
 from sbbtracker.utils.sim_summary import summarize_simulation
 
 STATS_HEADER = "StartingHero,EndingHero,Placement,Timestamp,+/-MMR,SessionId,Mode\n"
@@ -17,19 +19,13 @@ HEROES = ["SBB_HERO_GEPETTO", "SBB_HERO_GANDALF", "SBB_HERO_KRAMPUS", "SBB_HERO_
 RUNS = 400  # simulated runs per fight
 
 
-class Run:
-    """One simulated run, as the simulator reports it."""
-    def __init__(self, win_id, damage):
-        self.win_id, self.damage = win_id, damage
-
-
 def draw_run(rng, win_chance, round_number):
     """One fight's outcome from `Me`'s side: a win, a loss or (rarely) a draw, with the damage it dealt."""
     roll = rng.random()
     if roll < 0.04:
-        return Run(None, 0)
+        return Result(None, 0, 1)
     damage = 2 + round_number + rng.randint(0, 8)
-    return Run("Me" if rng.random() < win_chance else "Opp", damage)
+    return Result("Me" if rng.random() < win_chance else "Opp", damage, 1)
 
 
 def make_fight(rng, round_number, bias=0.0, with_margins=True):

@@ -769,7 +769,9 @@ class HandTracker:
     The cards in each player's hand. The fight boards the game logs never include a hand, but a
     character there can still join the fight (Time Flies is summoned from hand when one of your
     characters dies), so the simulator needs it. Only the local player's hand is ever logged.
-    Cards are followed by their id, so slot shifts and the post-fight re-creation don't duplicate them.
+    Cards are followed by their id, so slot shifts don't duplicate them. After each fight the game shows the whole hand
+    again, and that is the hand: a card can leave it unseen (one that turned into another card, which has an id of its
+    own), and stayed here for the rest of the game, as a fifth card in a hand of 4.
     """
 
     def __init__(self):
@@ -785,6 +787,9 @@ class HandTracker:
             cards.pop(uid, None)
 
     def observe(self, action):
+        if action.task == TASK_GETROUND:
+            self.cards.clear()
+            return
         uid = getattr(action, 'card_uid', None)
         if not uid or uid == '00000000':
             return

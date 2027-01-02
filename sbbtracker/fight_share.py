@@ -11,6 +11,8 @@ import re
 from pathlib import Path
 from typing import Optional
 
+import sbbfight
+
 from sbbtracker import version
 from sbbtracker.anonymize import Anonymizer
 from sbbtracker.fight_replay import (CharView, DetailedReplay, LoggedFight, card_name, describe_divergence, old_rules_words,
@@ -21,11 +23,7 @@ from sbbtracker.parsers import log_parser
 
 
 def simulator_version() -> str:
-    try:
-        from importlib.metadata import version as installed
-        return installed('sbbbattlesim')
-    except Exception:
-        return 'unknown'
+    return sbbfight.__version__
 
 
 def _chars(chars: list) -> str:

@@ -8,6 +8,8 @@ import unittest
 from pathlib import Path
 
 import tests  # noqa: F401  (points APPDATA at a throwaway folder)
+from sbbfight import Result
+
 from sbbtracker import luck, settings
 from sbbtracker.history_index import HistoryIndex
 from sbbtracker.utils.sim_summary import summarize_simulation
@@ -249,12 +251,8 @@ class AggregateTest(unittest.TestCase):
 
 
 class SummaryMarginsTest(unittest.TestCase):
-    class Run:
-        def __init__(self, win_id, damage):
-            self.win_id, self.damage = win_id, damage
-
     def test_margins_are_from_your_side(self):
-        runs = [self.Run("me", 5), self.Run("me", 5), self.Run("them", 3), self.Run(None, 0), self.Run("me", 9)]
+        runs = [Result("me", 5, 2), Result("them", 3, 1), Result(None, 0, 1), Result("me", 9, 1)]
         summary = summarize_simulation(runs, "me")
         self.assertEqual(summary["margins"], {-3: 1, 0: 1, 5: 2, 9: 1})
         self.assertEqual(sum(summary["margins"].values()), 5)
